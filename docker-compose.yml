@@ -1,0 +1,71 @@
+services:
+  traefik:
+    image: traefik:v3.7.7
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:80
+      - --entrypoints.websecure.address=:443
+      - --certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL}
+      - --certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json
+      - --certificatesresolvers.letsencrypt.acme.httpchallenge=true
+      - --certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=web
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - traefik_letsencrypt:/letsencrypt
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_DB: ovk_2026
+      POSTGRES_PASSWORD: ovk
+      POSTGRES_USER: ovk
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ovk -d ovk_2026"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    ports:
+      - "5432:5432"
+    restart: unless-stopped
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  web:
+    image: ${GHCR_IMAGE:-ghcr.io/owner/ovk-2026:local}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.ovk.rule=Host(`${OVK_DOMAIN}`)
+      - traefik.http.routers.ovk.entrypoints=websecure
+      - traefik.http.routers.ovk.tls.certresolver=letsencrypt
+      - traefik.http.services.ovk.loadbalancer.server.port=3000
+    restart: unless-stopped
+
+  worker:
+    image: ${GHCR_IMAGE:-ghcr.io/owner/ovk-2026:local}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["node", "worker.js"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  traefik_letsencrypt:

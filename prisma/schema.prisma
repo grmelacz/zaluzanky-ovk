@@ -1,0 +1,186 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AdminRole {
+  ADMIN
+}
+
+enum ApplicationStatus {
+  ACTIVE
+  RELEASED
+}
+
+enum AuditActorType {
+  SYSTEM
+  ADMIN
+  WORKER
+}
+
+enum EmailOutboxStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+  DEAD_LETTER
+}
+
+enum ImportRunStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CONFLICT
+}
+
+model Election {
+  id           String        @id @default(cuid())
+  slug         String        @unique
+  name         String
+  year         Int
+  isDefault    Boolean       @default(false)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  districts    District[]
+  precincts    Precinct[]
+  applications Application[]
+  importRuns   ImportRun[]
+}
+
+model District {
+  id         String     @id @default(cuid())
+  electionId String
+  name       String
+  slug       String
+  externalId String?
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  election   Election   @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  precincts  Precinct[]
+
+  @@unique([electionId, slug])
+  @@unique([electionId, name])
+}
+
+model Precinct {
+  id                  String        @id @default(cuid())
+  electionId          String
+  districtId          String
+  precinctNumber      String
+  pollingPlaceName    String?
+  pollingPlaceAddress String
+  sourceDataset       String
+  sourceFeatureId     String
+  sourceUpdatedAt     DateTime?
+  sourcePayload       Json?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  election            Election      @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  district            District      @relation(fields: [districtId], references: [id], onDelete: Restrict)
+  applications        Application[]
+
+  @@unique([electionId, precinctNumber])
+  @@unique([electionId, sourceDataset, sourceFeatureId])
+  @@index([districtId, precinctNumber])
+  @@index([electionId, districtId])
+}
+
+model AdminUser {
+  id               String     @id @default(cuid())
+  email            String     @unique
+  passwordHash     String
+  role             AdminRole  @default(ADMIN)
+  isActive         Boolean    @default(true)
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+  createdByAdminId String?
+  createdByAdmin   AdminUser? @relation("AdminUserCreatedBy", fields: [createdByAdminId], references: [id], onDelete: SetNull)
+  createdAdmins    AdminUser[] @relation("AdminUserCreatedBy")
+  releasedApps     Application[] @relation("ApplicationReleasedBy")
+  auditLogs        AuditLog[]
+  importRuns       ImportRun[]
+}
+
+model Application {
+  id                String            @id @default(cuid())
+  electionId        String
+  precinctId        String
+  status            ApplicationStatus @default(ACTIVE)
+  encryptedPayload  Bytes
+  encryptionVersion Int
+  encryptionKeyId   String
+  emailHash         String            @unique
+  phoneHash         String            @unique
+  submittedIpHash   String?
+  releasedAt        DateTime?
+  releaseReason     String?
+  releasedByAdminId String?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  election          Election          @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  precinct          Precinct          @relation(fields: [precinctId], references: [id], onDelete: Restrict)
+  releasedByAdmin   AdminUser?        @relation("ApplicationReleasedBy", fields: [releasedByAdminId], references: [id], onDelete: SetNull)
+  emailOutboxItems  EmailOutbox[]
+
+  @@index([precinctId, status])
+  @@index([electionId, status])
+}
+
+model ImportRun {
+  id                String          @id @default(cuid())
+  electionId        String
+  sourceKey         String
+  status            ImportRunStatus @default(PENDING)
+  summaryJson       Json?
+  conflictReportJson Json?
+  errorMessage      String?
+  startedAt         DateTime?
+  finishedAt        DateTime?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+  createdByAdminId  String?
+  election          Election        @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  createdByAdmin    AdminUser?      @relation(fields: [createdByAdminId], references: [id], onDelete: SetNull)
+
+  @@index([electionId, status])
+}
+
+model EmailOutbox {
+  id                String           @id @default(cuid())
+  applicationId     String?
+  templateKey       String
+  status            EmailOutboxStatus @default(PENDING)
+  payloadCiphertext Bytes
+  encryptionVersion Int
+  encryptionKeyId   String
+  availableAt       DateTime         @default(now())
+  claimedAt         DateTime?
+  claimedBy         String?
+  sentAt            DateTime?
+  attempts          Int              @default(0)
+  lastError         String?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  application       Application?     @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+
+  @@index([status, availableAt])
+}
+
+model AuditLog {
+  id           String         @id @default(cuid())
+  actorType    AuditActorType
+  actorAdminId String?
+  entityType   String
+  entityId     String
+  action       String
+  payloadJson  Json?
+  createdAt    DateTime       @default(now())
+  actorAdmin   AdminUser?     @relation(fields: [actorAdminId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId, createdAt])
+}

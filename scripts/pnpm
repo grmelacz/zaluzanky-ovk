@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+LOCAL_BIN="${ROOT_DIR}/.local/bin"
+NODE_BIN="${LOCAL_BIN}/node"
+COREPACK_BIN="${LOCAL_BIN}/corepack"
+
+if [[ ! -x "${NODE_BIN}" || ! -x "${COREPACK_BIN}" ]]; then
+  echo "Local Node runtime not found." >&2
+  echo "Run ./scripts/install-local-runtime.sh first." >&2
+  exit 1
+fi
+
+export PATH="${LOCAL_BIN}:${PATH}"
+export COREPACK_HOME="${ROOT_DIR}/.local/share/corepack"
+export PNPM_HOME="${ROOT_DIR}/.local/share/pnpm"
+export PNPM_STORE_DIR="${ROOT_DIR}/.pnpm-store"
+
+mkdir -p "${COREPACK_HOME}" "${PNPM_HOME}" "${PNPM_STORE_DIR}"
+
+exec "${COREPACK_BIN}" pnpm "$@"

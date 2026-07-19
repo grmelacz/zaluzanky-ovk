@@ -1,0 +1,16 @@
+.DS_Store
+.env
+.env.local
+.env.production.local
+.env.test.local
+.local
+.pnpm-store
+.next
+coverage
+node_modules
+playwright/.cache
+playwright-report
+pnpm-debug.log
+src/generated
+test-results
+tsconfig.tsbuildinfo

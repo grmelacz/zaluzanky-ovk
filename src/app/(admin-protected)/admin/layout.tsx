@@ -1,0 +1,17 @@
+import { getServerSession } from "next-auth";
+import { redirect } from "next/navigation";
+import { authOptions } from "@/server/auth/options";
+
+export default async function ProtectedAdminLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  const session = await getServerSession(authOptions);
+
+  if (!session?.user) {
+    redirect("/admin/login");
+  }
+
+  return <>{children}</>;
+}
