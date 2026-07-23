@@ -1,7 +1,10 @@
 .git
 .github
+.local
 .next
+.pnpm-store
 coverage
+/ovk_*_ed25519
 node_modules
 playwright
 playwright-report

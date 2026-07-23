@@ -8,49 +8,73 @@ Self-hosted registration and admin app for okrskove volebni komise (OVK) 2026, b
 - Prisma 7 schema for elections, districts, precincts, applications, admins, imports, audit logs, and email outbox
 - Auth.js Credentials setup with Argon2id password hashing and bootstrap script for the first admin
 - HMAC lookup hashing and application-side applicant payload encryption helpers
-- Dockerfile, Compose, Traefik-ready labels, and GitHub Actions workflow skeletons
-- Vitest unit/integration tests and a Playwright smoke test
+- Production Docker Compose setup with on-server builds
+- Vitest unit/integration baseline tests and a Playwright smoke test
+
+## Source of truth
+
+This repo uses one local git repository on the laptop. No hosted forge, registry, or CI service is part of the active workflow.
+
+- The laptop owns git history and initiates sync/deploy
+- Remote directories on `host.example.org` are disposable work copies, not cloned repositories
+- Source is copied to the server with `scp`
+- Remote commands are run with `ssh`
+- Developer laptops do not need local Node, pnpm, or Playwright for normal work
+
+## Remote-first runtime model
+
+- `host.example.org` is the canonical runtime machine
+- `ovk-dev` maps to `ovk-dev-user@host.example.org`
+- `ovk-prod` maps to `ovk-prod-user@host.example.org`
+- Public dev host is `https://dev.example.org`
+- Public prod host is `https://ovk.z-l.cz`
+- Remote dev app runs natively on `127.0.0.1:3001`
+- Remote dev PostgreSQL runs in Docker on `127.0.0.1:5433`
+- Production web runs in Docker on `127.0.0.1:3010`
+- Shared Traefik lives outside this repo and is owned by the prod user
+
+Use [docs/remote-development.md](/home/developer/Documents/codex-projects/zaluzanky-ovk/docs/remote-development.md) for the full host bootstrap and daily workflow, and [docs/deploy.md](/home/developer/Documents/codex-projects/zaluzanky-ovk/docs/deploy.md) for the production contract.
+
+## Daily development flow
+
+1. Put the SSH keys outside the repo, ideally under `~/.ssh/zaluzanky-ovk/`, and use [docs/ssh-config.example](/home/developer/Documents/codex-projects/zaluzanky-ovk/docs/ssh-config.example).
+2. Have root bootstrap `host.example.org` once using the checklist in [docs/remote-development.md](/home/developer/Documents/codex-projects/zaluzanky-ovk/docs/remote-development.md).
+3. Edit code locally in this git repo.
+4. Sync the working tree to the dev host with `./scripts/sync-dev.sh`.
+5. `ssh ovk-dev`
+6. `cd /srv/ovk-dev/zaluzanky-ovk`
+7. Start or reattach the app in `tmux`.
+8. Open `https://dev.example.org`.
+
+## Common remote commands
+
+```bash
+pnpm lint
+pnpm typecheck
+pnpm test
+pnpm test:e2e
+pnpm worker
+pnpm secrets:generate
+pnpm bootstrap:admin --email admin@za-luzanky.cz --password 'replace-me-now'
+```
+
+`pnpm test:e2e` is expected to run on `host.example.org` against an already-running remote dev server. The default Playwright base URL is `https://dev.example.org`.
+
+## Production deploy
+
+Deploy production from the laptop with:
+
+```bash
+./scripts/deploy-prod.sh
+```
+
+That copies the current working tree to `ovk-prod`, builds the Docker images on the server, runs Prisma migrations, and restarts `web` and `worker`.
 
 ## Deliberate assumptions
 
 - Applicant PII encryption is scaffolded application-side. The pasted assignment mentioned `pgcrypto` public-key encryption, but the repo policy is stricter and explicitly forbids sending plaintext applicant payloads into SQL encryption helpers. The scaffold follows the repo policy and keeps `pgcrypto` only as a database capability marker in the initial migration.
 - Auth sessions use JWT strategy for the credentials flow. Admin identities are persisted in PostgreSQL; session persistence tables are intentionally omitted until there is a concrete reason to add them.
 - Public registration, import execution, worker claiming, export generation, rate limiting, and reCAPTCHA verification are not fully implemented yet. The scaffold gives them real module boundaries instead of fake placeholders in route handlers.
-
-## Quick start
-
-1. Copy `.env.example` to `.env` and fill in real values.
-2. Install a repo-local Node runtime with `./scripts/install-local-runtime.sh`.
-3. Install dependencies with `./scripts/pnpm install`.
-4. Generate Prisma Client with `./scripts/pnpm prisma:generate`.
-5. Start PostgreSQL locally or via `docker compose up -d postgres`.
-6. Apply the schema with `./scripts/pnpm prisma:migrate:dev`.
-7. Create the first admin with `./scripts/pnpm bootstrap:admin --email admin@za-luzanky.cz --password 'replace-me-now'`.
-8. Run the app with `./scripts/pnpm dev`.
-
-## Useful commands
-
-```bash
-./scripts/pnpm lint
-./scripts/pnpm typecheck
-./scripts/pnpm test
-./scripts/pnpm test:e2e
-./scripts/pnpm worker
-./scripts/pnpm secrets:generate
-```
-
-## Local-only tooling
-
-This repo is set up so you do not need a machine-wide Node install.
-
-- `./scripts/install-local-runtime.sh` downloads the official Node.js `v24.18.0` LTS tarball into `.local/runtime`
-- `./scripts/pnpm` runs pnpm through the repo-local Node + Corepack runtime
-- pnpm content-addressable storage is pinned to `.pnpm-store`
-- Corepack cache and pnpm home are also kept under `.local`, not in a global package manager install
-
-If you already have a compatible `node` on your machine, you can still use it, but the intended path for this repo is the local wrapper scripts.
-
-Note: the first `prisma generate` may need network access to Prisma's engine download host. Keeping it out of `postinstall` prevents `pnpm install` from failing just because that fetch is blocked or flaky.
 
 ## Repository layout
 
@@ -61,8 +85,9 @@ Note: the first `prisma generate` may need network access to Prisma's engine dow
 - `src/worker` worker entrypoints
 - `prisma` schema and migrations
 - `tests` unit and integration tests
-- `playwright` browser smoke tests
-- `scripts` operational bootstrap helpers
+- `playwright` browser tests
+- `scripts` laptop-run sync and deploy helpers
+- `docs` remote development, deploy, and architecture notes
 
 ## Next build-out steps
 

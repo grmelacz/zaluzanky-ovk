@@ -8,6 +8,10 @@
 .next
 coverage
 node_modules
+/ovk-dev-user_ed25519
+/ovk-prod-user_ed25519
+/ovk_*_ed25519
+/ovk_*_ed25519.pub
 playwright/.cache
 playwright-report
 pnpm-debug.log
