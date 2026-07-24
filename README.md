@@ -21,6 +21,8 @@ This repo uses one local git repository on the laptop. No hosted forge, registry
 
 - The laptop owns git history and initiates sync/deploy
 - Remote directories on `host.example.org` are disposable work copies, not cloned repositories
+- Only the project-scoped SSH users `ovk-dev-user` and `ovk-prod-user` are supported for remote access
+- Only the repo-root private keys `./ovk-dev-user_ed25519` and `./ovk-prod-user_ed25519` should be used for that access
 - Source is copied to the server with `scp`
 - Remote commands are run with `ssh`
 - Developer laptops do not need local Node, pnpm, or Playwright for normal work
@@ -41,7 +43,7 @@ Use [docs/remote-development.md](/home/developer/Documents/codex-projects/zaluza
 
 ## Daily development flow
 
-1. Put the SSH keys outside the repo, ideally under `~/.ssh/zaluzanky-ovk/`, and use [docs/ssh-config.example](/home/developer/Documents/codex-projects/zaluzanky-ovk/docs/ssh-config.example).
+1. Keep the project SSH keys in the repo root and use [docs/ssh-config.example](/home/developer/Documents/codex-projects/zaluzanky-ovk/docs/ssh-config.example) so `ovk-dev` and `ovk-prod` always select the correct identity.
 2. Have root bootstrap `host.example.org` once using the checklist in [docs/remote-development.md](/home/developer/Documents/codex-projects/zaluzanky-ovk/docs/remote-development.md).
 3. Edit code locally in this git repo.
 4. Sync the working tree to the dev host with `./scripts/sync-dev.sh`.
