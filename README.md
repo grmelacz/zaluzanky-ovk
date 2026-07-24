@@ -4,8 +4,8 @@ Self-hosted registration and admin app for okrskove volebni komise (OVK) 2026, b
 
 ## Current v1 contract
 
-- Public registration with reCAPTCHA v2 checkbox
-- One active reservation per email, phone, and precinct at a time
+- Public registration is built around reCAPTCHA v2 checkbox
+- One active reservation per email, phone, and precinct at a time is the intended contract
 - Released applications remain in history and do not block future registration
 - Admins can create and list other admins in v1, but cannot deactivate/reactivate them yet
 - App Router structure under `src/app` with separate public and protected admin areas
@@ -38,6 +38,15 @@ This repo uses one local git repository on the laptop. No hosted forge, registry
 - Remote dev PostgreSQL runs in Docker on `127.0.0.1:5433`
 - Production web runs in Docker on `127.0.0.1:3010`
 - Shared Traefik lives outside this repo and is owned by the prod user
+
+## Hardening placeholders for later steps
+
+The scaffold keeps the v1 security and ops contract explicit, but these pieces are still wired in later steps:
+
+- CSP and security headers will be added server-side once the real public form and admin workflows need them.
+- Rate limiting will be defined per sensitive action, especially public registration, admin login, exact lookup, export endpoints, and import triggers.
+- Availability reads will get explicit cache/revalidation behavior so precinct state does not stay stale after registration, release, or import changes.
+- Public registration stays on reCAPTCHA v2 checkbox; there is no score-based or invisible variant in v1.
 
 Use [docs/remote-development.md](/home/developer/Documents/codex-projects/zaluzanky-ovk/docs/remote-development.md) for the full host bootstrap and daily workflow, and [docs/deploy.md](/home/developer/Documents/codex-projects/zaluzanky-ovk/docs/deploy.md) for the production contract.
 

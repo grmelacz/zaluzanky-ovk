@@ -4,7 +4,9 @@ import { adminLoginSchema } from "@/lib/validation/admin-auth";
 import { findAdminUserByEmail } from "@/server/repositories/admin-users";
 import { verifyPassword } from "@/server/auth/password";
 
-export const authOptions: NextAuthOptions = {
+const authSecret = process.env.AUTH_SECRET;
+
+export const authOptions = {
   session: {
     strategy: "jwt",
     maxAge: 60 * 60 * 8,
@@ -12,7 +14,6 @@ export const authOptions: NextAuthOptions = {
   pages: {
     signIn: "/admin/login",
   },
-  secret: process.env.AUTH_SECRET,
   providers: [
     CredentialsProvider({
       name: "Admin login",
@@ -55,7 +56,7 @@ export const authOptions: NextAuthOptions = {
   ],
   callbacks: {
     async jwt({ token, user }) {
-      if (user) {
+      if (user?.role !== undefined) {
         token.role = user.role;
       }
 
@@ -64,10 +65,13 @@ export const authOptions: NextAuthOptions = {
     async session({ session, token }) {
       if (session.user) {
         session.user.id = token.sub ?? "";
-        session.user.role = token.role;
+        if (token.role !== undefined) {
+          session.user.role = token.role;
+        }
       }
 
       return session;
     },
   },
-};
+  ...(authSecret ? { secret: authSecret } : {}),
+} satisfies NextAuthOptions;

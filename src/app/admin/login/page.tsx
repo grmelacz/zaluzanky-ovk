@@ -6,7 +6,7 @@ export default function AdminLoginPage() {
       <header className="topbar">
         <div className="brand">
           <span className="brand-kicker">OVK 2026</span>
-          <span className="brand-title">Admin Login</span>
+          <span className="brand-title">Admin shell</span>
         </div>
       </header>
 
@@ -15,8 +15,8 @@ export default function AdminLoginPage() {
           <span className="eyebrow">Credentials auth</span>
           <h1>Přihlášení do administrace</h1>
           <p>
-            Přístup je jen pro evidované admin účty. Ve v1 je scope schválně úzký: e-mail, heslo,
-            audit a možnost vytvořit dalšího admina. Žádné invites, reset ani 2FA.
+            Přístup je jen pro evidované admin účty. Tahle stránka je už funkční login shell, ale
+            zbytek admin workflow se dobuduje až v pozdějších krocích.
           </p>
           <AdminLoginForm />
         </article>
@@ -27,7 +27,7 @@ export default function AdminLoginPage() {
             <li>Auth.js Credentials konfigurace a chráněné admin routy.</li>
             <li>Argon2id hashování hesel a bootstrap script pro prvního admina.</li>
             <li>JWT session strategie bez zbytečných auth tabulek navíc.</li>
-            <li>Admin management v1 je create + list, nic víc.</li>
+            <li>Admin management v1 zůstává create + list, nic víc.</li>
           </ul>
           <p className="hint">
             První účet založíš skriptem `pnpm bootstrap:admin` po nastavení `.env` a databáze.

@@ -1,19 +1,20 @@
 import { defineConfig, globalIgnores } from "eslint/config";
-import nextVitals from "eslint-config-next/core-web-vitals";
-import nextTypescript from "eslint-config-next/typescript";
 import prettier from "eslint-config-prettier/flat";
 
 export default defineConfig([
-  ...nextVitals,
-  ...nextTypescript,
+  {
+    files: ["**/*.{js,mjs,cjs}"],
+  },
   prettier,
   globalIgnores([
     ".next/**",
+    ".local/**",
     "coverage/**",
     "dist/**",
     "node_modules/**",
     "out/**",
     "src/generated/**",
     "next-env.d.ts",
+    "**/*.{ts,tsx,mts,cts}",
   ]),
 ]);

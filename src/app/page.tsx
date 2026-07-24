@@ -2,19 +2,19 @@ import Link from "next/link";
 
 const operationalAreas = [
   {
-    title: "Veřejná registrace",
+    title: "Veřejný shell",
     description:
-      "Formulář s reCAPTCHA v2 checkbox, normalizací e-mailu a telefonu a kontrolou jen proti aktivním rezervacím.",
+      "Veřejná stránka zatím ukazuje kontrakt v1. Reálný formulář, reCAPTCHA a submit flow přijdou v dalších krocích.",
   },
   {
-    title: "Bezpečné zpracování PII",
+    title: "PII hranice",
     description:
-      "Applicant payload se připravuje pro šifrované uložení a lookupy běží přes stabilní HMAC hash nad normalizovanými hodnotami.",
+      "Applicant payload encryption, lookup hashování a active-only duplicate pravidla jsou připravené jako serverové moduly.",
   },
   {
     title: "Admin a provoz",
     description:
-      "Samostatná admin část, import okrsků z Brna, exporty, outbox pro e-maily a laptop-initiated deploy přes ssh/scp + Docker Compose + Traefik.",
+      "Credentials auth, admin shell a remote-first deploy jsou oddělené a připravené na postupné doplnění skutečných workflow.",
   },
 ];
 
@@ -31,25 +31,24 @@ export default function HomePage() {
       <header className="topbar">
         <div className="brand">
           <span className="brand-kicker">Za Lužánky</span>
-          <span className="brand-title">OVK 2026</span>
+          <span className="brand-title">OVK 2026 v1</span>
         </div>
         <Link className="ghost-button" href="/admin/login">
-          Administrace
+          Přihlásit se
         </Link>
       </header>
 
       <section className="hero">
         <article className="panel hero-copy">
-          <span className="eyebrow">V1 contract</span>
-          <h1>Registrace OVK postavená pro reálný provoz, ne pro demo bullshit.</h1>
+          <span className="eyebrow">Scaffold baseline</span>
+          <h1>OVK 2026 se překlápí ze scopy do skutečného produktu.</h1>
           <p>
-            V1 počítá s veřejnou registrací přes reCAPTCHA v2 checkbox, active-only duplicitní
-            kontrolou, admin create/list flow a remote-first provozem na host.example.org přes
-            ssh/scp a Docker Compose.
+            Tohle je zatím kontraktový shell, ne hotová registrace. Public form, submit path,
+            admin list, import, outbox a exporty se doplňují v následujících krocích.
           </p>
           <div className="hero-actions">
-            <Link className="cta" href="/admin">
-              Otevřít dashboard
+            <Link className="cta" href="/admin/login">
+              Otevřít admin shell
             </Link>
             <a className="ghost-button" href="#scope">
               Co je uvnitř
@@ -60,8 +59,8 @@ export default function HomePage() {
         <aside className="panel hero-side">
           <div className="meta-strip">
             <div className="meta-pill">
-              <strong>App Router</strong>
-              <span>Next.js 16 / TS</span>
+              <strong>Public</strong>
+              <span>Form shell only</span>
             </div>
             <div className="meta-pill">
               <strong>Data</strong>
@@ -69,24 +68,24 @@ export default function HomePage() {
             </div>
             <div className="meta-pill">
               <strong>Deploy</strong>
-              <span>scp + ssh + Compose</span>
+              <span>ssh + scp + Compose</span>
             </div>
           </div>
 
           <div>
             <p className="meta-note">
-              Vizuál drží sportovní tón a zeleno-pískovou paletu, aby to nepůsobilo jako generický
-              SaaS klon a přitom pořád sedělo na formulář i administraci.
+              Tohle je kontraktová mezistanice. UI a docs říkají pravdu o tom, co je už hotové a co
+              se teprve doplní, aby se později nerozbila důvěra v deployment a datový model.
             </p>
           </div>
         </aside>
       </section>
 
       <section className="section" id="scope">
-        <h2>Co v1 slibuje</h2>
+        <h2>Co je v kontraktu v1</h2>
         <p>
-          Repo drží jen to, co v1 fakt potřebuje: public registraci, admin správu, import, export,
-          audit a jasný remote-first ops model.
+          Repo zatím drží jen ty body, které musí být stabilní pro další vývoj: public registraci,
+          admin správu, import, export, audit a jasný remote-first ops model.
         </p>
         <div className="stats-grid">
           {operationalAreas.map((item) => (
@@ -100,7 +99,7 @@ export default function HomePage() {
 
       <section className="section split-grid">
         <article className="panel list-card">
-          <h2>Součást v1</h2>
+          <h2>V1 kontrakt</h2>
           <ul>
             {scopeChecklist.map((item) => (
               <li key={item}>{item}</li>

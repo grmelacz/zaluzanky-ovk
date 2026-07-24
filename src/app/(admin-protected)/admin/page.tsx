@@ -1,16 +1,16 @@
 import Link from "next/link";
 
 const stats = [
-  { label: "Obsazené okrsky", value: "0", note: "active reservations only" },
-  { label: "Volné okrsky", value: "0", note: "odvodit z importovaných precincts" },
-  { label: "Import runy", value: "0", note: "idempotentní ruční import z ArcGIS" },
+  { label: "Protected route", value: "yes", note: "redirects to login without a session" },
+  { label: "Applications data", value: "later", note: "list, detail and release land in step 6" },
+  { label: "Import + outbox", value: "later", note: "ArcGIS sync and worker processing land later" },
 ];
 
 const testCases = [
-  "duplicitní e-mail",
-  "duplicitní telefon",
-  "dva submitty na stejný okrsek",
-  "uvolnění rezervace adminem",
+  "admin login redirect",
+  "session-gated admin shell",
+  "contract-only applications page",
+  "no destructive delete path",
 ];
 
 export default function AdminDashboardPage() {
@@ -19,14 +19,14 @@ export default function AdminDashboardPage() {
       <section className="panel dashboard-hero">
         <div>
           <span className="eyebrow">Admin dashboard</span>
-          <h1>Admin kontrakt je daný. Teď už jen doplnit data.</h1>
+          <h1>Admin shell je zamčený a zatím jen popisuje kontrakt.</h1>
           <p>
-            V1 počítá s listem přihlášek, exact lookupem, detailním pohledem, release flow
-            zachovávajícím historii a create/list admin správou.
+            Tohle není hotový provozní dashboard. Je to chráněný shell, který drží správné routy,
+            redirecty a copy pro pozdější list, lookup, detail a release flow.
           </p>
         </div>
         <Link className="ghost-button" href="/admin/applications">
-          Přejít na přihlášky
+          Otevřít applications shell
         </Link>
       </section>
 

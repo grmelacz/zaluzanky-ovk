@@ -1,9 +1,10 @@
 import nodemailer from "nodemailer";
+import type { Transporter } from "nodemailer";
 import { getServerEnv } from "@/server/config/env";
 
-let transporter: nodemailer.Transporter | null = null;
+let transporter: Transporter | null = null;
 
-export function getEmailTransporter(): nodemailer.Transporter {
+export function getEmailTransporter(): Transporter {
   if (transporter) {
     return transporter;
   }

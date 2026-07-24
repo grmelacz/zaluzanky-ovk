@@ -1,22 +1,22 @@
 const contractRows = [
   {
     label: "District filter",
-    value: "v1",
-    note: "Admin list supports filtering by district.",
+    value: "planned",
+    note: "Admin list will support filtering by district once the real data view lands.",
   },
   {
     label: "Exact lookup",
-    value: "email + phone",
-    note: "Lookup keys stay hashed and normalized.",
+    value: "planned",
+    note: "Lookup keys stay hashed and normalized; plaintext search stays out of v1.",
   },
   {
     label: "Release flow",
-    value: "active-only",
+    value: "contract",
     note: "Released rows stay in history and do not block future registration.",
   },
   {
     label: "Detail view",
-    value: "decrypted backend only",
+    value: "backend only",
     note: "PII never becomes plaintext in the DB.",
   },
 ];
@@ -27,10 +27,10 @@ export default function AdminApplicationsPage() {
       <section className="panel dashboard-hero">
         <div>
           <span className="eyebrow">Applications</span>
-          <h1>Práce s přihláškami podle v1 kontraktu</h1>
+          <h1>Applications workflow shell</h1>
           <p>
-            Tohle je specifikace admin listu: district filtr, exact lookup přes e-mail nebo telefon,
-            detail, release a auditovaná historie bez plaintext PII v databázi.
+            Tohle je zatím jen shell pro budoucí list, lookup, detail a release workflow. Copy
+            tady popisuje kontrakt, ale reálná práce s daty přijde až v pozdějších krocích.
           </p>
         </div>
       </section>
