@@ -4,7 +4,7 @@ const operationalAreas = [
   {
     title: "Veřejná registrace",
     description:
-      "Jednoduchý formulář s okamžitou rezervací okrsku, reCAPTCHA kontrolou a validací duplicit podle e-mailu a telefonu.",
+      "Formulář s reCAPTCHA v2 checkbox, normalizací e-mailu a telefonu a kontrolou jen proti aktivním rezervacím.",
   },
   {
     title: "Bezpečné zpracování PII",
@@ -14,21 +14,15 @@ const operationalAreas = [
   {
     title: "Admin a provoz",
     description:
-      "Samostatná admin část, import okrsků z Brna, exporty, outbox pro e-maily a self-hosted deploy přes Docker Compose + Traefik.",
+      "Samostatná admin část, import okrsků z Brna, exporty, outbox pro e-maily a laptop-initiated deploy přes ssh/scp + Docker Compose + Traefik.",
   },
 ];
 
 const scopeChecklist = [
-  "Next.js App Router ve `src/app` a server moduly mimo route handlery.",
-  "Prisma 7 + PostgreSQL s první doménovou kostrou a migračním SQL.",
-  "Auth.js Credentials se základem pro bootstrap admin účtu a chráněné admin routy.",
-  "Vitest a Playwright s baseline scénáři místo prázdných TODO testů.",
-];
-
-const roadmap = [
-  "Doplnit skutečný public submit flow a transakční create/release servis.",
-  "Napojit ArcGIS import na ruční admin trigger a conflict reporty.",
-  "Dokončit reCAPTCHA verifikaci, rate limiting a worker zpracování outboxu.",
+  "Public registration uses reCAPTCHA v2 checkbox.",
+  "Duplicate blocking is active-only: released rows stay in history.",
+  "Admins can create and list other admins in v1.",
+  "Remote ops stay laptop-initiated over ssh/scp with on-host Docker Compose.",
 ];
 
 export default function HomePage() {
@@ -46,12 +40,12 @@ export default function HomePage() {
 
       <section className="hero">
         <article className="panel hero-copy">
-          <span className="eyebrow">Scaffold ready</span>
-          <h1>Registrace OVK postavená jako produkční základ, ne demo hračka.</h1>
+          <span className="eyebrow">V1 contract</span>
+          <h1>Registrace OVK postavená pro reálný provoz, ne pro demo bullshit.</h1>
           <p>
-            Tohle je startovní kostra pro bezpečný sběr přihlášek členů okrskových volebních
-            komisí. Repo už má připravené routingové hranice, Prisma doménu, admin login flow,
-            worker entrypoint i deploy kostru pro test a produkci.
+            V1 počítá s veřejnou registrací přes reCAPTCHA v2 checkbox, active-only duplicitní
+            kontrolou, admin create/list flow a remote-first provozem na host.example.org přes
+            ssh/scp a Docker Compose.
           </p>
           <div className="hero-actions">
             <Link className="cta" href="/admin">
@@ -67,32 +61,32 @@ export default function HomePage() {
           <div className="meta-strip">
             <div className="meta-pill">
               <strong>App Router</strong>
-              <span>Next.js 16</span>
+              <span>Next.js 16 / TS</span>
             </div>
             <div className="meta-pill">
-              <strong>Prisma 7</strong>
-              <span>PostgreSQL</span>
+              <strong>Data</strong>
+              <span>Prisma + PostgreSQL</span>
             </div>
             <div className="meta-pill">
-              <strong>CI/CD</strong>
-              <span>GHCR + SSH</span>
+              <strong>Deploy</strong>
+              <span>scp + ssh + Compose</span>
             </div>
           </div>
 
           <div>
             <p className="meta-note">
-              Vizuál schválně drží sportovní tón a zeleno-pískovou paletu, aby to nezabil sterilní
-              SaaS look a přitom to pořád zůstalo použitelné pro formulář i administraci.
+              Vizuál drží sportovní tón a zeleno-pískovou paletu, aby to nepůsobilo jako generický
+              SaaS klon a přitom pořád sedělo na formulář i administraci.
             </p>
           </div>
         </aside>
       </section>
 
       <section className="section" id="scope">
-        <h2>Co scaffold pokrývá</h2>
+        <h2>Co v1 slibuje</h2>
         <p>
-          Repo není nafouknuté kravinama navíc. Jsou tu jen hranice a moduly, které tenhle produkt
-          fakt potřebuje, aby se dal bezpečně dostavět.
+          Repo drží jen to, co v1 fakt potřebuje: public registraci, admin správu, import, export,
+          audit a jasný remote-first ops model.
         </p>
         <div className="stats-grid">
           {operationalAreas.map((item) => (
@@ -106,7 +100,7 @@ export default function HomePage() {
 
       <section className="section split-grid">
         <article className="panel list-card">
-          <h2>Hotovo teď</h2>
+          <h2>Součást v1</h2>
           <ul>
             {scopeChecklist.map((item) => (
               <li key={item}>{item}</li>
@@ -115,11 +109,13 @@ export default function HomePage() {
         </article>
 
         <article className="panel list-card">
-          <h2>První další kroky</h2>
+          <h2>Mimo v1</h2>
           <ul>
-            {roadmap.map((item) => (
-              <li key={item}>{item}</li>
-            ))}
+            <li>password reset</li>
+            <li>invites</li>
+            <li>2FA</li>
+            <li>background schedulers</li>
+            <li>plaintext applicant search</li>
           </ul>
         </article>
       </section>

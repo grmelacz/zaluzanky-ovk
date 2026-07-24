@@ -16,7 +16,7 @@ export default function AdminLoginPage() {
           <h1>Přihlášení do administrace</h1>
           <p>
             Přístup je jen pro evidované admin účty. Ve v1 je scope schválně úzký: e-mail, heslo,
-            audit a další admin účet přes chráněné flow.
+            audit a možnost vytvořit dalšího admina. Žádné invites, reset ani 2FA.
           </p>
           <AdminLoginForm />
         </article>
@@ -27,6 +27,7 @@ export default function AdminLoginPage() {
             <li>Auth.js Credentials konfigurace a chráněné admin routy.</li>
             <li>Argon2id hashování hesel a bootstrap script pro prvního admina.</li>
             <li>JWT session strategie bez zbytečných auth tabulek navíc.</li>
+            <li>Admin management v1 je create + list, nic víc.</li>
           </ul>
           <p className="hint">
             První účet založíš skriptem `pnpm bootstrap:admin` po nastavení `.env` a databáze.

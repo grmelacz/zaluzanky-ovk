@@ -2,8 +2,12 @@
 
 Self-hosted registration and admin app for okrskove volebni komise (OVK) 2026, built with Next.js App Router, TypeScript, PostgreSQL, Prisma, Auth.js Credentials, Docker Compose, and Traefik.
 
-## What is scaffolded
+## Current v1 contract
 
+- Public registration with reCAPTCHA v2 checkbox
+- One active reservation per email, phone, and precinct at a time
+- Released applications remain in history and do not block future registration
+- Admins can create and list other admins in v1, but cannot deactivate/reactivate them yet
 - App Router structure under `src/app` with separate public and protected admin areas
 - Prisma 7 schema for elections, districts, precincts, applications, admins, imports, audit logs, and email outbox
 - Auth.js Credentials setup with Argon2id password hashing and bootstrap script for the first admin
@@ -72,7 +76,10 @@ That copies the current working tree to `ovk-prod`, builds the Docker images on 
 
 ## Deliberate assumptions
 
-- Applicant PII encryption is scaffolded application-side. The pasted assignment mentioned `pgcrypto` public-key encryption, but the repo policy is stricter and explicitly forbids sending plaintext applicant payloads into SQL encryption helpers. The scaffold follows the repo policy and keeps `pgcrypto` only as a database capability marker in the initial migration.
+- Applicant PII encryption is application-side only. The pasted assignment mentioned `pgcrypto` public-key encryption, but the repo policy is stricter and explicitly forbids sending plaintext applicant payloads into SQL encryption helpers. The scaffold follows the repo policy and keeps `pgcrypto` only as a database capability marker in the initial migration.
+- Duplicate prevention is active-only: a released application stays in history, but the same email or phone cannot hold two active reservations at once.
+- Public registration uses reCAPTCHA v2 checkbox, not score-based scoring.
+- Admin scope in v1 is create-and-list only. Deactivate/reactivate flows are intentionally out of scope.
 - Auth sessions use JWT strategy for the credentials flow. Admin identities are persisted in PostgreSQL; session persistence tables are intentionally omitted until there is a concrete reason to add them.
 - Public registration, import execution, worker claiming, export generation, rate limiting, and reCAPTCHA verification are not fully implemented yet. The scaffold gives them real module boundaries instead of fake placeholders in route handlers.
 

@@ -1,15 +1,23 @@
-const rows = [
+const contractRows = [
   {
-    district: "Brno-střed",
-    precinct: "142",
-    status: "ACTIVE",
-    lookup: "hash-only",
+    label: "District filter",
+    value: "v1",
+    note: "Admin list supports filtering by district.",
   },
   {
-    district: "Královo Pole",
-    precinct: "091",
-    status: "RELEASED",
-    lookup: "hash-only",
+    label: "Exact lookup",
+    value: "email + phone",
+    note: "Lookup keys stay hashed and normalized.",
+  },
+  {
+    label: "Release flow",
+    value: "active-only",
+    note: "Released rows stay in history and do not block future registration.",
+  },
+  {
+    label: "Detail view",
+    value: "decrypted backend only",
+    note: "PII never becomes plaintext in the DB.",
   },
 ];
 
@@ -19,10 +27,10 @@ export default function AdminApplicationsPage() {
       <section className="panel dashboard-hero">
         <div>
           <span className="eyebrow">Applications</span>
-          <h1>Seznam přihlášek</h1>
+          <h1>Práce s přihláškami podle v1 kontraktu</h1>
           <p>
-            Tohle je zatím scaffold pro finální list. Filtry, exact lookup a detail se budou
-            napojovat nad server moduly, ne přímo v komponentě.
+            Tohle je specifikace admin listu: district filtr, exact lookup přes e-mail nebo telefon,
+            detail, release a auditovaná historie bez plaintext PII v databázi.
           </p>
         </div>
       </section>
@@ -31,19 +39,17 @@ export default function AdminApplicationsPage() {
         <table>
           <thead>
             <tr>
-              <th>Městská část</th>
-              <th>Okrsek</th>
-              <th>Stav</th>
-              <th>Lookup režim</th>
+              <th>Funkce</th>
+              <th>Hodnota</th>
+              <th>Poznámka</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
-              <tr key={`${row.district}-${row.precinct}-${row.status}`}>
-                <td>{row.district}</td>
-                <td>{row.precinct}</td>
-                <td>{row.status}</td>
-                <td>{row.lookup}</td>
+            {contractRows.map((row) => (
+              <tr key={row.label}>
+                <td>{row.label}</td>
+                <td>{row.value}</td>
+                <td>{row.note}</td>
               </tr>
             ))}
           </tbody>

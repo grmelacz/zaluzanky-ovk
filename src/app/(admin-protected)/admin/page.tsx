@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 const stats = [
-  { label: "Obsazené okrsky", value: "0", note: "napojit na active applications" },
+  { label: "Obsazené okrsky", value: "0", note: "active reservations only" },
   { label: "Volné okrsky", value: "0", note: "odvodit z importovaných precincts" },
   { label: "Import runy", value: "0", note: "idempotentní ruční import z ArcGIS" },
 ];
@@ -19,10 +19,10 @@ export default function AdminDashboardPage() {
       <section className="panel dashboard-hero">
         <div>
           <span className="eyebrow">Admin dashboard</span>
-          <h1>Provozní kostra je připravená.</h1>
+          <h1>Admin kontrakt je daný. Teď už jen doplnit data.</h1>
           <p>
-            Dashboard zatím drží místo pro skutečná data. Důležité je, že routing, auth hranice,
-            doménové moduly a deploy flow už mají pevný základ.
+            V1 počítá s listem přihlášek, exact lookupem, detailním pohledem, release flow
+            zachovávajícím historii a create/list admin správou.
           </p>
         </div>
         <Link className="ghost-button" href="/admin/applications">
@@ -43,7 +43,7 @@ export default function AdminDashboardPage() {
       <section className="dashboard-grid section">
         <article className="panel dashboard-card">
           <span className="dashboard-label">Quality gates</span>
-          <h2>Baseline testy už jsou součástí repo</h2>
+          <h2>Contract gates</h2>
           <table>
             <thead>
               <tr>
@@ -64,15 +64,15 @@ export default function AdminDashboardPage() {
 
         <aside className="panel dashboard-card">
           <span className="dashboard-label">Deploy</span>
-          <h2>GitHub + GHCR + SSH</h2>
+          <h2>scp + ssh + Docker Compose</h2>
           <p>
-            Workflow kostra počítá s `develop` pro test a `main` pro produkci. Produkce má zvlášť
-            workflow a environment approval, ne slepý push.
+            Aktivní runtime contract je laptop-initiated sync na `ovk-dev` a `ovk-prod`, plus
+            on-host build a migration krok bez registry pipeline.
           </p>
           <ul className="status-list">
-            <li>`ci.yml` pro lint, typecheck a Vitest.</li>
-            <li>`deploy-test.yml` pro branch `develop`.</li>
-            <li>`deploy-prod.yml` pro branch `main` a environment `production`.</li>
+            <li>`ovk-dev` a `ovk-prod` jsou oddělené účty na `host.example.org`.</li>
+            <li>Traefik zůstává mimo tenhle repo stack.</li>
+            <li>Admin scope v1 je create + list, ne deactivate/reactivate.</li>
           </ul>
         </aside>
       </section>
