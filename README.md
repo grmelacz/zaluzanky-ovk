@@ -34,7 +34,7 @@ This repo uses one local git repository on the laptop. No hosted forge, registry
 - `ovk-prod` maps to `ovk-prod-user@host.example.org`
 - Public dev host is `https://dev.example.org`
 - Public prod host is `https://ovk.z-l.cz`
-- Remote dev app runs natively on `127.0.0.1:3001`
+- Remote dev app runs natively on `http://dev.example.org:3001`
 - Remote dev PostgreSQL runs in Docker on `127.0.0.1:5433`
 - Production web runs in Docker on `127.0.0.1:3010`
 - Shared Traefik lives outside this repo and is owned by the prod user
@@ -59,7 +59,7 @@ Use [docs/remote-development.md](/home/developer/Documents/codex-projects/zaluza
 5. `ssh ovk-dev`
 6. `cd /srv/ovk-dev/zaluzanky-ovk`
 7. Start or reattach the app in `tmux`.
-8. Open `https://dev.example.org`.
+8. Open `http://dev.example.org:3001`.
 
 ## Common remote commands
 

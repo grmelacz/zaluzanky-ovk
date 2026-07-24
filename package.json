@@ -9,7 +9,7 @@
     "pnpm": ">=11.0.0"
   },
   "scripts": {
-    "dev": "next dev --hostname 127.0.0.1 --port 3001",
+    "dev": "next dev --hostname :: --port 3001",
     "build": "next build",
     "start": "next start --hostname 0.0.0.0 --port 3000",
     "lint": "TSESTREE_SINGLE_RUN=true eslint .",
