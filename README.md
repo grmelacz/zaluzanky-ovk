@@ -52,28 +52,31 @@ Use [docs/remote-development.md](/home/developer/Documents/codex-projects/zaluza
 
 ## Daily development flow
 
-1. Keep the project SSH keys in the repo root and use [docs/ssh-config.example](/home/developer/Documents/codex-projects/zaluzanky-ovk/docs/ssh-config.example) so `ovk-dev` and `ovk-prod` always select the correct identity.
+1. Keep the project SSH keys in the repo root. The repo sync/deploy scripts use them directly; [docs/ssh-config.example](/home/developer/Documents/codex-projects/zaluzanky-ovk/docs/ssh-config.example) is only for optional manual `ssh ovk-dev` and `ssh ovk-prod` access.
 2. Have root bootstrap `host.example.org` once using the checklist in [docs/remote-development.md](/home/developer/Documents/codex-projects/zaluzanky-ovk/docs/remote-development.md).
 3. Edit code locally in this git repo.
-4. Sync the working tree to the dev host with `./scripts/sync-dev.sh`.
-5. `ssh ovk-dev`
-6. `cd /srv/ovk-dev/zaluzanky-ovk`
-7. Start or reattach the app in `tmux`.
-8. Open `http://dev.example.org:3001`.
+4. Audit the remote baseline with `./scripts/remote-audit.sh ovk-dev`.
+5. Sync the working tree to the dev host with `./scripts/sync-dev.sh`.
+6. `ssh ovk-dev`
+7. `cd /srv/ovk-dev/zaluzanky-ovk`
+8. Run remote repo commands through `./scripts/pnpm ...` so Corepack-backed hosts work without a global `pnpm` shim.
+9. Start or reattach the app in `tmux`.
+10. Open `http://dev.example.org:3001`.
 
 ## Common remote commands
 
 ```bash
-pnpm lint
-pnpm typecheck
-pnpm test
-pnpm test:e2e
-pnpm worker
-pnpm secrets:generate
-pnpm bootstrap:admin --email admin@za-luzanky.cz --password 'replace-me-now'
+./scripts/pnpm lint
+./scripts/pnpm typecheck
+./scripts/pnpm test
+./scripts/pnpm test:e2e
+./scripts/pnpm worker
+./scripts/pnpm secrets:generate
+./scripts/pnpm bootstrap:admin --email admin@za-luzanky.cz --password 'replace-me-now'
 ```
 
-`pnpm test:e2e` is expected to run on `host.example.org` against an already-running remote dev server. The default Playwright base URL is `http://dev.example.org:3001`.
+`./scripts/pnpm test:e2e` is expected to run on `host.example.org` against an already-running remote dev server. The default Playwright base URL is `http://dev.example.org:3001`.
+For the supported containerized smoke path and the recovery notes after a bad run, use the Playwright runbook in [docs/remote-development.md](/home/developer/Documents/codex-projects/zaluzanky-ovk/docs/remote-development.md).
 
 ## Production deploy
 

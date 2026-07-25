@@ -3,7 +3,11 @@
 set -euo pipefail
 
 if ! command -v pnpm >/dev/null 2>&1; then
-  echo "pnpm is not available in PATH." >&2
+  if command -v corepack >/dev/null 2>&1; then
+    exec corepack pnpm "$@"
+  fi
+
+  echo "Neither pnpm nor corepack is available in PATH." >&2
   echo "Use the remote host baseline from docs/remote-development.md." >&2
   exit 1
 fi
