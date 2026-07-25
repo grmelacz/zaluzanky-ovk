@@ -6,7 +6,8 @@ Self-hosted registration and admin app for okrskove volebni komise (OVK) 2026, b
 
 - Public registration is built around a reCAPTCHA checkbox challenge
 - Dev and prod use separate checkbox site keys; dev uses the Google Console testing key and prod uses the production key
-- OCI Email Delivery uses the shared Stockholm SMTP endpoint and one shared SMTP credential set for both environments
+- OCI Email Delivery uses the shared Stockholm SMTP endpoint, port 587 with TLS, and one shared SMTP credential set for both environments
+- Dev mail sends from `ovk-dev@z-l.cz`; prod mail sends from `ovk@z-l.cz`
 - One active reservation per email, phone, and precinct at a time is the intended contract
 - Released applications remain in history and do not block future registration
 - Admins can create and list other admins in v1, but cannot deactivate/reactivate them yet
@@ -49,6 +50,7 @@ The scaffold keeps the v1 security and ops contract explicit, but these pieces a
 - Rate limiting will be defined per sensitive action, especially public registration, admin login, exact lookup, export endpoints, and import triggers.
 - Availability reads will get explicit cache/revalidation behavior so precinct state does not stay stale after registration, release, or import changes.
 - Public registration stays on a reCAPTCHA checkbox challenge; there is no score-based or invisible variant in v1.
+- The shared OCI SMTP credentials are kept in `.local/oci-email-delivery.md` on the workspace and are not committed.
 
 Use [docs/remote-development.md](/home/developer/Documents/codex-projects/zaluzanky-ovk/docs/remote-development.md) for the full host bootstrap and daily workflow, and [docs/deploy.md](/home/developer/Documents/codex-projects/zaluzanky-ovk/docs/deploy.md) for the production contract.
 

@@ -13,7 +13,7 @@ const serverEnvSchema = z.object({
   RECAPTCHA_SECRET_KEY: z.string().min(1),
   OCI_EMAIL_REGION: z.string().min(1),
   OCI_EMAIL_SMTP_HOST: z.string().min(1),
-  OCI_EMAIL_SMTP_PORT: z.coerce.number().int().positive().default(465),
+  OCI_EMAIL_SMTP_PORT: z.coerce.number().int().positive().default(587),
   OCI_EMAIL_SMTP_USERNAME: z.string().min(1),
   OCI_EMAIL_SMTP_PASSWORD: z.string().min(1),
   OCI_EMAIL_FROM: z.email(),
