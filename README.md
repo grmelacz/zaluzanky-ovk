@@ -72,6 +72,7 @@ Use [docs/remote-development.md](/home/developer/Documents/codex-projects/zaluza
 ./scripts/pnpm test:e2e
 ./scripts/pnpm worker
 ./scripts/pnpm secrets:generate
+./scripts/pnpm bootstrap:db --fixtures
 ./scripts/pnpm bootstrap:admin --email admin@za-luzanky.cz --password 'replace-me-now'
 ```
 

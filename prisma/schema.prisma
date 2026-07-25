@@ -114,8 +114,8 @@ model Application {
   encryptedPayload  Bytes
   encryptionVersion Int
   encryptionKeyId   String
-  emailHash         String            @unique
-  phoneHash         String            @unique
+  emailHash         String
+  phoneHash         String
   submittedIpHash   String?
   releasedAt        DateTime?
   releaseReason     String?
@@ -127,6 +127,8 @@ model Application {
   releasedByAdmin   AdminUser?        @relation("ApplicationReleasedBy", fields: [releasedByAdminId], references: [id], onDelete: SetNull)
   emailOutboxItems  EmailOutbox[]
 
+  @@index([emailHash])
+  @@index([phoneHash])
   @@index([precinctId, status])
   @@index([electionId, status])
 }
@@ -147,7 +149,7 @@ model ImportRun {
   election          Election        @relation(fields: [electionId], references: [id], onDelete: Cascade)
   createdByAdmin    AdminUser?      @relation(fields: [createdByAdminId], references: [id], onDelete: SetNull)
 
-  @@index([electionId, status])
+  @@index([electionId, status, createdAt])
 }
 
 model EmailOutbox {
@@ -168,7 +170,7 @@ model EmailOutbox {
   updatedAt         DateTime         @updatedAt
   application       Application?     @relation(fields: [applicationId], references: [id], onDelete: SetNull)
 
-  @@index([status, availableAt])
+  @@index([status, availableAt, id])
 }
 
 model AuditLog {

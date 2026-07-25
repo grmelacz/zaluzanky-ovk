@@ -1,5 +1,6 @@
 import { normalizeEmail } from "../src/lib/normalization/email";
 import { hashPassword } from "../src/server/auth/password";
+import { bootstrapDatabase } from "../src/server/bootstrap/bootstrap";
 import { getPrismaClient } from "../src/server/db/client";
 
 function readFlag(flag: string): string | undefined {
@@ -12,8 +13,11 @@ function readFlag(flag: string): string | undefined {
   return process.argv[index + 1];
 }
 
+function hasFlag(flag: string): boolean {
+  return process.argv.includes(flag);
+}
+
 async function main() {
-  const prisma = getPrismaClient();
   const email = normalizeEmail(readFlag("--email") ?? "");
   const password = readFlag("--password") ?? "";
 
@@ -21,6 +25,10 @@ async function main() {
     throw new Error("Use --email and --password.");
   }
 
+  const prisma = getPrismaClient();
+  const bootstrapResult = await bootstrapDatabase(prisma, {
+    includeLocalFixtures: hasFlag("--fixtures"),
+  });
   const passwordHash = await hashPassword(password);
   const admin = await prisma.adminUser.upsert({
     where: {
@@ -42,6 +50,9 @@ async function main() {
     },
   });
 
+  console.info(
+    `Bootstrap ready: election=${bootstrapResult.electionId} districts=${bootstrapResult.districtCount} precincts=${bootstrapResult.precinctCount}`,
+  );
   console.info(`Admin ready: ${admin.email} (${admin.id})`);
 }
 

@@ -25,6 +25,7 @@
     "prisma:migrate:dev": "prisma migrate dev",
     "prisma:migrate:deploy": "prisma migrate deploy",
     "prisma:studio": "prisma studio",
+    "bootstrap:db": "tsx scripts/bootstrap-db.ts",
     "bootstrap:admin": "tsx scripts/bootstrap-admin.ts",
     "secrets:generate": "tsx scripts/generate-secrets.ts",
     "worker": "tsx src/worker/index.ts"
