@@ -73,7 +73,7 @@ pnpm secrets:generate
 pnpm bootstrap:admin --email admin@za-luzanky.cz --password 'replace-me-now'
 ```
 
-`pnpm test:e2e` is expected to run on `host.example.org` against an already-running remote dev server. The default Playwright base URL is `https://dev.example.org`.
+`pnpm test:e2e` is expected to run on `host.example.org` against an already-running remote dev server. The default Playwright base URL is `http://dev.example.org:3001`.
 
 ## Production deploy
 
