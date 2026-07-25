@@ -1,3 +1,5 @@
+import "dotenv/config";
+
 import { bootstrapDatabase } from "../src/server/bootstrap/bootstrap";
 import { getPrismaClient } from "../src/server/db/client";
 

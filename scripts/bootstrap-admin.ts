@@ -1,3 +1,5 @@
+import "dotenv/config";
+
 import { normalizeEmail } from "../src/lib/normalization/email";
 import { hashPassword } from "../src/server/auth/password";
 import { bootstrapDatabase } from "../src/server/bootstrap/bootstrap";
