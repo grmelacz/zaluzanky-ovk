@@ -19,7 +19,7 @@ const operationalAreas = [
 ];
 
 const scopeChecklist = [
-  "Public registration uses reCAPTCHA v2 checkbox.",
+  "Public registration uses a reCAPTCHA checkbox challenge.",
   "Duplicate blocking is active-only: released rows stay in history.",
   "Admins can create and list other admins in v1.",
   "Remote ops stay laptop-initiated over ssh/scp with on-host Docker Compose.",
