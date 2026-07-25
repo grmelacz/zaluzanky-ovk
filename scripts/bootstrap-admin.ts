@@ -4,6 +4,7 @@ import { normalizeEmail } from "../src/lib/normalization/email";
 import { hashPassword } from "../src/server/auth/password";
 import { bootstrapDatabase } from "../src/server/bootstrap/bootstrap";
 import { getPrismaClient } from "../src/server/db/client";
+import { ADMIN_PASSWORD_MIN_LENGTH } from "../src/lib/validation/admin-auth";
 
 function readFlag(flag: string): string | undefined {
   const index = process.argv.indexOf(flag);
@@ -25,6 +26,12 @@ async function main() {
 
   if (!email || !password) {
     throw new Error("Use --email and --password.");
+  }
+
+  if (password.length < ADMIN_PASSWORD_MIN_LENGTH) {
+    throw new Error(
+      `Use --password with at least ${ADMIN_PASSWORD_MIN_LENGTH} characters.`,
+    );
   }
 
   const prisma = getPrismaClient();
