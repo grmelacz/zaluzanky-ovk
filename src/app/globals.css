@@ -351,6 +351,12 @@ textarea {
   align-items: start;
 }
 
+.registration-grid > *,
+.field-grid > *,
+.summary-stack > * {
+  min-width: 0;
+}
+
 .list-card ul,
 .status-list {
   margin: 0;
@@ -422,11 +428,11 @@ textarea {
 .field-grid label,
 .field {
   display: grid;
-  grid-template-rows: auto auto 1.5rem auto;
+  grid-template-rows: auto auto auto;
   gap: 0.5rem;
   font-weight: 600;
   align-content: start;
-  min-height: 6.5rem;
+  min-width: 0;
 }
 
 .field span {
@@ -438,6 +444,9 @@ textarea {
 .field-grid input,
 .field input,
 .field select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   min-height: 3rem;
   padding: 0 0.9rem;
   border: 1px solid var(--border);
@@ -457,22 +466,6 @@ textarea {
   accent-color: var(--danger);
   outline: 2px solid rgba(163, 60, 38, 0.18);
   outline-offset: 2px;
-}
-
-.field-hint,
-.field-support {
-  margin: 0;
-  color: var(--muted);
-  font-size: 0.9rem;
-  line-height: 1.5;
-}
-
-.field-support {
-  min-height: 1.5rem;
-}
-
-.field-support-empty {
-  opacity: 0;
 }
 
 .hint {
@@ -496,6 +489,13 @@ textarea {
   color: var(--danger);
   font-size: 0.92rem;
   line-height: 1.45;
+}
+
+.field-error,
+.field .field-error,
+.field-switch .field-error {
+  color: var(--danger);
+  font-weight: 700;
 }
 
 .status-banner {
@@ -529,11 +529,44 @@ textarea {
 .suggestion-stack {
   display: grid;
   gap: 0.5rem;
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  padding: 0.7rem;
+  border: 1px solid rgba(36, 97, 59, 0.16);
+  border-radius: 20px;
+  background: rgba(255, 252, 245, 0.98);
+  box-shadow: 0 18px 40px rgba(17, 41, 25, 0.12);
+  backdrop-filter: blur(16px);
 }
 
 .address-suggester {
-  display: grid;
-  gap: 0.7rem;
+  position: relative;
+  min-width: 0;
+}
+
+.address-input-wrap {
+  position: relative;
+  min-width: 0;
+}
+
+.address-input-wrap input[data-has-indicator="true"] {
+  padding-right: 3rem;
+}
+
+.input-spinner {
+  position: absolute;
+  top: 50%;
+  right: 0.95rem;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid rgba(36, 97, 59, 0.2);
+  border-top-color: var(--accent);
+  border-radius: 999px;
+  transform: translateY(-50%);
+  animation: spin 0.8s linear infinite;
 }
 
 .suggestion-list {
@@ -549,7 +582,7 @@ textarea {
   padding: 0.8rem 0.95rem;
   border-radius: 16px;
   border: 1px solid rgba(36, 97, 59, 0.18);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(230, 241, 230, 0.72));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 1), rgba(233, 242, 233, 1));
   color: var(--accent-strong);
   text-align: left;
   font-weight: 600;
@@ -560,7 +593,7 @@ textarea {
 .suggestion-item:hover,
 .suggestion-item:focus-visible {
   border-color: rgba(36, 97, 59, 0.36);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 1), rgba(216, 231, 216, 0.92));
+  background: linear-gradient(180deg, rgba(255, 255, 255, 1), rgba(216, 231, 216, 1));
   outline: none;
   transform: translateY(-1px);
 }
@@ -640,6 +673,11 @@ textarea {
   margin-top: 0.6rem;
 }
 
+.registration-summary-card {
+  position: sticky;
+  top: 1rem;
+}
+
 .summary-stack {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-top: 1rem;
@@ -655,6 +693,12 @@ textarea {
   font-size: 1.9rem;
   line-height: 1;
   text-transform: uppercase;
+}
+
+@keyframes spin {
+  to {
+    transform: translateY(-50%) rotate(360deg);
+  }
 }
 
 .inline-button {
@@ -704,6 +748,11 @@ textarea {
   .phone-grid {
     grid-template-columns: 1fr;
   }
+
+  .registration-summary-card {
+    position: static;
+    top: auto;
+  }
 }
 
 @media (max-width: 480px) {
@@ -717,8 +766,19 @@ textarea {
     align-items: flex-start;
   }
 
+  .hero-copy,
+  .hero-side,
+  .registration-form-card,
+  .registration-summary-card {
+    padding: 1rem;
+  }
+
+  .registration-hero h1 {
+    font-size: clamp(2.2rem, 13vw, 3rem);
+  }
+
   .field-grid label,
   .field {
-    min-height: 6.2rem;
+    min-height: auto;
   }
 }

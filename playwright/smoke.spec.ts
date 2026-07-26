@@ -16,6 +16,7 @@ test("public landing page renders the registration form and live availability", 
   const birthDateField = page.locator('label:has(input[name="dateOfBirth"])');
   const emailField = page.locator('label:has(input[name="email"])');
   const emailInput = page.locator('input[name="email"]');
+  const summaryCard = page.locator(".registration-summary-card");
 
   await expect(districtSelect).toBeVisible();
   await expect(precinctSelect).toBeVisible();
@@ -23,6 +24,8 @@ test("public landing page renders the registration form and live availability", 
   await expect(phoneCountrySelect).toBeVisible();
   await expect(phoneNationalInput).toBeVisible();
   await expect(addressInput).toBeVisible();
+  await expect(page.locator(".registration-form .field-hint")).toHaveCount(0);
+  await expect(summaryCard).toHaveCSS("position", "sticky");
 
   const birthDateFieldBox = await birthDateField.boundingBox();
   const emailFieldBox = await emailField.boundingBox();
@@ -55,13 +58,13 @@ test("public landing page renders the registration form and live availability", 
   await expect(page.getByTestId("selected-precinct-address")).toHaveText("U Testu 2, Brno");
 
   await addressInput.fill("Stránského 14");
-  await expect(page.getByRole("listbox", { name: "Adresní nápověda" })).toBeVisible();
+  await expect(page.locator(".input-spinner")).toBeVisible();
   await expect(page.getByRole("button", { name: /Stránského 1282\/14/ })).toBeVisible();
   await page.getByRole("button", { name: /Stránského 1282\/14/ }).click();
   await expect(addressInput).toHaveValue("Stránského 1282/14, 616 00, Žabovřesky, Brno");
 
   await addressInput.fill("Šárka 2");
-  await expect(page.getByRole("listbox", { name: "Adresní nápověda" })).toBeVisible();
+  await expect(page.locator(".input-spinner")).toBeVisible();
   await expect(page.getByRole("button", { name: /Šárka 148\/2/ })).toBeVisible();
   await page.getByRole("button", { name: /Šárka 148\/2/ }).click();
   await expect(addressInput).toHaveValue("Šárka 148/2, 623 00, Kohoutovice, Brno");
@@ -69,6 +72,12 @@ test("public landing page renders the registration form and live availability", 
   await page.getByRole("button", { name: "Zkontrolovat formulář" }).click();
   await expect(birthDateInput).toHaveAttribute("data-invalid", "true");
   await expect(page.getByText("Zadej datum narození.")).toBeVisible();
+  await emailInput.fill("not-an-email");
+  await page.getByRole("button", { name: "Zkontrolovat formulář" }).click();
+  await expect(page.getByText("Zadej platnou e-mailovou adresu.")).toHaveCSS(
+    "color",
+    "rgb(163, 60, 38)",
+  );
 
   await expect(page.getByRole("button", { name: "Zkontrolovat formulář" })).toBeVisible();
 });
@@ -87,5 +96,10 @@ test("public landing page fits a 375px wide viewport", async ({ page }) => {
   });
 
   expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
+  const addressInputBox = await page.locator('input[name="residenceAddress"]').boundingBox();
+  expect(addressInputBox).not.toBeNull();
+  expect(addressInputBox ? addressInputBox.x + addressInputBox.width : 0).toBeLessThanOrEqual(
+    overflow.clientWidth,
+  );
   await expect(page.getByRole("heading", { name: /vyber si obvod, okrsek/i })).toBeVisible();
 });

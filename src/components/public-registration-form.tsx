@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   type PublicApplicationFieldErrors,
   type PublicApplicationFieldName,
@@ -88,9 +88,10 @@ export function PublicRegistrationForm({
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [submitNotice, setSubmitNotice] = useState<string | null>(null);
   const [addressSuggestions, setAddressSuggestions] = useState<PublicAddressSuggestion[]>([]);
-  const [addressSuggestionsLoading, setAddressSuggestionsLoading] = useState(false);
+  const [addressSuggestionsPending, setAddressSuggestionsPending] = useState(false);
   const [addressSuggestionsVisible, setAddressSuggestionsVisible] = useState(false);
   const addressSuggestionsHideTimerRef = useRef<number | null>(null);
+  const addressSuggestionsListId = useId();
 
   const selectedDistrict = useMemo(
     () => districts.find((district) => district.id === form.districtId) ?? null,
@@ -115,14 +116,15 @@ export function PublicRegistrationForm({
         addressSuggestionsHideTimerRef.current = null;
       }
       setAddressSuggestions([]);
-      setAddressSuggestionsLoading(false);
+      setAddressSuggestionsPending(false);
       return;
     }
 
     const controller = new AbortController();
-    const timeout = window.setTimeout(() => {
-      setAddressSuggestionsLoading(true);
+    setAddressSuggestionsPending(true);
+    setAddressSuggestions([]);
 
+    const timeout = window.setTimeout(() => {
       void fetch(`/api/public/address-suggestions?query=${encodeURIComponent(query)}`, {
         cache: "no-store",
         signal: controller.signal,
@@ -150,10 +152,10 @@ export function PublicRegistrationForm({
         })
         .finally(() => {
           if (!controller.signal.aborted) {
-            setAddressSuggestionsLoading(false);
+            setAddressSuggestionsPending(false);
           }
         });
-    }, 250);
+    }, 1000);
 
     return () => {
       clearTimeout(timeout);
@@ -296,9 +298,6 @@ export function PublicRegistrationForm({
                 onBlur={() => markTouched("firstName")}
                 onChange={(event) => updateField("firstName", event.currentTarget.value)}
               />
-              <p className="field-hint field-support field-support-empty" aria-hidden="true">
-                {"\u00a0"}
-              </p>
               {showFieldError("firstName") ? (
                 <p className="field-error" role="alert">
                   {showFieldError("firstName")}
@@ -319,9 +318,6 @@ export function PublicRegistrationForm({
                 onBlur={() => markTouched("lastName")}
                 onChange={(event) => updateField("lastName", event.currentTarget.value)}
               />
-              <p className="field-hint field-support field-support-empty" aria-hidden="true">
-                {"\u00a0"}
-              </p>
               {showFieldError("lastName") ? (
                 <p className="field-error" role="alert">
                   {showFieldError("lastName")}
@@ -342,7 +338,6 @@ export function PublicRegistrationForm({
                 onBlur={() => markTouched("dateOfBirth")}
                 onChange={(event) => updateField("dateOfBirth", event.currentTarget.value)}
               />
-              <p className="field-hint field-support">Zadej datum ručně, třeba ve formátu 9. 10. 2008.</p>
               {showFieldError("dateOfBirth") ? (
                 <p className="field-error" role="alert">
                   {showFieldError("dateOfBirth")}
@@ -363,9 +358,6 @@ export function PublicRegistrationForm({
                 onBlur={() => markTouched("email")}
                 onChange={(event) => updateField("email", event.currentTarget.value)}
               />
-              <p className="field-hint field-support field-support-empty" aria-hidden="true">
-                {"\u00a0"}
-              </p>
               {showFieldError("email") ? (
                 <p className="field-error" role="alert">
                   {showFieldError("email")}
@@ -375,71 +367,84 @@ export function PublicRegistrationForm({
 
             <label className="field field-wide">
               <span>Adresa pobytu</span>
-              <input
-                autoComplete="street-address"
-                data-invalid={showFieldError("residenceAddress") ? "true" : "false"}
-                name="residenceAddress"
-                placeholder="Brno, Janáčkovo náměstí 1"
-                required
-                type="text"
-                value={form.residenceAddress}
-                onBlur={() => {
-                  markTouched("residenceAddress");
-                  scheduleHideAddressSuggestions();
-                }}
-                onFocus={() => {
-                  if (addressSuggestionsHideTimerRef.current !== null) {
-                    window.clearTimeout(addressSuggestionsHideTimerRef.current);
-                    addressSuggestionsHideTimerRef.current = null;
-                  }
-                  setAddressSuggestionsVisible(true);
-                }}
-                onChange={(event) => {
-                  if (addressSuggestionsHideTimerRef.current !== null) {
-                    window.clearTimeout(addressSuggestionsHideTimerRef.current);
-                    addressSuggestionsHideTimerRef.current = null;
-                  }
-                  updateField("residenceAddress", event.currentTarget.value);
-                  setAddressSuggestionsVisible(true);
-                }}
-              />
-              {addressSuggestionsVisible && (addressSuggestionsLoading || addressSuggestions.length > 0) ? (
-                <div className="suggestion-stack">
-                  {addressSuggestionsLoading ? (
-                    <p className="field-hint">Načítám adresní nápovědu…</p>
-                  ) : null}
-                  {addressSuggestions.length > 0 ? (
-                    <ul className="suggestion-list" role="listbox" aria-label="Adresní nápověda">
-                      {addressSuggestions.map((suggestion) => (
-                        <li key={suggestion.id}>
-                          <button
-                            className="suggestion-item"
-                            type="button"
-                            onMouseDown={(event) => {
-                              event.preventDefault();
-                              if (addressSuggestionsHideTimerRef.current !== null) {
-                                window.clearTimeout(addressSuggestionsHideTimerRef.current);
-                                addressSuggestionsHideTimerRef.current = null;
-                              }
-                            }}
-                            onClick={() => chooseAddressSuggestion(suggestion)}
-                          >
-                            {suggestion.value}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
+              <div className="address-suggester">
+                <div className="address-input-wrap">
+                  <input
+                    autoComplete="street-address"
+                    aria-autocomplete="list"
+                    aria-controls={addressSuggestionsListId}
+                    aria-expanded={addressSuggestionsVisible && (addressSuggestionsPending || addressSuggestions.length > 0)}
+                    data-has-indicator={addressSuggestionsPending ? "true" : "false"}
+                    data-invalid={showFieldError("residenceAddress") ? "true" : "false"}
+                    name="residenceAddress"
+                    placeholder="Brno, Janáčkovo náměstí 1"
+                    required
+                    type="text"
+                    value={form.residenceAddress}
+                    onBlur={() => {
+                      markTouched("residenceAddress");
+                      scheduleHideAddressSuggestions();
+                    }}
+                    onFocus={() => {
+                      if (addressSuggestionsHideTimerRef.current !== null) {
+                        window.clearTimeout(addressSuggestionsHideTimerRef.current);
+                        addressSuggestionsHideTimerRef.current = null;
+                      }
+                      setAddressSuggestionsVisible(true);
+                    }}
+                    onChange={(event) => {
+                      if (addressSuggestionsHideTimerRef.current !== null) {
+                        window.clearTimeout(addressSuggestionsHideTimerRef.current);
+                        addressSuggestionsHideTimerRef.current = null;
+                      }
+                      updateField("residenceAddress", event.currentTarget.value);
+                      setAddressSuggestionsVisible(true);
+                    }}
+                  />
+                  {addressSuggestionsPending ? (
+                    <span
+                      aria-hidden="true"
+                      className="input-spinner"
+                    />
                   ) : null}
                 </div>
-              ) : null}
+                {addressSuggestionsVisible && (addressSuggestionsPending || addressSuggestions.length > 0) ? (
+                  <div className="suggestion-stack">
+                    {addressSuggestions.length > 0 ? (
+                      <ul
+                        className="suggestion-list"
+                        id={addressSuggestionsListId}
+                        role="listbox"
+                        aria-label="Adresní nápověda"
+                      >
+                        {addressSuggestions.map((suggestion) => (
+                          <li key={suggestion.id}>
+                            <button
+                              className="suggestion-item"
+                              type="button"
+                              onMouseDown={(event) => {
+                                event.preventDefault();
+                                if (addressSuggestionsHideTimerRef.current !== null) {
+                                  window.clearTimeout(addressSuggestionsHideTimerRef.current);
+                                  addressSuggestionsHideTimerRef.current = null;
+                                }
+                              }}
+                              onClick={() => chooseAddressSuggestion(suggestion)}
+                            >
+                              {suggestion.value}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
               {showFieldError("residenceAddress") ? (
                 <p className="field-error" role="alert">
                   {showFieldError("residenceAddress")}
                 </p>
               ) : null}
-              <p className="field-hint field-support field-support-empty" aria-hidden="true">
-                {"\u00a0"}
-              </p>
             </label>
 
             <label className="field field-wide">
@@ -476,9 +481,6 @@ export function PublicRegistrationForm({
                   onChange={(event) => updateField("phoneNationalNumber", event.currentTarget.value)}
                 />
               </div>
-              <p className="field-hint field-support field-support-empty" aria-hidden="true">
-                {"\u00a0"}
-              </p>
               {showFieldError("phoneNationalNumber") ? (
                 <p className="field-error" role="alert">
                   {showFieldError("phoneNationalNumber")}
@@ -502,7 +504,6 @@ export function PublicRegistrationForm({
                   </option>
                 ))}
               </select>
-              <p className="field-support" aria-hidden="true" />
               {showFieldError("districtId") ? (
                 <p className="field-error" role="alert">
                   {showFieldError("districtId")}
@@ -529,11 +530,6 @@ export function PublicRegistrationForm({
                   </option>
                 ))}
               </select>
-              <p className="field-hint field-support">
-                {selectedPrecinct
-                  ? `${selectedPrecinct.pollingPlaceAddress}`
-                  : "Vyber obvod pro zobrazení volných okrsků."}
-              </p>
               {showFieldError("precinctId") ? (
                 <p className="field-error" role="alert">
                   {showFieldError("precinctId")}
@@ -573,7 +569,6 @@ export function PublicRegistrationForm({
               />
               <span>
                 reCAPTCHA checkbox challenge
-                <small>V téhle fázi je to jen UI vazba. Ověření přijde až v submit kroku.</small>
               </span>
               {showFieldError("recaptchaAccepted") ? (
                 <p className="field-error" role="alert">
