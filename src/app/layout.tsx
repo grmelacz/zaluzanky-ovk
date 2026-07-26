@@ -15,8 +15,8 @@ const bodyFont = IBM_Plex_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "OVK 2026",
-  description: "Registrace členů okrskových volebních komisí pro komunální volby 2026.",
+  title: "OVK 2026 | Registrace",
+  description: "Veřejná registrace a admin aplikace pro okrskové volební komise 2026.",
 };
 
 export default function RootLayout({
