@@ -18,7 +18,7 @@ export async function GET(request: Request) {
   if (!parsed.success) {
     return NextResponse.json(
       {
-        error: "districtId is required",
+        error: "Zadej obvod.",
       },
       {
         status: 400,

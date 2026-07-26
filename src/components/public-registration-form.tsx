@@ -1,8 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { publicApplicationSchema } from "@/lib/validation/public-application";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  type PublicApplicationFieldErrors,
+  type PublicApplicationFieldName,
+  type PublicApplicationFormInput,
+  publicPhoneCountryCodes,
+  type PublicPhoneCountryCode,
+  validatePublicApplicationForm,
+} from "@/lib/validation/public-application";
 import type { PublicDistrictOption, PublicPrecinctOption } from "@/server/public-registration/availability";
+import type { PublicAddressSuggestion } from "@/server/public-registration/mapy-suggestions";
 
 interface PublicRegistrationFormProps {
   electionName: string;
@@ -13,46 +21,57 @@ interface PublicRegistrationFormProps {
   initialSelectedPrecinctId: string | null;
 }
 
-interface FieldErrors {
-  firstName: string | undefined;
-  lastName: string | undefined;
-  dateOfBirth: string | undefined;
-  residenceAddress: string | undefined;
-  phone: string | undefined;
-  email: string | undefined;
-  districtId: string | undefined;
-  precinctId: string | undefined;
-  gdprConsent: string | undefined;
-  recaptchaToken: string | undefined;
-}
+type FormTouchState = Record<PublicApplicationFieldName, boolean>;
 
-function mapFieldErrors(issueRecord: Record<string, string[] | undefined>): FieldErrors {
+const EMPTY_TOUCH_STATE: FormTouchState = {
+  firstName: false,
+  lastName: false,
+  dateOfBirth: false,
+  residenceAddress: false,
+  phoneCountryCode: false,
+  phoneNationalNumber: false,
+  email: false,
+  districtId: false,
+  precinctId: false,
+  gdprConsent: false,
+  recaptchaAccepted: false,
+};
+
+function createInitialFormState(
+  districts: PublicDistrictOption[],
+  initialDistrictId: string | null,
+  initialPrecincts: PublicPrecinctOption[],
+  initialSelectedPrecinctId: string | null,
+): PublicApplicationFormInput {
+  const initialDistrict = districts.find((district) => district.id === initialDistrictId) ?? districts[0] ?? null;
+  const precinctId = initialSelectedPrecinctId ?? initialPrecincts[0]?.id ?? initialDistrict?.precincts[0]?.id ?? "";
+
   return {
-    firstName: issueRecord.firstName?.[0],
-    lastName: issueRecord.lastName?.[0],
-    dateOfBirth: issueRecord.dateOfBirth?.[0],
-    residenceAddress: issueRecord.residenceAddress?.[0],
-    phone: issueRecord.phone?.[0],
-    email: issueRecord.email?.[0],
-    districtId: issueRecord.districtId?.[0],
-    precinctId: issueRecord.precinctId?.[0],
-    gdprConsent: issueRecord.gdprConsent?.[0],
-    recaptchaToken: issueRecord.recaptchaToken?.[0],
+    firstName: "",
+    lastName: "",
+    dateOfBirth: "",
+    residenceAddress: "",
+    phoneCountryCode: "+420",
+    phoneNationalNumber: "",
+    email: "",
+    districtId: initialDistrict?.id ?? "",
+    precinctId,
+    gdprConsent: false,
+    recaptchaAccepted: false,
   };
 }
 
-const EMPTY_FIELD_ERRORS: FieldErrors = {
-  firstName: undefined,
-  lastName: undefined,
-  dateOfBirth: undefined,
-  residenceAddress: undefined,
-  phone: undefined,
-  email: undefined,
-  districtId: undefined,
-  precinctId: undefined,
-  gdprConsent: undefined,
-  recaptchaToken: undefined,
-};
+function formatPrecinctText(precinct: PublicPrecinctOption): string {
+  return [precinct.precinctNumber, precinct.pollingPlaceName].filter(Boolean).join(" · ");
+}
+
+function isTouchVisible(
+  fieldName: PublicApplicationFieldName,
+  touched: FormTouchState,
+  submitAttempted: boolean,
+): boolean {
+  return touched[fieldName] || submitAttempted;
+}
 
 export function PublicRegistrationForm({
   electionName,
@@ -62,94 +81,181 @@ export function PublicRegistrationForm({
   initialPrecincts,
   initialSelectedPrecinctId,
 }: PublicRegistrationFormProps) {
-  const [districtId, setDistrictId] = useState(initialDistrictId ?? "");
-  const [precincts, setPrecincts] = useState(initialPrecincts);
-  const [precinctId, setPrecinctId] = useState(initialSelectedPrecinctId ?? initialPrecincts[0]?.id ?? "");
-  const [isLoadingPrecincts, setIsLoadingPrecincts] = useState(false);
-  const [precinctError, setPrecinctError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>(EMPTY_FIELD_ERRORS);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
-  const [hasHydrated, setHasHydrated] = useState(false);
+  const [form, setForm] = useState<PublicApplicationFormInput>(() =>
+    createInitialFormState(districts, initialDistrictId, initialPrecincts, initialSelectedPrecinctId),
+  );
+  const [touched, setTouched] = useState<FormTouchState>(EMPTY_TOUCH_STATE);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
+  const [submitNotice, setSubmitNotice] = useState<string | null>(null);
+  const [addressSuggestions, setAddressSuggestions] = useState<PublicAddressSuggestion[]>([]);
+  const [addressSuggestionsLoading, setAddressSuggestionsLoading] = useState(false);
+  const [addressSuggestionsVisible, setAddressSuggestionsVisible] = useState(false);
+  const addressSuggestionsHideTimerRef = useRef<number | null>(null);
+
+  const selectedDistrict = useMemo(
+    () => districts.find((district) => district.id === form.districtId) ?? null,
+    [districts, form.districtId],
+  );
+  const precinctOptions = selectedDistrict?.precincts ?? [];
+  const selectedPrecinct = useMemo(
+    () => precinctOptions.find((precinct) => precinct.id === form.precinctId) ?? null,
+    [form.precinctId, precinctOptions],
+  );
+  const validationErrors: PublicApplicationFieldErrors = useMemo(
+    () => validatePublicApplicationForm(form),
+    [form],
+  );
 
   useEffect(() => {
-    setHasHydrated(true);
-  }, []);
+    const query = form.residenceAddress.trim();
 
-  useEffect(() => {
-    if (!hasHydrated) {
-      return;
-    }
-
-    if (!districtId) {
-      setPrecincts([]);
-      setPrecinctId("");
-      setPrecinctError(null);
-      setIsLoadingPrecincts(false);
+    if (!addressSuggestionsVisible || query.length < 3) {
+      if (addressSuggestionsHideTimerRef.current !== null) {
+        window.clearTimeout(addressSuggestionsHideTimerRef.current);
+        addressSuggestionsHideTimerRef.current = null;
+      }
+      setAddressSuggestions([]);
+      setAddressSuggestionsLoading(false);
       return;
     }
 
     const controller = new AbortController();
+    const timeout = window.setTimeout(() => {
+      setAddressSuggestionsLoading(true);
 
-    setIsLoadingPrecincts(true);
-    setPrecinctError(null);
-    setStatusMessage(null);
-
-    void fetch(`/api/public/precincts?districtId=${encodeURIComponent(districtId)}`, {
-      cache: "no-store",
-      signal: controller.signal,
-    })
-      .then(async (response) => {
-        const payload = (await response.json()) as { precincts?: PublicPrecinctOption[]; error?: string };
-
-        if (!response.ok) {
-          throw new Error(payload.error ?? "Failed to load precincts.");
-        }
-
-        return payload.precincts ?? [];
+      void fetch(`/api/public/address-suggestions?query=${encodeURIComponent(query)}`, {
+        cache: "no-store",
+        signal: controller.signal,
       })
-      .then((nextPrecincts) => {
-        if (controller.signal.aborted) {
-          return;
-        }
+        .then(async (response) => {
+          const payload = (await response.json()) as {
+            suggestions?: PublicAddressSuggestion[];
+          };
 
-        setPrecincts(nextPrecincts);
-        setPrecinctId((current) => {
-          if (current && nextPrecincts.some((precinct) => precinct.id === current)) {
-            return current;
+          if (!response.ok) {
+            throw new Error("Nepodařilo se načíst adresní nápovědu.");
           }
 
-          return nextPrecincts[0]?.id ?? "";
+          return payload.suggestions ?? [];
+        })
+        .then((nextSuggestions) => {
+          if (!controller.signal.aborted) {
+            setAddressSuggestions(nextSuggestions);
+          }
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) {
+            setAddressSuggestions([]);
+          }
+        })
+        .finally(() => {
+          if (!controller.signal.aborted) {
+            setAddressSuggestionsLoading(false);
+          }
         });
-      })
-      .catch((error: unknown) => {
-        if (controller.signal.aborted) {
-          return;
-        }
-
-        console.error("Unable to load precincts for public registration.", error);
-        setPrecincts([]);
-        setPrecinctId("");
-        setPrecinctError("Nepodařilo se načíst okrsky pro zvolený obvod.");
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setIsLoadingPrecincts(false);
-        }
-      });
+    }, 250);
 
     return () => {
+      clearTimeout(timeout);
       controller.abort();
     };
-  }, [districtId, hasHydrated]);
+  }, [addressSuggestionsVisible, form.residenceAddress]);
 
-  const selectedDistrict = useMemo(
-    () => districts.find((district) => district.id === districtId) ?? null,
-    [districtId, districts],
-  );
-  const selectedPrecinct = useMemo(
-    () => precincts.find((precinct) => precinct.id === precinctId) ?? null,
-    [precinctId, precincts],
-  );
+  useEffect(() => {
+    return () => {
+      if (addressSuggestionsHideTimerRef.current !== null) {
+        window.clearTimeout(addressSuggestionsHideTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!selectedDistrict) {
+      return;
+    }
+
+    if (!precinctOptions.some((precinct) => precinct.id === form.precinctId)) {
+      const nextPrecinctId = precinctOptions[0]?.id ?? "";
+
+      setForm((current) => ({
+        ...current,
+        precinctId: nextPrecinctId,
+      }));
+    }
+  }, [form.precinctId, precinctOptions, selectedDistrict]);
+
+  function updateField<FieldName extends keyof PublicApplicationFormInput>(
+    fieldName: FieldName,
+    value: PublicApplicationFormInput[FieldName],
+  ) {
+    setForm((current) => ({
+      ...current,
+      [fieldName]: value,
+    }));
+    setSubmitNotice(null);
+  }
+
+  function markTouched(fieldName: PublicApplicationFieldName) {
+    setTouched((current) => ({
+      ...current,
+      [fieldName]: true,
+    }));
+  }
+
+  function showFieldError(fieldName: PublicApplicationFieldName): string | undefined {
+    if (!isTouchVisible(fieldName, touched, submitAttempted)) {
+      return undefined;
+    }
+
+    return validationErrors[fieldName];
+  }
+
+  function selectDistrict(nextDistrictId: string) {
+    const nextDistrict = districts.find((district) => district.id === nextDistrictId) ?? null;
+    const nextPrecinctId = nextDistrict?.precincts[0]?.id ?? "";
+
+    setForm((current) => ({
+      ...current,
+      districtId: nextDistrictId,
+      precinctId: nextPrecinctId,
+    }));
+    setTouched((current) => ({
+      ...current,
+      districtId: true,
+      precinctId: false,
+    }));
+    setSubmitNotice(null);
+  }
+
+  function chooseAddressSuggestion(suggestion: PublicAddressSuggestion) {
+    if (addressSuggestionsHideTimerRef.current !== null) {
+      window.clearTimeout(addressSuggestionsHideTimerRef.current);
+      addressSuggestionsHideTimerRef.current = null;
+    }
+
+    setForm((current) => ({
+      ...current,
+      residenceAddress: suggestion.value,
+    }));
+    setAddressSuggestions([]);
+    setAddressSuggestionsVisible(false);
+    setTouched((current) => ({
+      ...current,
+      residenceAddress: true,
+    }));
+    setSubmitNotice(null);
+  }
+
+  function scheduleHideAddressSuggestions() {
+    if (addressSuggestionsHideTimerRef.current !== null) {
+      window.clearTimeout(addressSuggestionsHideTimerRef.current);
+    }
+
+    addressSuggestionsHideTimerRef.current = window.setTimeout(() => {
+      setAddressSuggestionsVisible(false);
+      addressSuggestionsHideTimerRef.current = null;
+    }, 120);
+  }
 
   return (
     <section className="registration-grid">
@@ -166,31 +272,14 @@ export function PublicRegistrationForm({
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
+            setSubmitAttempted(true);
 
-            const formData = new FormData(event.currentTarget);
-            const parsed = publicApplicationSchema.safeParse({
-              firstName: String(formData.get("firstName") ?? ""),
-              lastName: String(formData.get("lastName") ?? ""),
-              dateOfBirth: String(formData.get("dateOfBirth") ?? ""),
-              residenceAddress: String(formData.get("residenceAddress") ?? ""),
-              phone: String(formData.get("phone") ?? ""),
-              email: String(formData.get("email") ?? ""),
-              districtId,
-              precinctId,
-              gdprConsent: formData.get("gdprConsent") === "true",
-              recaptchaToken: String(formData.get("recaptchaToken") ?? ""),
-            });
-
-            if (!parsed.success) {
-              setFieldErrors(mapFieldErrors(parsed.error.flatten().fieldErrors));
-              setStatusMessage("Formulář obsahuje chyby. Zkontroluj zvýrazněná pole.");
+            if (Object.values(validationErrors).some(Boolean)) {
+              setSubmitNotice(null);
               return;
             }
 
-            setFieldErrors(EMPTY_FIELD_ERRORS);
-            setStatusMessage(
-              "Formulář je vyplněný a připravený. Submit mutation se doplní v další fázi.",
-            );
+            setSubmitNotice("Formulář je vyplněný správně. Odeslání bude doplněno v další fázi.");
           }}
         >
           <div className="field-grid">
@@ -198,38 +287,89 @@ export function PublicRegistrationForm({
               <span>Jméno</span>
               <input
                 autoComplete="given-name"
-                aria-invalid={fieldErrors.firstName ? "true" : "false"}
+                data-invalid={showFieldError("firstName") ? "true" : "false"}
                 name="firstName"
                 placeholder="Eva"
                 required
                 type="text"
+                value={form.firstName}
+                onBlur={() => markTouched("firstName")}
+                onChange={(event) => updateField("firstName", event.currentTarget.value)}
               />
-              {fieldErrors.firstName ? <p className="field-error">{fieldErrors.firstName}</p> : null}
+              <p className="field-hint field-support field-support-empty" aria-hidden="true">
+                {"\u00a0"}
+              </p>
+              {showFieldError("firstName") ? (
+                <p className="field-error" role="alert">
+                  {showFieldError("firstName")}
+                </p>
+              ) : null}
             </label>
 
             <label className="field">
               <span>Příjmení</span>
               <input
                 autoComplete="family-name"
-                aria-invalid={fieldErrors.lastName ? "true" : "false"}
+                data-invalid={showFieldError("lastName") ? "true" : "false"}
                 name="lastName"
                 placeholder="Nováková"
                 required
                 type="text"
+                value={form.lastName}
+                onBlur={() => markTouched("lastName")}
+                onChange={(event) => updateField("lastName", event.currentTarget.value)}
               />
-              {fieldErrors.lastName ? <p className="field-error">{fieldErrors.lastName}</p> : null}
+              <p className="field-hint field-support field-support-empty" aria-hidden="true">
+                {"\u00a0"}
+              </p>
+              {showFieldError("lastName") ? (
+                <p className="field-error" role="alert">
+                  {showFieldError("lastName")}
+                </p>
+              ) : null}
             </label>
 
             <label className="field">
               <span>Datum narození</span>
               <input
-                aria-invalid={fieldErrors.dateOfBirth ? "true" : "false"}
+                data-invalid={showFieldError("dateOfBirth") ? "true" : "false"}
+                inputMode="numeric"
                 name="dateOfBirth"
+                placeholder="9. 10. 2008"
                 required
-                type="date"
+                type="text"
+                value={form.dateOfBirth}
+                onBlur={() => markTouched("dateOfBirth")}
+                onChange={(event) => updateField("dateOfBirth", event.currentTarget.value)}
               />
-              {fieldErrors.dateOfBirth ? (
-                <p className="field-error">{fieldErrors.dateOfBirth}</p>
+              <p className="field-hint field-support">Zadej datum ručně, třeba ve formátu 9. 10. 2008.</p>
+              {showFieldError("dateOfBirth") ? (
+                <p className="field-error" role="alert">
+                  {showFieldError("dateOfBirth")}
+                </p>
+              ) : null}
+            </label>
+
+            <label className="field">
+              <span>E-mail</span>
+              <input
+                autoComplete="email"
+                data-invalid={showFieldError("email") ? "true" : "false"}
+                name="email"
+                placeholder="eva@example.com"
+                required
+                type="email"
+                value={form.email}
+                onBlur={() => markTouched("email")}
+                onChange={(event) => updateField("email", event.currentTarget.value)}
+              />
+              <p className="field-hint field-support field-support-empty" aria-hidden="true">
+                {"\u00a0"}
+              </p>
+              {showFieldError("email") ? (
+                <p className="field-error" role="alert">
+                  {showFieldError("email")}
+                </p>
               ) : null}
             </label>
 
@@ -237,137 +377,208 @@ export function PublicRegistrationForm({
               <span>Adresa pobytu</span>
               <input
                 autoComplete="street-address"
-                aria-invalid={fieldErrors.residenceAddress ? "true" : "false"}
+                data-invalid={showFieldError("residenceAddress") ? "true" : "false"}
                 name="residenceAddress"
                 placeholder="Brno, Janáčkovo náměstí 1"
                 required
                 type="text"
+                value={form.residenceAddress}
+                onBlur={() => {
+                  markTouched("residenceAddress");
+                  scheduleHideAddressSuggestions();
+                }}
+                onFocus={() => {
+                  if (addressSuggestionsHideTimerRef.current !== null) {
+                    window.clearTimeout(addressSuggestionsHideTimerRef.current);
+                    addressSuggestionsHideTimerRef.current = null;
+                  }
+                  setAddressSuggestionsVisible(true);
+                }}
+                onChange={(event) => {
+                  if (addressSuggestionsHideTimerRef.current !== null) {
+                    window.clearTimeout(addressSuggestionsHideTimerRef.current);
+                    addressSuggestionsHideTimerRef.current = null;
+                  }
+                  updateField("residenceAddress", event.currentTarget.value);
+                  setAddressSuggestionsVisible(true);
+                }}
               />
-              {fieldErrors.residenceAddress ? (
-                <p className="field-error">{fieldErrors.residenceAddress}</p>
+              {addressSuggestionsVisible && (addressSuggestionsLoading || addressSuggestions.length > 0) ? (
+                <div className="suggestion-stack">
+                  {addressSuggestionsLoading ? (
+                    <p className="field-hint">Načítám adresní nápovědu…</p>
+                  ) : null}
+                  {addressSuggestions.length > 0 ? (
+                    <ul className="suggestion-list" role="listbox" aria-label="Adresní nápověda">
+                      {addressSuggestions.map((suggestion) => (
+                        <li key={suggestion.id}>
+                          <button
+                            className="suggestion-item"
+                            type="button"
+                            onMouseDown={(event) => {
+                              event.preventDefault();
+                              if (addressSuggestionsHideTimerRef.current !== null) {
+                                window.clearTimeout(addressSuggestionsHideTimerRef.current);
+                                addressSuggestionsHideTimerRef.current = null;
+                              }
+                            }}
+                            onClick={() => chooseAddressSuggestion(suggestion)}
+                          >
+                            {suggestion.value}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
               ) : null}
+              {showFieldError("residenceAddress") ? (
+                <p className="field-error" role="alert">
+                  {showFieldError("residenceAddress")}
+                </p>
+              ) : null}
+              <p className="field-hint field-support field-support-empty" aria-hidden="true">
+                {"\u00a0"}
+              </p>
             </label>
 
-            <label className="field">
+            <label className="field field-wide">
               <span>Telefon</span>
-              <input
-                autoComplete="tel"
-                aria-invalid={fieldErrors.phone ? "true" : "false"}
-                name="phone"
-                placeholder="+420777888999"
-                required
-                type="tel"
-              />
-              {fieldErrors.phone ? <p className="field-error">{fieldErrors.phone}</p> : null}
-            </label>
-
-            <label className="field">
-              <span>E-mail</span>
-              <input
-                autoComplete="email"
-                aria-invalid={fieldErrors.email ? "true" : "false"}
-                name="email"
-                placeholder="eva@example.com"
-                required
-                type="email"
-              />
-              {fieldErrors.email ? <p className="field-error">{fieldErrors.email}</p> : null}
+              <div className="phone-grid">
+                <select
+                  data-invalid={showFieldError("phoneNationalNumber") ? "true" : "false"}
+                  aria-label="Předvolba"
+                  name="phoneCountryCode"
+                  value={form.phoneCountryCode}
+                  onBlur={() => markTouched("phoneNationalNumber")}
+                  onChange={(event) => {
+                    updateField("phoneCountryCode", event.currentTarget.value as PublicPhoneCountryCode);
+                    markTouched("phoneNationalNumber");
+                  }}
+                >
+                  {publicPhoneCountryCodes.map((code) => (
+                    <option key={code} value={code}>
+                      {code}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  autoComplete="tel-national"
+                  data-invalid={showFieldError("phoneNationalNumber") ? "true" : "false"}
+                  aria-label="Telefonní číslo"
+                  inputMode="tel"
+                  name="phoneNationalNumber"
+                  placeholder="777 888 999"
+                  required
+                  type="tel"
+                  value={form.phoneNationalNumber}
+                  onBlur={() => markTouched("phoneNationalNumber")}
+                  onChange={(event) => updateField("phoneNationalNumber", event.currentTarget.value)}
+                />
+              </div>
+              <p className="field-hint field-support field-support-empty" aria-hidden="true">
+                {"\u00a0"}
+              </p>
+              {showFieldError("phoneNationalNumber") ? (
+                <p className="field-error" role="alert">
+                  {showFieldError("phoneNationalNumber")}
+                </p>
+              ) : null}
             </label>
 
             <label className="field">
               <span>Obvod</span>
               <select
-                aria-invalid={fieldErrors.districtId ? "true" : "false"}
+                data-invalid={showFieldError("districtId") ? "true" : "false"}
                 name="districtId"
                 required
-                value={districtId}
-                onChange={(event) => {
-                  const nextDistrictId = event.currentTarget.value;
-                  setDistrictId(nextDistrictId);
-                  setPrecincts([]);
-                  setPrecinctId("");
-                  setPrecinctError(null);
-                  setStatusMessage(null);
-                  setFieldErrors((current) => ({
-                    ...current,
-                    districtId: undefined,
-                    precinctId: undefined,
-                  }));
-                }}
+                value={form.districtId}
+                onBlur={() => markTouched("districtId")}
+                onChange={(event) => selectDistrict(event.currentTarget.value)}
               >
-                <option value="">Vyber obvod</option>
                 {districts.map((district) => (
                   <option key={district.id} value={district.id}>
                     {district.label}
                   </option>
                 ))}
               </select>
-              {fieldErrors.districtId ? <p className="field-error">{fieldErrors.districtId}</p> : null}
+              <p className="field-support" aria-hidden="true" />
+              {showFieldError("districtId") ? (
+                <p className="field-error" role="alert">
+                  {showFieldError("districtId")}
+                </p>
+              ) : null}
             </label>
 
             <label className="field">
               <span>Okrsek</span>
               <select
-                aria-busy={isLoadingPrecincts ? "true" : "false"}
-                aria-invalid={fieldErrors.precinctId ? "true" : "false"}
-                disabled={!districtId || isLoadingPrecincts || precincts.length === 0}
+                data-invalid={showFieldError("precinctId") ? "true" : "false"}
                 name="precinctId"
                 required
-                value={precinctId}
+                value={form.precinctId}
+                onBlur={() => markTouched("precinctId")}
                 onChange={(event) => {
-                  setPrecinctId(event.currentTarget.value);
-                  setStatusMessage(null);
-                  setFieldErrors((current) => ({
-                    ...current,
-                    precinctId: undefined,
-                  }));
+                  updateField("precinctId", event.currentTarget.value);
+                  markTouched("precinctId");
                 }}
               >
-                <option value="">
-                  {isLoadingPrecincts
-                    ? "Načítám okrsky..."
-                    : precincts.length > 0
-                      ? "Vyber okrsek"
-                      : "Nejprve vyber obvod"}
-                </option>
-                {precincts.map((precinct) => (
+                {precinctOptions.map((precinct) => (
                   <option key={precinct.id} value={precinct.id}>
-                    {precinct.label}
+                    {formatPrecinctText(precinct)}
                   </option>
                 ))}
               </select>
-              {fieldErrors.precinctId ? <p className="field-error">{fieldErrors.precinctId}</p> : null}
+              <p className="field-hint field-support">
+                {selectedPrecinct
+                  ? `${selectedPrecinct.pollingPlaceAddress}`
+                  : "Vyber obvod pro zobrazení volných okrsků."}
+              </p>
+              {showFieldError("precinctId") ? (
+                <p className="field-error" role="alert">
+                  {showFieldError("precinctId")}
+                </p>
+              ) : null}
             </label>
 
             <label className="field field-switch">
               <input
-                aria-invalid={fieldErrors.gdprConsent ? "true" : "false"}
+                data-invalid={showFieldError("gdprConsent") ? "true" : "false"}
                 name="gdprConsent"
                 required
                 type="checkbox"
-                value="true"
+                checked={form.gdprConsent}
+                onBlur={() => markTouched("gdprConsent")}
+                onChange={(event) => updateField("gdprConsent", event.currentTarget.checked)}
               />
               <span>
-                Souhlasím se zpracováním údajů pro účely registrace a jsem si vědom/a, že
-                formulář zachází s citlivými osobními údaji.
+                Souhlasím se zpracováním údajů pro účely registrace a chápu, že formulář pracuje s citlivými osobními údaji.
               </span>
-              {fieldErrors.gdprConsent ? <p className="field-error">{fieldErrors.gdprConsent}</p> : null}
+              {showFieldError("gdprConsent") ? (
+                <p className="field-error" role="alert">
+                  {showFieldError("gdprConsent")}
+                </p>
+              ) : null}
             </label>
 
             <label className="field field-switch">
               <input
-                aria-invalid={fieldErrors.recaptchaToken ? "true" : "false"}
-                name="recaptchaToken"
+                data-invalid={showFieldError("recaptchaAccepted") ? "true" : "false"}
+                name="recaptchaAccepted"
                 required
                 type="checkbox"
-                value="checkbox-challenge"
+                checked={form.recaptchaAccepted}
+                onBlur={() => markTouched("recaptchaAccepted")}
+                onChange={(event) => updateField("recaptchaAccepted", event.currentTarget.checked)}
               />
               <span>
                 reCAPTCHA checkbox challenge
-                <small>V této fázi je přítomná UI vazba. Serverové ověření přijde v dalším kroku.</small>
+                <small>V téhle fázi je to jen UI vazba. Ověření přijde až v submit kroku.</small>
               </span>
-              {fieldErrors.recaptchaToken ? (
-                <p className="field-error">{fieldErrors.recaptchaToken}</p>
+              {showFieldError("recaptchaAccepted") ? (
+                <p className="field-error" role="alert">
+                  {showFieldError("recaptchaAccepted")}
+                </p>
               ) : null}
             </label>
           </div>
@@ -377,19 +588,13 @@ export function PublicRegistrationForm({
               Zkontrolovat formulář
             </button>
             <p className="hint">
-              Submit mutation není součástí téhle fáze. Tohle jen validuje shell a ukazuje, že
-              výběr okrsku je napojený na aktivní dostupnost.
+              Submit mutation zatím není připojená. Tohle ověřuje shell, validaci a dostupnost dat.
             </p>
           </div>
 
-          {statusMessage ? (
-            <p className="status-banner" role="status">
-              {statusMessage}
-            </p>
-          ) : null}
-          {precinctError ? (
-            <p className="status-banner status-error" role="status">
-              {precinctError}
+          {submitNotice ? (
+            <p className="status-note" role="status">
+              {submitNotice}
             </p>
           ) : null}
         </form>
@@ -436,7 +641,7 @@ export function PublicRegistrationForm({
             <span>volných obvodů</span>
           </div>
           <div className="summary-chip">
-            <strong>{precincts.length}</strong>
+            <strong>{precinctOptions.length}</strong>
             <span>volných okrsků v obvodu</span>
           </div>
         </div>

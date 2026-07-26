@@ -2,30 +2,90 @@ import { expect, test } from "@playwright/test";
 
 test("public landing page renders the registration form and live availability", async ({ page }) => {
   await page.goto("/");
+  await page.waitForTimeout(1000);
 
   await expect(
     page.getByRole("heading", { name: /vyber si obvod, okrsek/i }),
   ).toBeVisible();
   const districtSelect = page.locator('select[name="districtId"]');
   const precinctSelect = page.locator('select[name="precinctId"]');
+  const birthDateInput = page.locator('input[name="dateOfBirth"]');
+  const phoneCountrySelect = page.locator('select[name="phoneCountryCode"]');
+  const phoneNationalInput = page.locator('input[name="phoneNationalNumber"]');
+  const addressInput = page.locator('input[name="residenceAddress"]');
+  const birthDateField = page.locator('label:has(input[name="dateOfBirth"])');
+  const emailField = page.locator('label:has(input[name="email"])');
+  const emailInput = page.locator('input[name="email"]');
 
   await expect(districtSelect).toBeVisible();
   await expect(precinctSelect).toBeVisible();
+  await expect(birthDateInput).toHaveAttribute("type", "text");
+  await expect(phoneCountrySelect).toBeVisible();
+  await expect(phoneNationalInput).toBeVisible();
+  await expect(addressInput).toBeVisible();
+
+  const birthDateFieldBox = await birthDateField.boundingBox();
+  const emailFieldBox = await emailField.boundingBox();
+  const birthDateInputBox = await birthDateInput.boundingBox();
+  const emailInputBox = await emailInput.boundingBox();
+
+  expect(birthDateFieldBox).not.toBeNull();
+  expect(emailFieldBox).not.toBeNull();
+  expect(birthDateInputBox).not.toBeNull();
+  expect(emailInputBox).not.toBeNull();
+
+  expect(Math.abs((birthDateFieldBox?.height ?? 0) - (emailFieldBox?.height ?? 0))).toBeLessThanOrEqual(1);
+  expect(Math.abs((birthDateInputBox?.y ?? 0) - (emailInputBox?.y ?? 0))).toBeLessThanOrEqual(1);
 
   const districtOptions = page.locator('select[name="districtId"] option');
   const districtCount = await districtOptions.count();
-  expect(districtCount).toBeGreaterThan(1);
+  expect(districtCount).toBeGreaterThan(0);
 
-  const districtValue = await districtOptions.nth(1).getAttribute("value");
+  const districtValue = await districtOptions.nth(0).getAttribute("value");
   await districtSelect.selectOption(districtValue ?? "");
 
   const precinctOptions = page.locator('select[name="precinctId"] option');
-  await expect.poll(async () => await precinctOptions.count()).toBeGreaterThan(1);
+  await expect.poll(async () => await precinctOptions.count()).toBeGreaterThan(0);
 
-  const precinctValue = await precinctOptions.nth(1).getAttribute("value");
+  const precinctCount = await precinctOptions.count();
+  const precinctValue = await precinctOptions.nth(precinctCount > 1 ? 1 : 0).getAttribute("value");
   await precinctSelect.selectOption(precinctValue ?? "");
 
-  await expect(page.getByTestId("selected-precinct-number")).not.toHaveText("");
-  await expect(page.getByTestId("selected-precinct-address")).not.toHaveText("");
+  await expect(page.getByTestId("selected-precinct-number")).toHaveText("1002");
+  await expect(page.getByTestId("selected-precinct-address")).toHaveText("U Testu 2, Brno");
+
+  await addressInput.fill("Stránského 14");
+  await expect(page.getByRole("listbox", { name: "Adresní nápověda" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Stránského 1282\/14/ })).toBeVisible();
+  await page.getByRole("button", { name: /Stránského 1282\/14/ }).click();
+  await expect(addressInput).toHaveValue("Stránského 1282/14, 616 00, Žabovřesky, Brno");
+
+  await addressInput.fill("Šárka 2");
+  await expect(page.getByRole("listbox", { name: "Adresní nápověda" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Šárka 148\/2/ })).toBeVisible();
+  await page.getByRole("button", { name: /Šárka 148\/2/ }).click();
+  await expect(addressInput).toHaveValue("Šárka 148/2, 623 00, Kohoutovice, Brno");
+
+  await page.getByRole("button", { name: "Zkontrolovat formulář" }).click();
+  await expect(birthDateInput).toHaveAttribute("data-invalid", "true");
+  await expect(page.getByText("Zadej datum narození.")).toBeVisible();
+
   await expect(page.getByRole("button", { name: "Zkontrolovat formulář" })).toBeVisible();
+});
+
+test("public landing page fits a 375px wide viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 900 });
+  await page.goto("/");
+  await page.waitForTimeout(1000);
+
+  const overflow = await page.evaluate(() => {
+    const doc = document.documentElement;
+    return {
+      scrollWidth: doc.scrollWidth,
+      clientWidth: doc.clientWidth,
+    };
+  });
+
+  expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
+  await expect(page.getByRole("heading", { name: /vyber si obvod, okrsek/i })).toBeVisible();
 });

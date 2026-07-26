@@ -11,6 +11,7 @@ const serverEnvSchema = z.object({
   APPLICANT_ENCRYPTION_KEY_ID: z.string().min(1),
   RECAPTCHA_SITE_KEY: z.string().min(1),
   RECAPTCHA_SECRET_KEY: z.string().min(1),
+  MAPY_API_KEY: z.string().min(1),
   OCI_EMAIL_REGION: z.string().min(1),
   OCI_EMAIL_SMTP_HOST: z.string().min(1),
   OCI_EMAIL_SMTP_PORT: z.coerce.number().int().positive().default(587),
