@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { PublicRegistrationForm } from "@/components/public-registration-form";
+import { getServerEnv } from "@/server/config/env";
 import { getPublicRegistrationReadModel } from "@/server/public-registration/availability";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export default async function HomePage() {
+  const env = getServerEnv();
   const readModel = await getPublicRegistrationReadModel();
   const availablePrecinctCount = readModel.districts.reduce(
     (sum, district) => sum + district.availablePrecinctCount,
@@ -27,11 +29,11 @@ export default async function HomePage() {
       <section className="registration-hero">
         <article className="panel hero-copy">
           <span className="eyebrow">Veřejná registrace</span>
-          <h1>Vyber si obvod, okrsek a rovnou vidíš dostupnost podle aktivních rezervací.</h1>
+          <h1>Vyber si volný obvod, dokonči registraci a hned vidíš dostupnost podle aktivních rezervací.</h1>
           <p>
-            Tahle stránka je skutečný public read path pro registraci OVK 2026. Nabízí jen volné
-            obvody a okrsky, takže žádná ruční statusová magie v UI. Dostupnost se počítá z aktivních
-            aplikací v databázi.
+            Tohle je veřejná registrační cesta pro OVK 2026. Nabízí jen volné obvody a okrsky,
+            počítá dostupnost z aktivních aplikací v databázi a po úspěšném odeslání vrací
+            transakční potvrzení.
           </p>
           <div className="hero-actions">
             <a className="cta" href="#registrace">
@@ -60,8 +62,8 @@ export default async function HomePage() {
           </div>
 
           <p className="meta-note">
-            Server vrací jen okrsky bez aktivní aplikace. Jakmile někdo podá registraci, ten
-            okrsek zmizí z nabídky po revalidaci.
+            Server vrací jen okrsky bez aktivní aplikace. Jakmile někdo podá registraci, ten okrsek
+            zmizí z nabídky po revalidaci.
           </p>
         </aside>
       </section>
@@ -72,6 +74,7 @@ export default async function HomePage() {
           districts={readModel.districts}
           electionName={readModel.election.name}
           electionYear={readModel.election.year}
+          recaptchaSiteKey={env.RECAPTCHA_SITE_KEY}
           initialDistrictId={readModel.selectedDistrictId}
           initialPrecincts={readModel.precincts}
           initialSelectedPrecinctId={readModel.selectedPrecinctId}

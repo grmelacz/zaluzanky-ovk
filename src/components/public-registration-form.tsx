@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import {
+  EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS,
   type PublicApplicationFieldErrors,
   type PublicApplicationFieldName,
   type PublicApplicationFormInput,
@@ -11,10 +12,12 @@ import {
 } from "@/lib/validation/public-application";
 import type { PublicDistrictOption, PublicPrecinctOption } from "@/server/public-registration/availability";
 import type { PublicAddressSuggestion } from "@/server/public-registration/mapy-suggestions";
+import { RecaptchaCheckbox } from "@/components/recaptcha-checkbox";
 
 interface PublicRegistrationFormProps {
   electionName: string;
   electionYear: number;
+  recaptchaSiteKey: string;
   districts: PublicDistrictOption[];
   initialDistrictId: string | null;
   initialPrecincts: PublicPrecinctOption[];
@@ -34,7 +37,7 @@ const EMPTY_TOUCH_STATE: FormTouchState = {
   districtId: false,
   precinctId: false,
   gdprConsent: false,
-  recaptchaAccepted: false,
+  recaptchaToken: false,
 };
 
 function createInitialFormState(
@@ -57,7 +60,7 @@ function createInitialFormState(
     districtId: initialDistrict?.id ?? "",
     precinctId,
     gdprConsent: false,
-    recaptchaAccepted: false,
+    recaptchaToken: "",
   };
 }
 
@@ -76,6 +79,7 @@ function isTouchVisible(
 export function PublicRegistrationForm({
   electionName,
   electionYear,
+  recaptchaSiteKey,
   districts,
   initialDistrictId,
   initialPrecincts,
@@ -87,6 +91,11 @@ export function PublicRegistrationForm({
   const [touched, setTouched] = useState<FormTouchState>(EMPTY_TOUCH_STATE);
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [submitNotice, setSubmitNotice] = useState<string | null>(null);
+  const [serverFieldErrors, setServerFieldErrors] = useState<PublicApplicationFieldErrors>(
+    EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS,
+  );
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [recaptchaResetNonce, setRecaptchaResetNonce] = useState(0);
   const [addressSuggestions, setAddressSuggestions] = useState<PublicAddressSuggestion[]>([]);
   const [addressSuggestionsPending, setAddressSuggestionsPending] = useState(false);
   const [addressSuggestionsVisible, setAddressSuggestionsVisible] = useState(false);
@@ -194,6 +203,7 @@ export function PublicRegistrationForm({
       ...current,
       [fieldName]: value,
     }));
+    setServerFieldErrors(EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS);
     setSubmitNotice(null);
   }
 
@@ -209,7 +219,7 @@ export function PublicRegistrationForm({
       return undefined;
     }
 
-    return validationErrors[fieldName];
+    return serverFieldErrors[fieldName] ?? validationErrors[fieldName];
   }
 
   function selectDistrict(nextDistrictId: string) {
@@ -226,6 +236,7 @@ export function PublicRegistrationForm({
       districtId: true,
       precinctId: false,
     }));
+    setServerFieldErrors(EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS);
     setSubmitNotice(null);
   }
 
@@ -245,6 +256,7 @@ export function PublicRegistrationForm({
       ...current,
       residenceAddress: true,
     }));
+    setServerFieldErrors(EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS);
     setSubmitNotice(null);
   }
 
@@ -257,6 +269,88 @@ export function PublicRegistrationForm({
       setAddressSuggestionsVisible(false);
       addressSuggestionsHideTimerRef.current = null;
     }, 120);
+  }
+
+  function handleRecaptchaTokenChange(nextToken: string) {
+    setForm((current) => ({
+      ...current,
+      recaptchaToken: nextToken,
+    }));
+    setServerFieldErrors(EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS);
+    setSubmitNotice(null);
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSubmitAttempted(true);
+    setSubmitNotice(null);
+    setServerFieldErrors(EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS);
+
+    const submissionData = new FormData(event.currentTarget);
+    const recaptchaToken = String(submissionData.get("recaptchaToken") ?? "").trim();
+    const submissionForm: PublicApplicationFormInput = {
+      ...form,
+      recaptchaToken,
+    };
+    const submissionValidationErrors = validatePublicApplicationForm(submissionForm);
+
+    if (Object.values(submissionValidationErrors).some(Boolean)) {
+      setServerFieldErrors(submissionValidationErrors);
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      const response = await fetch("/api/public/applications", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        cache: "no-store",
+        body: JSON.stringify(submissionForm),
+      });
+
+      const payload = (await response.json()) as {
+        code?: string;
+        message?: string;
+        fieldErrors?: Partial<PublicApplicationFieldErrors>;
+        applicationId?: string;
+        status?: string;
+      };
+
+      if (response.ok) {
+        setSubmitNotice("Registrace byla přijata. Brzy pošleme potvrzení.");
+        setForm(() =>
+          createInitialFormState(districts, initialDistrictId, initialPrecincts, initialSelectedPrecinctId),
+        );
+        setTouched(EMPTY_TOUCH_STATE);
+        setSubmitAttempted(false);
+        setRecaptchaResetNonce((current) => current + 1);
+        return;
+      }
+
+      if (payload.fieldErrors) {
+        setServerFieldErrors({
+          ...EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS,
+          ...payload.fieldErrors,
+        });
+      }
+
+      if (
+        payload.code === "registration_conflict" ||
+        payload.code === "recaptcha_failed" ||
+        payload.code === "internal_error"
+      ) {
+        setRecaptchaResetNonce((current) => current + 1);
+      }
+
+      setSubmitNotice(payload.message ?? "Registraci se nepodařilo dokončit.");
+    } catch {
+      setSubmitNotice("Registraci se nepodařilo dokončit.");
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -272,17 +366,7 @@ export function PublicRegistrationForm({
         <form
           className="registration-form"
           noValidate
-          onSubmit={(event) => {
-            event.preventDefault();
-            setSubmitAttempted(true);
-
-            if (Object.values(validationErrors).some(Boolean)) {
-              setSubmitNotice(null);
-              return;
-            }
-
-            setSubmitNotice("Formulář je vyplněný správně. Odeslání bude doplněno v další fázi.");
-          }}
+          onSubmit={handleSubmit}
         >
           <div className="field-grid">
             <label className="field">
@@ -557,33 +641,41 @@ export function PublicRegistrationForm({
               ) : null}
             </label>
 
-            <label className="field field-switch">
-              <input
-                data-invalid={showFieldError("recaptchaAccepted") ? "true" : "false"}
-                name="recaptchaAccepted"
-                required
-                type="checkbox"
-                checked={form.recaptchaAccepted}
-                onBlur={() => markTouched("recaptchaAccepted")}
-                onChange={(event) => updateField("recaptchaAccepted", event.currentTarget.checked)}
+            <div className="field field-wide field-captcha">
+              <span>reCAPTCHA</span>
+              <RecaptchaCheckbox
+                onTokenChange={handleRecaptchaTokenChange}
+                siteKey={recaptchaSiteKey}
+                resetNonce={recaptchaResetNonce}
+                token={form.recaptchaToken}
               />
-              <span>
-                reCAPTCHA checkbox challenge
+              <input
+                name="recaptchaToken"
+                type="hidden"
+                value={form.recaptchaToken}
+                readOnly
+              />
+              <span data-testid="recaptcha-token-state" hidden>
+                {form.recaptchaToken}
               </span>
-              {showFieldError("recaptchaAccepted") ? (
+              {showFieldError("recaptchaToken") ? (
                 <p className="field-error" role="alert">
-                  {showFieldError("recaptchaAccepted")}
+                  {showFieldError("recaptchaToken")}
                 </p>
-              ) : null}
-            </label>
+              ) : (
+                <p className="hint">
+                  Dokonči ověření reCAPTCHA, a pak registraci odešli.
+                </p>
+              )}
+            </div>
           </div>
 
           <div className="form-actions">
-            <button className="cta" type="submit">
-              Zkontrolovat formulář
+            <button className="cta" disabled={isSubmitting} type="submit">
+              {isSubmitting ? "Odesílám..." : "Odeslat registraci"}
             </button>
             <p className="hint">
-              Submit mutation zatím není připojená. Tohle ověřuje shell, validaci a dostupnost dat.
+              Odeslání je transakční a vrací buď přijetí, nebo bezpečný konflikt/validaci.
             </p>
           </div>
 

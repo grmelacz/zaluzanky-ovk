@@ -21,7 +21,7 @@ export interface PublicApplicationInput {
   districtId: string;
   precinctId: string;
   gdprConsent: boolean;
-  recaptchaAccepted: boolean;
+  recaptchaToken: string;
 }
 
 const basePublicApplicationSchema = z.object({
@@ -37,9 +37,7 @@ const basePublicApplicationSchema = z.object({
   gdprConsent: z.boolean().refine((value) => value, {
     message: "Potvrď souhlas se zpracováním údajů.",
   }),
-  recaptchaAccepted: z.boolean().refine((value) => value, {
-    message: "Potvrď reCAPTCHA.",
-  }),
+  recaptchaToken: z.string().trim().min(1, "Potvrď reCAPTCHA."),
 });
 
 export const publicApplicationSchema = basePublicApplicationSchema.superRefine((value, ctx) => {
@@ -88,7 +86,7 @@ export const EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS: PublicApplicationFieldErrors
   districtId: undefined,
   precinctId: undefined,
   gdprConsent: undefined,
-  recaptchaAccepted: undefined,
+  recaptchaToken: undefined,
 };
 
 export function parsePublicDateOfBirth(value: string): Date | null {

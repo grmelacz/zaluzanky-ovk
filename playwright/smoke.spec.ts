@@ -4,9 +4,7 @@ test("public landing page renders the registration form and live availability", 
   await page.goto("/");
   await page.waitForTimeout(1000);
 
-  await expect(
-    page.getByRole("heading", { name: /vyber si obvod, okrsek/i }),
-  ).toBeVisible();
+  await expect(page.getByRole("heading", { name: /vyber si volný obvod/i })).toBeVisible();
   const districtSelect = page.locator('select[name="districtId"]');
   const precinctSelect = page.locator('select[name="precinctId"]');
   const birthDateInput = page.locator('input[name="dateOfBirth"]');
@@ -16,6 +14,7 @@ test("public landing page renders the registration form and live availability", 
   const birthDateField = page.locator('label:has(input[name="dateOfBirth"])');
   const emailField = page.locator('label:has(input[name="email"])');
   const emailInput = page.locator('input[name="email"]');
+  const recaptchaWidget = page.getByTestId("recaptcha-widget");
   const summaryCard = page.locator(".registration-summary-card");
 
   await expect(districtSelect).toBeVisible();
@@ -24,6 +23,7 @@ test("public landing page renders the registration form and live availability", 
   await expect(phoneCountrySelect).toBeVisible();
   await expect(phoneNationalInput).toBeVisible();
   await expect(addressInput).toBeVisible();
+  await expect(recaptchaWidget).toBeVisible();
   await expect(page.locator(".registration-form .field-hint")).toHaveCount(0);
   await expect(summaryCard).toHaveCSS("position", "sticky");
 
@@ -69,17 +69,17 @@ test("public landing page renders the registration form and live availability", 
   await page.getByRole("button", { name: /Šárka 148\/2/ }).click();
   await expect(addressInput).toHaveValue("Šárka 148/2, 623 00, Kohoutovice, Brno");
 
-  await page.getByRole("button", { name: "Zkontrolovat formulář" }).click();
+  await page.getByRole("button", { name: "Odeslat registraci" }).click();
   await expect(birthDateInput).toHaveAttribute("data-invalid", "true");
   await expect(page.getByText("Zadej datum narození.")).toBeVisible();
   await emailInput.fill("not-an-email");
-  await page.getByRole("button", { name: "Zkontrolovat formulář" }).click();
+  await page.getByRole("button", { name: "Odeslat registraci" }).click();
   await expect(page.getByText("Zadej platnou e-mailovou adresu.")).toHaveCSS(
     "color",
     "rgb(163, 60, 38)",
   );
 
-  await expect(page.getByRole("button", { name: "Zkontrolovat formulář" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Odeslat registraci" })).toBeVisible();
 });
 
 test("public landing page fits a 375px wide viewport", async ({ page }) => {
@@ -101,5 +101,5 @@ test("public landing page fits a 375px wide viewport", async ({ page }) => {
   expect(addressInputBox ? addressInputBox.x + addressInputBox.width : 0).toBeLessThanOrEqual(
     overflow.clientWidth,
   );
-  await expect(page.getByRole("heading", { name: /vyber si obvod, okrsek/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /vyber si volný obvod/i })).toBeVisible();
 });

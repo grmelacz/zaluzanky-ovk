@@ -624,6 +624,22 @@ textarea {
   line-height: 1.4;
 }
 
+.field-captcha {
+  grid-column: 1 / -1;
+}
+
+.recaptcha-block {
+  display: grid;
+  gap: 0.65rem;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.recaptcha-frame {
+  min-height: 78px;
+  min-width: 0;
+}
+
 .form-actions {
   display: grid;
   gap: 0.75rem;

@@ -1,6 +1,8 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { getPrismaClient } from "@/server/db/client";
 
+type PublicRegistrationPrismaClient = Pick<PrismaClient, "election" | "district" | "precinct">;
+
 const AVAILABLE_PRECINCT_ORDER_BY: Prisma.PrecinctOrderByWithRelationInput[] = [
   {
     precinctNumber: "asc",
@@ -127,7 +129,7 @@ export function mapAvailableDistrict(row: AvailableDistrictRow): PublicDistrictO
   };
 }
 
-export async function getCurrentPublicElection(client: PrismaClient = getPrismaClient()) {
+export async function getCurrentPublicElection(client: PublicRegistrationPrismaClient = getPrismaClient()) {
   const election = await client.election.findFirst({
     orderBy: [
       {
@@ -151,7 +153,7 @@ export async function getCurrentPublicElection(client: PrismaClient = getPrismaC
   return election ? mapElection(election) : null;
 }
 
-async function listAvailableDistrictRows(client: PrismaClient, electionId: string) {
+async function listAvailableDistrictRows(client: PublicRegistrationPrismaClient, electionId: string) {
   return client.district.findMany({
     where: {
       electionId,
@@ -178,7 +180,7 @@ async function listAvailableDistrictRows(client: PrismaClient, electionId: strin
 }
 
 export async function listAvailableDistricts(
-  client: PrismaClient = getPrismaClient(),
+  client: PublicRegistrationPrismaClient = getPrismaClient(),
   electionId?: string,
 ) {
   const resolvedElectionId = electionId ?? (await getCurrentPublicElection(client))?.id ?? null;
@@ -193,7 +195,7 @@ export async function listAvailableDistricts(
 }
 
 export async function listAvailablePrecincts(
-  client: PrismaClient = getPrismaClient(),
+  client: PublicRegistrationPrismaClient = getPrismaClient(),
   electionId?: string,
   districtId?: string,
 ) {
@@ -228,7 +230,7 @@ export async function listAvailablePrecincts(
 }
 
 export async function getPublicRegistrationReadModel(
-  client: PrismaClient = getPrismaClient(),
+  client: PublicRegistrationPrismaClient = getPrismaClient(),
 ): Promise<PublicRegistrationReadModel> {
   const election = await getCurrentPublicElection(client);
 

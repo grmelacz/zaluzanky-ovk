@@ -4,7 +4,7 @@ Self-hosted registration and admin app for okrskove volebni komise (OVK) 2026, b
 
 ## Current v1 contract
 
-- Public registration is built around a reCAPTCHA checkbox challenge
+- Public registration is built around a reCAPTCHA checkbox challenge and now has a transactional submit path
 - Dev and prod use separate checkbox site keys; dev uses the Google Console testing key and prod uses the production key
 - OCI Email Delivery uses the shared Stockholm SMTP endpoint, port 587 with TLS, and one shared SMTP credential set for both environments
 - Dev mail sends from `ovk-dev@z-l.cz`; prod mail sends from `ovk@z-l.cz`
@@ -100,7 +100,7 @@ That copies the current working tree to `ovk-prod`, builds the Docker images on 
 - Public registration uses a reCAPTCHA checkbox challenge, not score-based scoring.
 - Admin scope in v1 is create-and-list only. Deactivate/reactivate flows are intentionally out of scope.
 - Auth sessions use JWT strategy for the credentials flow. Admin identities are persisted in PostgreSQL; session persistence tables are intentionally omitted until there is a concrete reason to add them.
-- Public registration, import execution, worker claiming, export generation, rate limiting, and reCAPTCHA verification are not fully implemented yet. The scaffold gives them real module boundaries instead of fake placeholders in route handlers.
+- Import execution, worker claiming, export generation, and rate limiting are still being wired in later steps. The scaffold gives them real module boundaries instead of fake placeholders in route handlers.
 
 ## Repository layout
 
@@ -117,7 +117,7 @@ That copies the current working tree to `ovk-prod`, builds the Docker images on 
 
 ## Next build-out steps
 
-- implement transactional public registration flow and admin release flow
-- add actual reCAPTCHA verification and abuse controls
+- implement admin release flow
+- add abuse controls and rate limiting for sensitive actions
 - wire ArcGIS import execution, conflict reporting, and admin UI
 - add CSV/XLSX exports and authorized decrypted detail view
