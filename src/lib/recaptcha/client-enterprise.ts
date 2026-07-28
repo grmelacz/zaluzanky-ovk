@@ -20,6 +20,8 @@ declare global {
   }
 }
 
+const ENTERPRISE_TOKEN_TIMEOUT_MS = 10_000;
+
 export async function requestEnterpriseRecaptchaToken(): Promise<string> {
   if (typeof window === "undefined") {
     throw new Error("reCAPTCHA Enterprise can only run in the browser.");
@@ -51,20 +53,50 @@ export async function requestEnterpriseRecaptchaToken(): Promise<string> {
   const widgetId = window.__ovkEnterpriseWidgetId ?? window.ovkEnterpriseWidgetId ?? null;
 
   return new Promise<string>((resolve, reject) => {
+    let settled = false;
+    const timeoutId = globalThis.setTimeout(() => {
+      if (settled) {
+        return;
+      }
+
+      settled = true;
+      reject(new Error("reCAPTCHA Enterprise token request timed out."));
+    }, ENTERPRISE_TOKEN_TIMEOUT_MS);
+
     const resolveToken = (token: string) => {
+      if (settled) {
+        return;
+      }
+
+      settled = true;
+      globalThis.clearTimeout(timeoutId);
       window.__ovkEnterpriseToken = token;
       window.ovkEnterpriseToken = token;
       resolve(token);
     };
 
+    const rejectToken = (error: Error) => {
+      if (settled) {
+        return;
+      }
+
+      settled = true;
+      globalThis.clearTimeout(timeoutId);
+      reject(error);
+    };
+
     const readResponse = () => {
       const token =
-        widgetId !== null && widgetId !== undefined
+        typeof enterprise.getResponse === "function" &&
+        widgetId !== null &&
+        widgetId !== undefined
           ? enterprise.getResponse(widgetId)
-          : enterprise.getResponse();
+          : typeof enterprise.getResponse === "function"
+            ? enterprise.getResponse()
+            : "";
 
       if (!token) {
-        reject(new Error("reCAPTCHA Enterprise token is not ready."));
+        rejectToken(new Error("reCAPTCHA Enterprise token is not ready."));
         return;
       }
 
@@ -73,6 +105,15 @@ export async function requestEnterpriseRecaptchaToken(): Promise<string> {
 
     const executeWidget = async () => {
       try {
+        if (typeof enterprise.getResponse === "function" && widgetId !== null && widgetId !== undefined) {
+          const existingResponse = enterprise.getResponse(widgetId).trim();
+
+          if (existingResponse) {
+            resolveToken(existingResponse);
+            return;
+          }
+        }
+
         const executeToken = await enterprise.execute(widgetId ?? undefined);
         const token = executeToken.trim();
 
@@ -83,7 +124,9 @@ export async function requestEnterpriseRecaptchaToken(): Promise<string> {
 
         readResponse();
       } catch (error) {
-        reject(error instanceof Error ? error : new Error("reCAPTCHA Enterprise token is not ready."));
+        rejectToken(
+          error instanceof Error ? error : new Error("reCAPTCHA Enterprise token is not ready."),
+        );
       }
     };
 

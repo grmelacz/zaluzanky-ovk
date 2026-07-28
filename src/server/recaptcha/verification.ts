@@ -22,7 +22,7 @@ export type RecaptchaVerificationFailureCode =
 export interface RecaptchaVerificationSuccess {
   ok: true;
   hostname: string;
-  action: string;
+  action: string | null;
   score: number;
   challengeTimestamp: Date | null;
 }
@@ -35,6 +35,8 @@ export interface RecaptchaVerificationFailure {
   hostname: string | null;
   action: string | null;
   score: number | null;
+  httpStatus?: number;
+  responseBody?: string | null;
 }
 
 export type RecaptchaVerificationResult =
@@ -167,7 +169,10 @@ async function verifyRecaptchaEnterpriseToken({
   const tokenProperties = assessment.tokenProperties ?? {};
   const riskAnalysis = assessment.riskAnalysis ?? {};
   const hostname = typeof tokenProperties.hostname === "string" ? tokenProperties.hostname : null;
-  const action = typeof tokenProperties.action === "string" ? tokenProperties.action : null;
+  const action =
+    typeof tokenProperties.action === "string" && tokenProperties.action.trim().length > 0
+      ? tokenProperties.action
+      : null;
   const score = typeof riskAnalysis.score === "number" ? riskAnalysis.score : null;
   const errorCodes = tokenProperties.invalidReason ? [tokenProperties.invalidReason] : [];
 
@@ -195,7 +200,10 @@ async function verifyRecaptchaEnterpriseToken({
     };
   }
 
-  if (!action || action !== expectedAction) {
+  // Explicitly rendered Enterprise checkbox widgets can verify successfully without echoing an
+  // action in tokenProperties. Keep rejecting real mismatches, but don't fail a valid checkbox
+  // assessment solely because Google omitted the action.
+  if (action && action !== expectedAction) {
     return {
       ok: false,
       code: "unexpected_action",
@@ -304,13 +312,14 @@ async function safeFetchAssessment({
         hostname: null,
         action: null,
         score: null,
+        responseBody: null,
       },
     };
   }
 
-  try {
-    const assessment = (await response.json()) as RecaptchaEnterpriseAssessmentResponse;
+  const responseText = await response.text();
 
+  try {
     if (!response.ok) {
       return {
         kind: "bad_response",
@@ -322,9 +331,13 @@ async function safeFetchAssessment({
           hostname: null,
           action: null,
           score: null,
+          httpStatus: response.status,
+          responseBody: responseText.slice(0, 1000),
         },
       };
     }
+
+    const assessment = JSON.parse(responseText) as RecaptchaEnterpriseAssessmentResponse;
 
     return {
       kind: "assessment",
@@ -341,6 +354,8 @@ async function safeFetchAssessment({
         hostname: null,
         action: null,
         score: null,
+        httpStatus: response.status,
+        responseBody: responseText.slice(0, 1000),
       },
     };
   }

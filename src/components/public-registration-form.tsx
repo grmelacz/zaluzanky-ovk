@@ -31,6 +31,10 @@ interface PublicRegistrationFormProps {
   initialSelectedPrecinctId: string | null;
 }
 
+interface AcceptedSubmissionState {
+  applicationId: string | null;
+}
+
 type FormTouchState = Record<PublicApplicationFieldName, boolean>;
 
 const EMPTY_TOUCH_STATE: FormTouchState = {
@@ -98,6 +102,7 @@ export function PublicRegistrationForm({
   const [touched, setTouched] = useState<FormTouchState>(EMPTY_TOUCH_STATE);
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [submitNotice, setSubmitNotice] = useState<string | null>(null);
+  const [acceptedSubmission, setAcceptedSubmission] = useState<AcceptedSubmissionState | null>(null);
   const [serverFieldErrors, setServerFieldErrors] = useState<PublicApplicationFieldErrors>(
     EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS,
   );
@@ -211,6 +216,7 @@ export function PublicRegistrationForm({
     }));
     setServerFieldErrors(EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS);
     setSubmitNotice(null);
+    setAcceptedSubmission(null);
   }
 
   function markTouched(fieldName: PublicApplicationFieldName) {
@@ -244,6 +250,7 @@ export function PublicRegistrationForm({
     }));
     setServerFieldErrors(EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS);
     setSubmitNotice(null);
+    setAcceptedSubmission(null);
   }
 
   function chooseAddressSuggestion(suggestion: PublicAddressSuggestion) {
@@ -264,6 +271,7 @@ export function PublicRegistrationForm({
     }));
     setServerFieldErrors(EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS);
     setSubmitNotice(null);
+    setAcceptedSubmission(null);
   }
 
   function scheduleHideAddressSuggestions() {
@@ -325,12 +333,11 @@ export function PublicRegistrationForm({
       };
 
       if (response.ok) {
+        setAcceptedSubmission({
+          applicationId: payload.applicationId ?? null,
+        });
         setSubmitNotice("Registrace byla přijata. Brzy pošleme potvrzení.");
-        setForm(() =>
-          createInitialFormState(districts, initialDistrictId, initialPrecincts, initialSelectedPrecinctId),
-        );
-        setTouched(EMPTY_TOUCH_STATE);
-        setSubmitAttempted(false);
+        setServerFieldErrors(EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS);
         return;
       }
 
@@ -360,304 +367,315 @@ export function PublicRegistrationForm({
           ho obsadí jiná aktivní přihláška.
         </p>
 
-        <form
-          className="registration-form"
-          noValidate
-          onSubmit={handleSubmit}
-        >
-          <div className="field-grid">
-            <label className="field">
-              <span>Jméno</span>
-              <input
-                autoComplete="given-name"
-                data-invalid={showFieldError("firstName") ? "true" : "false"}
-                name="firstName"
-                placeholder="Eva"
-                required
-                type="text"
-                value={form.firstName}
-                onBlur={() => markTouched("firstName")}
-                onChange={(event) => updateField("firstName", event.currentTarget.value)}
-              />
-              {showFieldError("firstName") ? (
-                <p className="field-error" role="alert">
-                  {showFieldError("firstName")}
-                </p>
-              ) : null}
-            </label>
+        {acceptedSubmission ? (
+          <div className="registration-form status-note" role="status">
+            <p>{submitNotice ?? "Registrace byla přijata. Brzy pošleme potvrzení."}</p>
+            {acceptedSubmission.applicationId ? (
+              <p>
+                Evidenční ID: <code>{acceptedSubmission.applicationId}</code>
+              </p>
+            ) : null}
+          </div>
+        ) : (
+          <form
+            className="registration-form"
+            noValidate
+            onSubmit={handleSubmit}
+          >
+            <div className="field-grid">
+              <label className="field">
+                <span>Jméno</span>
+                <input
+                  autoComplete="given-name"
+                  data-invalid={showFieldError("firstName") ? "true" : "false"}
+                  name="firstName"
+                  placeholder="Eva"
+                  required
+                  type="text"
+                  value={form.firstName}
+                  onBlur={() => markTouched("firstName")}
+                  onChange={(event) => updateField("firstName", event.currentTarget.value)}
+                />
+                {showFieldError("firstName") ? (
+                  <p className="field-error" role="alert">
+                    {showFieldError("firstName")}
+                  </p>
+                ) : null}
+              </label>
 
-            <label className="field">
-              <span>Příjmení</span>
-              <input
-                autoComplete="family-name"
-                data-invalid={showFieldError("lastName") ? "true" : "false"}
-                name="lastName"
-                placeholder="Nováková"
-                required
-                type="text"
-                value={form.lastName}
-                onBlur={() => markTouched("lastName")}
-                onChange={(event) => updateField("lastName", event.currentTarget.value)}
-              />
-              {showFieldError("lastName") ? (
-                <p className="field-error" role="alert">
-                  {showFieldError("lastName")}
-                </p>
-              ) : null}
-            </label>
+              <label className="field">
+                <span>Příjmení</span>
+                <input
+                  autoComplete="family-name"
+                  data-invalid={showFieldError("lastName") ? "true" : "false"}
+                  name="lastName"
+                  placeholder="Nováková"
+                  required
+                  type="text"
+                  value={form.lastName}
+                  onBlur={() => markTouched("lastName")}
+                  onChange={(event) => updateField("lastName", event.currentTarget.value)}
+                />
+                {showFieldError("lastName") ? (
+                  <p className="field-error" role="alert">
+                    {showFieldError("lastName")}
+                  </p>
+                ) : null}
+              </label>
 
-            <label className="field">
-              <span>Datum narození</span>
-              <input
-                data-invalid={showFieldError("dateOfBirth") ? "true" : "false"}
-                inputMode="numeric"
-                name="dateOfBirth"
-                placeholder="9. 10. 2008"
-                required
-                type="text"
-                value={form.dateOfBirth}
-                onBlur={() => markTouched("dateOfBirth")}
-                onChange={(event) => updateField("dateOfBirth", event.currentTarget.value)}
-              />
-              {showFieldError("dateOfBirth") ? (
-                <p className="field-error" role="alert">
-                  {showFieldError("dateOfBirth")}
-                </p>
-              ) : null}
-            </label>
+              <label className="field">
+                <span>Datum narození</span>
+                <input
+                  data-invalid={showFieldError("dateOfBirth") ? "true" : "false"}
+                  inputMode="numeric"
+                  name="dateOfBirth"
+                  placeholder="9. 10. 2008"
+                  required
+                  type="text"
+                  value={form.dateOfBirth}
+                  onBlur={() => markTouched("dateOfBirth")}
+                  onChange={(event) => updateField("dateOfBirth", event.currentTarget.value)}
+                />
+                {showFieldError("dateOfBirth") ? (
+                  <p className="field-error" role="alert">
+                    {showFieldError("dateOfBirth")}
+                  </p>
+                ) : null}
+              </label>
 
-            <label className="field">
-              <span>E-mail</span>
-              <input
-                autoComplete="email"
-                data-invalid={showFieldError("email") ? "true" : "false"}
-                name="email"
-                placeholder="eva@example.com"
-                required
-                type="email"
-                value={form.email}
-                onBlur={() => markTouched("email")}
-                onChange={(event) => updateField("email", event.currentTarget.value)}
-              />
-              {showFieldError("email") ? (
-                <p className="field-error" role="alert">
-                  {showFieldError("email")}
-                </p>
-              ) : null}
-            </label>
+              <label className="field">
+                <span>E-mail</span>
+                <input
+                  autoComplete="email"
+                  data-invalid={showFieldError("email") ? "true" : "false"}
+                  name="email"
+                  placeholder="eva@example.com"
+                  required
+                  type="email"
+                  value={form.email}
+                  onBlur={() => markTouched("email")}
+                  onChange={(event) => updateField("email", event.currentTarget.value)}
+                />
+                {showFieldError("email") ? (
+                  <p className="field-error" role="alert">
+                    {showFieldError("email")}
+                  </p>
+                ) : null}
+              </label>
 
-            <label className="field field-wide">
-              <span>Adresa pobytu</span>
-              <div className="address-suggester">
-                <div className="address-input-wrap">
-                  <input
-                    autoComplete="street-address"
-                    aria-autocomplete="list"
-                    aria-controls={addressSuggestionsListId}
-                    aria-expanded={addressSuggestionsVisible && (addressSuggestionsPending || addressSuggestions.length > 0)}
-                    data-has-indicator={addressSuggestionsPending ? "true" : "false"}
-                    data-invalid={showFieldError("residenceAddress") ? "true" : "false"}
-                    name="residenceAddress"
-                    placeholder="Brno, Janáčkovo náměstí 1"
-                    required
-                    type="text"
-                    value={form.residenceAddress}
-                    onBlur={() => {
-                      markTouched("residenceAddress");
-                      scheduleHideAddressSuggestions();
-                    }}
-                    onFocus={() => {
-                      if (addressSuggestionsHideTimerRef.current !== null) {
-                        window.clearTimeout(addressSuggestionsHideTimerRef.current);
-                        addressSuggestionsHideTimerRef.current = null;
-                      }
-                      setAddressSuggestionsVisible(true);
-                    }}
-                    onChange={(event) => {
-                      if (addressSuggestionsHideTimerRef.current !== null) {
-                        window.clearTimeout(addressSuggestionsHideTimerRef.current);
-                        addressSuggestionsHideTimerRef.current = null;
-                      }
-                      updateField("residenceAddress", event.currentTarget.value);
-                      setAddressSuggestionsVisible(true);
-                    }}
-                  />
-                  {addressSuggestionsPending ? (
-                    <span
-                      aria-hidden="true"
-                      className="input-spinner"
+              <label className="field field-wide">
+                <span>Adresa pobytu</span>
+                <div className="address-suggester">
+                  <div className="address-input-wrap">
+                    <input
+                      autoComplete="street-address"
+                      aria-autocomplete="list"
+                      aria-controls={addressSuggestionsListId}
+                      aria-expanded={addressSuggestionsVisible && (addressSuggestionsPending || addressSuggestions.length > 0)}
+                      data-has-indicator={addressSuggestionsPending ? "true" : "false"}
+                      data-invalid={showFieldError("residenceAddress") ? "true" : "false"}
+                      name="residenceAddress"
+                      placeholder="Brno, Janáčkovo náměstí 1"
+                      required
+                      type="text"
+                      value={form.residenceAddress}
+                      onBlur={() => {
+                        markTouched("residenceAddress");
+                        scheduleHideAddressSuggestions();
+                      }}
+                      onFocus={() => {
+                        if (addressSuggestionsHideTimerRef.current !== null) {
+                          window.clearTimeout(addressSuggestionsHideTimerRef.current);
+                          addressSuggestionsHideTimerRef.current = null;
+                        }
+                        setAddressSuggestionsVisible(true);
+                      }}
+                      onChange={(event) => {
+                        if (addressSuggestionsHideTimerRef.current !== null) {
+                          window.clearTimeout(addressSuggestionsHideTimerRef.current);
+                          addressSuggestionsHideTimerRef.current = null;
+                        }
+                        updateField("residenceAddress", event.currentTarget.value);
+                        setAddressSuggestionsVisible(true);
+                      }}
                     />
-                  ) : null}
-                </div>
-                {addressSuggestionsVisible && (addressSuggestionsPending || addressSuggestions.length > 0) ? (
-                  <div className="suggestion-stack">
-                    {addressSuggestions.length > 0 ? (
-                      <ul
-                        className="suggestion-list"
-                        id={addressSuggestionsListId}
-                        role="listbox"
-                        aria-label="Adresní nápověda"
-                      >
-                        {addressSuggestions.map((suggestion) => (
-                          <li key={suggestion.id}>
-                            <button
-                              className="suggestion-item"
-                              type="button"
-                              onMouseDown={(event) => {
-                                event.preventDefault();
-                                if (addressSuggestionsHideTimerRef.current !== null) {
-                                  window.clearTimeout(addressSuggestionsHideTimerRef.current);
-                                  addressSuggestionsHideTimerRef.current = null;
-                                }
-                              }}
-                              onClick={() => chooseAddressSuggestion(suggestion)}
-                            >
-                              {suggestion.value}
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
+                    {addressSuggestionsPending ? (
+                      <span
+                        aria-hidden="true"
+                        className="input-spinner"
+                      />
                     ) : null}
                   </div>
+                  {addressSuggestionsVisible && (addressSuggestionsPending || addressSuggestions.length > 0) ? (
+                    <div className="suggestion-stack">
+                      {addressSuggestions.length > 0 ? (
+                        <ul
+                          className="suggestion-list"
+                          id={addressSuggestionsListId}
+                          role="listbox"
+                          aria-label="Adresní nápověda"
+                        >
+                          {addressSuggestions.map((suggestion) => (
+                            <li key={suggestion.id}>
+                              <button
+                                className="suggestion-item"
+                                type="button"
+                                onMouseDown={(event) => {
+                                  event.preventDefault();
+                                  if (addressSuggestionsHideTimerRef.current !== null) {
+                                    window.clearTimeout(addressSuggestionsHideTimerRef.current);
+                                    addressSuggestionsHideTimerRef.current = null;
+                                  }
+                                }}
+                                onClick={() => chooseAddressSuggestion(suggestion)}
+                              >
+                                {suggestion.value}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </div>
+                {showFieldError("residenceAddress") ? (
+                  <p className="field-error" role="alert">
+                    {showFieldError("residenceAddress")}
+                  </p>
                 ) : null}
-              </div>
-              {showFieldError("residenceAddress") ? (
-                <p className="field-error" role="alert">
-                  {showFieldError("residenceAddress")}
-                </p>
-              ) : null}
-            </label>
+              </label>
 
-            <label className="field field-wide">
-              <span>Telefon</span>
-              <div className="phone-grid">
+              <label className="field field-wide">
+                <span>Telefon</span>
+                <div className="phone-grid">
+                  <select
+                    data-invalid={showFieldError("phoneNationalNumber") ? "true" : "false"}
+                    aria-label="Předvolba"
+                    name="phoneCountryCode"
+                    value={form.phoneCountryCode}
+                    onBlur={() => markTouched("phoneNationalNumber")}
+                    onChange={(event) => {
+                      updateField("phoneCountryCode", event.currentTarget.value as PublicPhoneCountryCode);
+                      markTouched("phoneNationalNumber");
+                    }}
+                  >
+                    {publicPhoneCountryCodes.map((code) => (
+                      <option key={code} value={code}>
+                        {code}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    autoComplete="tel-national"
+                    data-invalid={showFieldError("phoneNationalNumber") ? "true" : "false"}
+                    aria-label="Telefonní číslo"
+                    inputMode="tel"
+                    name="phoneNationalNumber"
+                    placeholder="777 888 999"
+                    required
+                    type="tel"
+                    value={form.phoneNationalNumber}
+                    onBlur={() => markTouched("phoneNationalNumber")}
+                    onChange={(event) => updateField("phoneNationalNumber", event.currentTarget.value)}
+                  />
+                </div>
+                {showFieldError("phoneNationalNumber") ? (
+                  <p className="field-error" role="alert">
+                    {showFieldError("phoneNationalNumber")}
+                  </p>
+                ) : null}
+              </label>
+
+              <label className="field">
+                <span>Obvod</span>
                 <select
-                  data-invalid={showFieldError("phoneNationalNumber") ? "true" : "false"}
-                  aria-label="Předvolba"
-                  name="phoneCountryCode"
-                  value={form.phoneCountryCode}
-                  onBlur={() => markTouched("phoneNationalNumber")}
-                  onChange={(event) => {
-                    updateField("phoneCountryCode", event.currentTarget.value as PublicPhoneCountryCode);
-                    markTouched("phoneNationalNumber");
-                  }}
+                  data-invalid={showFieldError("districtId") ? "true" : "false"}
+                  name="districtId"
+                  required
+                  value={form.districtId}
+                  onBlur={() => markTouched("districtId")}
+                  onChange={(event) => selectDistrict(event.currentTarget.value)}
                 >
-                  {publicPhoneCountryCodes.map((code) => (
-                    <option key={code} value={code}>
-                      {code}
+                  {districts.map((district) => (
+                    <option key={district.id} value={district.id}>
+                      {district.label}
                     </option>
                   ))}
                 </select>
-                <input
-                  autoComplete="tel-national"
-                  data-invalid={showFieldError("phoneNationalNumber") ? "true" : "false"}
-                  aria-label="Telefonní číslo"
-                  inputMode="tel"
-                  name="phoneNationalNumber"
-                  placeholder="777 888 999"
+                {showFieldError("districtId") ? (
+                  <p className="field-error" role="alert">
+                    {showFieldError("districtId")}
+                  </p>
+                ) : null}
+              </label>
+
+              <label className="field">
+                <span>Okrsek</span>
+                <select
+                  data-invalid={showFieldError("precinctId") ? "true" : "false"}
+                  name="precinctId"
                   required
-                  type="tel"
-                  value={form.phoneNationalNumber}
-                  onBlur={() => markTouched("phoneNationalNumber")}
-                  onChange={(event) => updateField("phoneNationalNumber", event.currentTarget.value)}
+                  value={form.precinctId}
+                  onBlur={() => markTouched("precinctId")}
+                  onChange={(event) => {
+                    updateField("precinctId", event.currentTarget.value);
+                    markTouched("precinctId");
+                  }}
+                >
+                  {precinctOptions.map((precinct) => (
+                    <option key={precinct.id} value={precinct.id}>
+                      {formatPrecinctText(precinct)}
+                    </option>
+                  ))}
+                </select>
+                {showFieldError("precinctId") ? (
+                  <p className="field-error" role="alert">
+                    {showFieldError("precinctId")}
+                  </p>
+                ) : null}
+              </label>
+
+              <label className="field field-switch">
+                <input
+                  data-invalid={showFieldError("gdprConsent") ? "true" : "false"}
+                  name="gdprConsent"
+                  required
+                  type="checkbox"
+                  checked={form.gdprConsent}
+                  onBlur={() => markTouched("gdprConsent")}
+                  onChange={(event) => updateField("gdprConsent", event.currentTarget.checked)}
                 />
+                <span>
+                  Souhlasím se zpracováním údajů pro účely registrace a chápu, že formulář pracuje s citlivými osobními údaji.
+                </span>
+                {showFieldError("gdprConsent") ? (
+                  <p className="field-error" role="alert">
+                    {showFieldError("gdprConsent")}
+                  </p>
+                ) : null}
+              </label>
+
+              <div className="field field-captcha">
+                <RecaptchaEnterpriseScript siteKey={recaptchaSiteKey} />
               </div>
-              {showFieldError("phoneNationalNumber") ? (
-                <p className="field-error" role="alert">
-                  {showFieldError("phoneNationalNumber")}
-                </p>
-              ) : null}
-            </label>
-
-            <label className="field">
-              <span>Obvod</span>
-              <select
-                data-invalid={showFieldError("districtId") ? "true" : "false"}
-                name="districtId"
-                required
-                value={form.districtId}
-                onBlur={() => markTouched("districtId")}
-                onChange={(event) => selectDistrict(event.currentTarget.value)}
-              >
-                {districts.map((district) => (
-                  <option key={district.id} value={district.id}>
-                    {district.label}
-                  </option>
-                ))}
-              </select>
-              {showFieldError("districtId") ? (
-                <p className="field-error" role="alert">
-                  {showFieldError("districtId")}
-                </p>
-              ) : null}
-            </label>
-
-            <label className="field">
-              <span>Okrsek</span>
-              <select
-                data-invalid={showFieldError("precinctId") ? "true" : "false"}
-                name="precinctId"
-                required
-                value={form.precinctId}
-                onBlur={() => markTouched("precinctId")}
-                onChange={(event) => {
-                  updateField("precinctId", event.currentTarget.value);
-                  markTouched("precinctId");
-                }}
-              >
-                {precinctOptions.map((precinct) => (
-                  <option key={precinct.id} value={precinct.id}>
-                    {formatPrecinctText(precinct)}
-                  </option>
-                ))}
-              </select>
-              {showFieldError("precinctId") ? (
-                <p className="field-error" role="alert">
-                  {showFieldError("precinctId")}
-                </p>
-              ) : null}
-            </label>
-
-            <label className="field field-switch">
-              <input
-                data-invalid={showFieldError("gdprConsent") ? "true" : "false"}
-                name="gdprConsent"
-                required
-                type="checkbox"
-                checked={form.gdprConsent}
-                onBlur={() => markTouched("gdprConsent")}
-                onChange={(event) => updateField("gdprConsent", event.currentTarget.checked)}
-              />
-              <span>
-                Souhlasím se zpracováním údajů pro účely registrace a chápu, že formulář pracuje s citlivými osobními údaji.
-              </span>
-              {showFieldError("gdprConsent") ? (
-                <p className="field-error" role="alert">
-                  {showFieldError("gdprConsent")}
-                </p>
-              ) : null}
-            </label>
-
-            <div className="field field-captcha">
-              <RecaptchaEnterpriseScript siteKey={recaptchaSiteKey} />
             </div>
-          </div>
 
-          <div className="form-actions">
-            <button className="cta" disabled={isSubmitting} type="submit">
-              {isSubmitting ? "Odesílám..." : "Odeslat registraci"}
-            </button>
-            <p className="hint">
-              Odeslání je transakční a vrací buď přijetí, nebo bezpečný konflikt/validaci.
-            </p>
-          </div>
+            <div className="form-actions">
+              <button className="cta" disabled={isSubmitting} type="submit">
+                {isSubmitting ? "Odesílám..." : "Odeslat registraci"}
+              </button>
+              <p className="hint">
+                Odeslání je transakční a vrací buď přijetí, nebo bezpečný konflikt/validaci.
+              </p>
+            </div>
 
-          {submitNotice ? (
-            <p className="status-note" role="status">
-              {submitNotice}
-            </p>
-          ) : null}
-        </form>
+            {submitNotice ? (
+              <p className="status-note" role="status">
+                {submitNotice}
+              </p>
+            ) : null}
+          </form>
+        )}
       </article>
 
       <aside className="panel registration-summary-card">

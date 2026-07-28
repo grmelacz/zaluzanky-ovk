@@ -122,6 +122,8 @@ export async function submitPublicApplication(
         action: recaptchaResult.action,
         score: recaptchaResult.score,
         errorCodes: recaptchaResult.errorCodes,
+        httpStatus: recaptchaResult.httpStatus,
+        responseBody: recaptchaResult.responseBody,
       },
       now,
     });

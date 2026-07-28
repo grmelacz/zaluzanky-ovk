@@ -29,7 +29,10 @@ describe("requestEnterpriseRecaptchaToken", () => {
 
   it("falls back to getResponse when execute resolves without a token", async () => {
     const execute = vi.fn().mockResolvedValue("");
-    const getResponse = vi.fn().mockReturnValue("fallback-enterprise-token");
+    const getResponse = vi
+      .fn()
+      .mockReturnValueOnce("")
+      .mockReturnValueOnce("fallback-enterprise-token");
 
     vi.stubGlobal("window", {
       __ovkEnterpriseWidgetId: 9,
@@ -43,7 +46,27 @@ describe("requestEnterpriseRecaptchaToken", () => {
 
     await expect(requestEnterpriseRecaptchaToken()).resolves.toBe("fallback-enterprise-token");
     expect(execute).toHaveBeenCalledWith(9);
-    expect(getResponse).toHaveBeenCalledWith(9);
+    expect(getResponse).toHaveBeenNthCalledWith(1, 9);
+    expect(getResponse).toHaveBeenNthCalledWith(2, 9);
+  });
+
+  it("returns an existing widget response without calling execute again", async () => {
+    const execute = vi.fn();
+    const getResponse = vi.fn().mockReturnValue("existing-enterprise-token");
+
+    vi.stubGlobal("window", {
+      __ovkEnterpriseWidgetId: 11,
+      grecaptcha: {
+        enterprise: {
+          execute,
+          getResponse,
+        },
+      },
+    });
+
+    await expect(requestEnterpriseRecaptchaToken()).resolves.toBe("existing-enterprise-token");
+    expect(getResponse).toHaveBeenCalledWith(11);
+    expect(execute).not.toHaveBeenCalled();
   });
 
   it("rejects when the checkbox token is not ready", async () => {

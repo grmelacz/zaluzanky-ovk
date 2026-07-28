@@ -154,6 +154,42 @@ describe("createRecaptchaEnterpriseVerifier", () => {
     }
   });
 
+  it("accepts valid checkbox assessments when Google omits the action", async () => {
+    const verifier = createRecaptchaEnterpriseVerifier({
+      env: testEnv,
+      fetchImpl: vi.fn(async () => {
+        return new Response(
+          JSON.stringify({
+            tokenProperties: {
+              valid: true,
+              hostname: "dev.example.org",
+            },
+            riskAnalysis: {
+              score: 0.9,
+            },
+          }),
+          {
+            status: 200,
+            headers: {
+              "Content-Type": "application/json",
+            },
+          },
+        );
+      }),
+    });
+
+    const result = await verifier({
+      responseToken: "token",
+    });
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.hostname).toBe("dev.example.org");
+      expect(result.action).toBeNull();
+      expect(result.score).toBe(0.9);
+    }
+  });
+
   it("rejects hostname mismatches", async () => {
     const verifier = createRecaptchaEnterpriseVerifier({
       env: testEnv,
@@ -206,6 +242,39 @@ describe("createRecaptchaEnterpriseVerifier", () => {
     if (!result.ok) {
       expect(result.code).toBe("network_error");
       expect(result.reason).toBe("network_error");
+    }
+  });
+
+  it("captures non-ok Google responses for diagnostics", async () => {
+    const verifier = createRecaptchaEnterpriseVerifier({
+      env: testEnv,
+      fetchImpl: vi.fn(async () => {
+        return new Response(
+          JSON.stringify({
+            error: {
+              code: 400,
+              message: "API key not valid.",
+            },
+          }),
+          {
+            status: 400,
+            headers: {
+              "Content-Type": "application/json",
+            },
+          },
+        );
+      }),
+    });
+
+    const result = await verifier({
+      responseToken: "token",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.code).toBe("bad_response");
+      expect(result.httpStatus).toBe(400);
+      expect(result.responseBody).toContain("API key not valid");
     }
   });
 
