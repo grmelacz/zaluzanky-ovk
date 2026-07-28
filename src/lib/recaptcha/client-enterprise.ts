@@ -11,7 +11,7 @@ declare global {
     grecaptcha?: {
       enterprise?: {
         render: (container: string | HTMLElement, parameters: Record<string, unknown>) => number;
-        execute: (widgetId: number) => Promise<string>;
+        execute: (widgetId?: number) => Promise<string>;
         getResponse: (widgetId?: number) => string;
         reset?: (widgetId?: number) => void;
         ready?: (callback: () => void) => void;
@@ -51,6 +51,12 @@ export async function requestEnterpriseRecaptchaToken(): Promise<string> {
   const widgetId = window.__ovkEnterpriseWidgetId ?? window.ovkEnterpriseWidgetId ?? null;
 
   return new Promise<string>((resolve, reject) => {
+    const resolveToken = (token: string) => {
+      window.__ovkEnterpriseToken = token;
+      window.ovkEnterpriseToken = token;
+      resolve(token);
+    };
+
     const readResponse = () => {
       const token =
         widgetId !== null && widgetId !== undefined
@@ -62,17 +68,33 @@ export async function requestEnterpriseRecaptchaToken(): Promise<string> {
         return;
       }
 
-      resolve(token);
+      resolveToken(token);
+    };
+
+    const executeWidget = async () => {
+      try {
+        const executeToken = await enterprise.execute(widgetId ?? undefined);
+        const token = executeToken.trim();
+
+        if (token) {
+          resolveToken(token);
+          return;
+        }
+
+        readResponse();
+      } catch (error) {
+        reject(error instanceof Error ? error : new Error("reCAPTCHA Enterprise token is not ready."));
+      }
     };
 
     if (typeof enterprise.ready === "function") {
       enterprise.ready(() => {
-        readResponse();
+        void executeWidget();
       });
       return;
     }
 
-    readResponse();
+    void executeWidget();
   });
 }
 
@@ -81,9 +103,11 @@ export function resetEnterpriseRecaptchaToken() {
     return;
   }
 
+  const widgetId = window.__ovkEnterpriseWidgetId ?? window.ovkEnterpriseWidgetId ?? undefined;
+
   window.__ovkEnterpriseToken = "";
   window.ovkEnterpriseToken = "";
   window.__ovkEnterpriseWidgetId = null;
   window.ovkEnterpriseWidgetId = null;
-  window.grecaptcha?.enterprise?.reset?.();
+  window.grecaptcha?.enterprise?.reset?.(widgetId);
 }

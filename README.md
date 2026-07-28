@@ -73,14 +73,15 @@ Use [docs/remote-development.md](/home/developer/Documents/codex-projects/zaluza
 ./scripts/pnpm lint
 ./scripts/pnpm typecheck
 ./scripts/pnpm test
-./scripts/pnpm test:e2e
+./scripts/run-playwright-container.sh deterministic
+./scripts/run-playwright-container.sh recaptcha-smoke
 ./scripts/pnpm worker
 ./scripts/pnpm secrets:generate
 ./scripts/pnpm bootstrap:db --fixtures
 ./scripts/pnpm bootstrap:admin --email admin@za-luzanky.cz --password 'replace-me-now'
 ```
 
-`./scripts/pnpm test:e2e` is expected to run on `host.example.org` against an already-running remote dev server. The default Playwright base URL is `http://dev.example.org:3001`.
+The supported Playwright path on `host.example.org` is the container wrapper in `./scripts/run-playwright-container.sh`, run against an already-running remote dev server. The default Playwright base URL is `http://dev.example.org:3001`.
 For the supported containerized smoke path and the recovery notes after a bad run, use the Playwright runbook in [docs/remote-development.md](/home/developer/Documents/codex-projects/zaluzanky-ovk/docs/remote-development.md).
 
 ## Production deploy

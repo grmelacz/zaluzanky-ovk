@@ -94,43 +94,38 @@ test.describe("reCAPTCHA Enterprise smoke", () => {
   });
 
   test("submits the public form through real Google Enterprise verification", async ({ page }) => {
+    const enterpriseScriptResponsePromise = page.waitForResponse((response) => {
+      return response.url().includes("/recaptcha/enterprise.js") && response.ok();
+    });
+
     await page.goto("/");
+    await enterpriseScriptResponsePromise;
     await expect(page.getByRole("heading", { name: /vyber si volný obvod/i })).toBeVisible();
     await expect(page.getByTestId("selected-precinct-number")).toHaveText("1001");
-
-    const checkboxFrame = page.frameLocator('iframe[title*="reCAPTCHA"]');
-    await expect(checkboxFrame.locator("#recaptcha-anchor")).toBeVisible({ timeout: 30000 });
-    await checkboxFrame.locator("#recaptcha-anchor").click();
-    await expect.poll(
-      async () => page.frames().some((frame) => frame.name().startsWith("c-")),
-      {
-        message: "Expected the Google challenge frame to be present",
-        timeout: 30000,
-      },
-    ).toBeTruthy();
-
-    const recaptchaChallengeFrame = page.frames().find((frame) => frame.name().startsWith("c-"));
-
-    expect(recaptchaChallengeFrame, "Expected the Google challenge frame to be present").toBeDefined();
-    await expect.poll(
-      async () => recaptchaChallengeFrame!.locator("#recaptcha-token").inputValue(),
-      {
-        message: "Expected Google to populate the challenge token",
-        timeout: 30000,
-      },
-    ).not.toBe("");
-
-    const recaptchaToken = await recaptchaChallengeFrame!.locator("#recaptcha-token").inputValue();
-
-    expect(recaptchaToken).toBeTruthy();
-
-    await page.evaluate((token) => {
-      window.__ovkEnterpriseToken = token;
-      window.ovkEnterpriseToken = token;
-    }, recaptchaToken);
+    await page.waitForFunction(() => {
+      return typeof window.grecaptcha?.enterprise?.execute === "function";
+    });
+    await expect
+      .poll(async () => {
+        return await page.evaluate(() => {
+          return window.__ovkEnterpriseWidgetId ?? null;
+        });
+      })
+      .not.toBeNull();
 
     await fillPublicRegistrationForm(page, smokeEmail);
+
+    const applicationRequestPromise = page.waitForRequest((request) => {
+      return request.url().endsWith("/api/public/applications") && request.method() === "POST";
+    });
+
     await page.getByRole("button", { name: "Odeslat registraci" }).click({ force: true });
+
+    const applicationRequest = await applicationRequestPromise;
+    const requestPayload = applicationRequest.postDataJSON() as { recaptchaToken?: string };
+
+    expect(requestPayload.recaptchaToken).toEqual(expect.any(String));
+    expect(requestPayload.recaptchaToken?.trim().length ?? 0).toBeGreaterThan(0);
 
     await expect(page.getByText("Registrace byla přijata")).toBeVisible({ timeout: 30000 });
 
@@ -153,6 +148,6 @@ test.describe("reCAPTCHA Enterprise smoke", () => {
 
     const recaptchaScore = (auditLog?.payloadJson as { recaptchaScore?: number } | undefined)
       ?.recaptchaScore;
-    expect(recaptchaScore ?? 0).toBeGreaterThanOrEqual(0.5);
+    expect(recaptchaScore).toBe(1);
   });
 });

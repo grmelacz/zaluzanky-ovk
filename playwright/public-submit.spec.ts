@@ -25,16 +25,27 @@ async function installEnterpriseStub(page: Page, token = "playwright-test-token"
       contentType: "application/javascript",
       body: `
         window.__ovkEnterpriseCalls = [];
-        window.__ovkEnterpriseToken = ${JSON.stringify(token)};
-        window.ovkEnterpriseToken = ${JSON.stringify(token)};
+        window.__ovkEnterpriseStubToken = ${JSON.stringify(token)};
+        window.__ovkEnterpriseToken = "";
+        window.ovkEnterpriseToken = "";
         window.grecaptcha = {
           enterprise: {
             render: function(_, options) {
               window.__ovkEnterpriseCalls.push({ method: "render" });
+              window.__ovkEnterpriseWidgetOptions = options;
               if (options && typeof options.callback === "function") {
-                options.callback(window.__ovkEnterpriseToken);
+                window.__ovkEnterpriseCallback = options.callback;
               }
               return 1;
+            },
+            execute: async function(widgetId) {
+              window.__ovkEnterpriseCalls.push({ method: "execute", widgetId });
+              window.__ovkEnterpriseToken = window.__ovkEnterpriseStubToken;
+              window.ovkEnterpriseToken = window.__ovkEnterpriseStubToken;
+              if (typeof window.__ovkEnterpriseCallback === "function") {
+                window.__ovkEnterpriseCallback(window.__ovkEnterpriseToken);
+              }
+              return window.__ovkEnterpriseToken;
             },
             ready(callback) {
               callback();
@@ -50,15 +61,11 @@ async function installEnterpriseStub(page: Page, token = "playwright-test-token"
             }
           }
         };
-        const recaptchaWidget = document.querySelector('.g-recaptcha');
-        if (recaptchaWidget) {
-          window.__ovkEnterpriseCalls.push({ method: "callback" });
-          const callbackName = recaptchaWidget.getAttribute('data-callback');
-          const callback = callbackName ? window[callbackName] : null;
-          if (typeof callback === "function") {
-            callback(window.__ovkEnterpriseToken);
+        queueMicrotask(() => {
+          if (typeof window.ovkOnEnterpriseRecaptchaLoad === "function") {
+            window.ovkOnEnterpriseRecaptchaLoad();
           }
-        }
+        });
       `,
     });
   });
@@ -170,7 +177,7 @@ test("public registration succeeds, then handles conflict and precinct loss with
     return (window as Window & { __ovkEnterpriseCalls?: Array<{ method: string }> })
       .__ovkEnterpriseCalls ?? [];
   });
-  expect(enterpriseCalls.map((call) => call.method)).toEqual(["callback", "reset"]);
+  expect(enterpriseCalls.map((call) => call.method)).toEqual(["render", "execute", "reset"]);
 
   await setRecaptchaOverride(page, "ok");
   await page.goto("/");
