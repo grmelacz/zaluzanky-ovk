@@ -1,29 +1,40 @@
-export const RECAPTCHA_SITE_VERIFY_URL = "https://www.google.com/recaptcha/api/siteverify";
-export const GOOGLE_RECAPTCHA_V2_TEST_SECRET_KEY = "redacted-test-or-site-key";
-export const GOOGLE_RECAPTCHA_V2_TEST_HOSTNAME = "testkey.google.com";
+import type { ServerEnv } from "@/server/config/env";
+import {
+  PUBLIC_REGISTRATION_RECAPTCHA_ACTION,
+  PUBLIC_REGISTRATION_RECAPTCHA_MIN_SCORE,
+} from "@/lib/recaptcha/public-registration";
+import {
+  parseRecaptchaTestOverrideHeaders,
+  type RecaptchaTestOverridePayload,
+} from "@/lib/recaptcha/test-override";
+
+export const RECAPTCHA_ENTERPRISE_SITE_VERIFY_URL =
+  "https://recaptchaenterprise.googleapis.com/v1/projects";
 
 export type RecaptchaVerificationFailureCode =
   | "network_error"
   | "bad_response"
+  | "invalid_token"
+  | "unexpected_action"
   | "hostname_mismatch"
-  | "missing-input-secret"
-  | "invalid-input-secret"
-  | "missing-input-response"
-  | "invalid-input-response"
-  | "bad-request"
-  | "timeout-or-duplicate";
+  | "low_score";
 
 export interface RecaptchaVerificationSuccess {
   ok: true;
   hostname: string;
+  action: string;
+  score: number;
   challengeTimestamp: Date | null;
 }
 
 export interface RecaptchaVerificationFailure {
   ok: false;
   code: RecaptchaVerificationFailureCode;
+  reason: RecaptchaVerificationFailureCode;
   errorCodes: string[];
   hostname: string | null;
+  action: string | null;
+  score: number | null;
 }
 
 export type RecaptchaVerificationResult =
@@ -31,127 +42,381 @@ export type RecaptchaVerificationResult =
   | RecaptchaVerificationFailure;
 
 interface VerifyRecaptchaTokenArgs {
-  secretKey: string;
   responseToken: string;
-  expectedHostname: string;
   remoteIp?: string | null;
+}
+
+interface RecaptchaEnterpriseAssessmentResponse {
+  tokenProperties?: {
+    valid?: boolean;
+    invalidReason?: string;
+    hostname?: string;
+    action?: string;
+    createTime?: string;
+    expectedAction?: string;
+  };
+  riskAnalysis?: {
+    score?: number;
+    reasons?: string[];
+  };
+}
+
+interface CreateRecaptchaEnterpriseVerifierArgs {
+  env: ServerEnv;
+  requestHeaders?: Headers | undefined;
   fetchImpl?: typeof fetch;
 }
 
-interface SiteVerifyResponse {
-  success?: boolean;
-  challenge_ts?: string;
-  hostname?: string;
-  "error-codes"?: string[];
-}
+export type RecaptchaVerifier = (
+  args: VerifyRecaptchaTokenArgs,
+) => Promise<RecaptchaVerificationResult>;
 
-export async function verifyRecaptchaCheckboxToken({
-  secretKey,
-  responseToken,
-  expectedHostname,
-  remoteIp,
+export function createRecaptchaEnterpriseVerifier({
+  env,
+  requestHeaders,
   fetchImpl = fetch,
-}: VerifyRecaptchaTokenArgs): Promise<RecaptchaVerificationResult> {
-  const formData = new URLSearchParams();
-  formData.set("secret", secretKey);
-  formData.set("response", responseToken);
+}: CreateRecaptchaEnterpriseVerifierArgs): RecaptchaVerifier {
+  const overrideEnabled = env.NODE_ENV !== "production" && env.RECAPTCHA_TEST_OVERRIDE_ENABLED;
+  const override = parseRecaptchaTestOverrideHeaders(
+    requestHeaders,
+    overrideEnabled ? env.RECAPTCHA_TEST_OVERRIDE_SECRET : undefined,
+  );
 
-  if (remoteIp) {
-    formData.set("remoteip", remoteIp);
+  if (override) {
+    return async () => mapRecaptchaTestOverrideToResult(override.payload, env);
   }
 
-  let response: Response;
+  const projectId = env.RECAPTCHA_PROJECT_ID;
+  const apiKey = env.RECAPTCHA_API_KEY;
+  const allowedHostnames = new Set(
+    env.NODE_ENV === "production"
+      ? [new URL(env.OVK_BASE_URL).hostname.toLowerCase()]
+      : [
+          new URL(env.OVK_BASE_URL).hostname.toLowerCase(),
+          "localhost",
+          "127.0.0.1",
+        ],
+  );
 
-  try {
-    response = await fetchImpl(RECAPTCHA_SITE_VERIFY_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: formData,
-    });
-  } catch {
-    return {
-      ok: false,
-      code: "network_error",
-      errorCodes: [],
-      hostname: null,
-    };
-  }
-
-  let parsed: SiteVerifyResponse;
-
-  try {
-    parsed = (await response.json()) as SiteVerifyResponse;
-  } catch {
-    return {
+  if (!projectId || !apiKey) {
+    return async () => ({
       ok: false,
       code: "bad_response",
-      errorCodes: [],
+      reason: "bad_response",
+      errorCodes: ["missing-enterprise-config"],
       hostname: null,
-    };
+      action: null,
+      score: null,
+    });
   }
 
-  const errorCodes = parsed["error-codes"] ?? [];
-  const hostname = typeof parsed.hostname === "string" ? parsed.hostname : null;
+  return async ({ responseToken, remoteIp }) =>
+    verifyRecaptchaEnterpriseToken({
+      apiKey,
+      projectId,
+      siteKey: env.RECAPTCHA_SITE_KEY,
+      responseToken,
+      expectedAction: env.RECAPTCHA_EXPECTED_ACTION ?? PUBLIC_REGISTRATION_RECAPTCHA_ACTION,
+      allowedHostnames,
+      minScore: env.RECAPTCHA_MIN_SCORE ?? PUBLIC_REGISTRATION_RECAPTCHA_MIN_SCORE,
+      ...(remoteIp !== undefined ? { remoteIp } : {}),
+      fetchImpl,
+    });
+}
 
-  if (!response.ok) {
+async function verifyRecaptchaEnterpriseToken({
+  apiKey,
+  projectId,
+  siteKey,
+  responseToken,
+  expectedAction,
+  allowedHostnames,
+  minScore,
+  remoteIp,
+  fetchImpl,
+}: {
+  apiKey: string;
+  projectId: string;
+  siteKey: string;
+  responseToken: string;
+  expectedAction: string;
+  allowedHostnames: Set<string>;
+  minScore: number;
+  remoteIp?: string | null | undefined;
+  fetchImpl: typeof fetch;
+}): Promise<RecaptchaVerificationResult> {
+  const response = await safeFetchAssessment({
+    apiKey,
+    projectId,
+    siteKey,
+    responseToken,
+    expectedAction,
+    ...(remoteIp !== undefined ? { remoteIp } : {}),
+    fetchImpl,
+  });
+
+  if (response.kind === "network_error") {
+    return response.result;
+  }
+
+  if (response.kind === "bad_response") {
+    return response.result;
+  }
+
+  const assessment = response.assessment;
+  const tokenProperties = assessment.tokenProperties ?? {};
+  const riskAnalysis = assessment.riskAnalysis ?? {};
+  const hostname = typeof tokenProperties.hostname === "string" ? tokenProperties.hostname : null;
+  const action = typeof tokenProperties.action === "string" ? tokenProperties.action : null;
+  const score = typeof riskAnalysis.score === "number" ? riskAnalysis.score : null;
+  const errorCodes = tokenProperties.invalidReason ? [tokenProperties.invalidReason] : [];
+
+  if (!tokenProperties.valid) {
     return {
       ok: false,
-      code: errorCodes[0] === "timeout-or-duplicate" ? "timeout-or-duplicate" : "bad_response",
+      code: "invalid_token",
+      reason: "invalid_token",
       errorCodes,
       hostname,
+      action,
+      score,
     };
   }
 
-  if (!parsed.success) {
-    const failureCode = mapFailureCode(errorCodes);
-
-    return {
-      ok: false,
-      code: failureCode,
-      errorCodes,
-      hostname,
-    };
-  }
-
-  const hostnameMatches =
-    hostname === expectedHostname ||
-    (secretKey === GOOGLE_RECAPTCHA_V2_TEST_SECRET_KEY && hostname === GOOGLE_RECAPTCHA_V2_TEST_HOSTNAME);
-
-  if (!hostname || !hostnameMatches) {
+  if (!hostname || !allowedHostnames.has(hostname)) {
     return {
       ok: false,
       code: "hostname_mismatch",
+      reason: "hostname_mismatch",
       errorCodes,
       hostname,
+      action,
+      score,
+    };
+  }
+
+  if (!action || action !== expectedAction) {
+    return {
+      ok: false,
+      code: "unexpected_action",
+      reason: "unexpected_action",
+      errorCodes,
+      hostname,
+      action,
+      score,
+    };
+  }
+
+  if (score === null || Number.isNaN(score)) {
+    return {
+      ok: false,
+      code: "bad_response",
+      reason: "bad_response",
+      errorCodes,
+      hostname,
+      action,
+      score: null,
+    };
+  }
+
+  if (score < minScore) {
+    return {
+      ok: false,
+      code: "low_score",
+      reason: "low_score",
+      errorCodes,
+      hostname,
+      action,
+      score,
     };
   }
 
   const challengeTimestamp =
-    typeof parsed.challenge_ts === "string" ? new Date(parsed.challenge_ts) : null;
+    typeof tokenProperties.createTime === "string" ? new Date(tokenProperties.createTime) : null;
 
   return {
     ok: true,
     hostname,
+    action,
+    score,
     challengeTimestamp:
       challengeTimestamp && !Number.isNaN(challengeTimestamp.getTime()) ? challengeTimestamp : null,
   };
 }
 
-function mapFailureCode(errorCodes: string[]): RecaptchaVerificationFailureCode {
-  const firstCode = errorCodes[0];
+async function safeFetchAssessment({
+  apiKey,
+  projectId,
+  siteKey,
+  responseToken,
+  expectedAction,
+  remoteIp,
+  fetchImpl,
+}: {
+  apiKey: string;
+  projectId: string;
+  siteKey: string;
+  responseToken: string;
+  expectedAction: string;
+  remoteIp?: string | null | undefined;
+  fetchImpl: typeof fetch;
+}): Promise<
+  | {
+      kind: "assessment";
+      assessment: RecaptchaEnterpriseAssessmentResponse;
+    }
+  | {
+      kind: "bad_response";
+      result: RecaptchaVerificationFailure;
+    }
+  | {
+      kind: "network_error";
+      result: RecaptchaVerificationFailure;
+    }
+> {
+  const endpoint = `${RECAPTCHA_ENTERPRISE_SITE_VERIFY_URL}/${encodeURIComponent(projectId)}/assessments?key=${encodeURIComponent(apiKey)}`;
 
-  if (
-    firstCode === "missing-input-secret" ||
-    firstCode === "invalid-input-secret" ||
-    firstCode === "missing-input-response" ||
-    firstCode === "invalid-input-response" ||
-    firstCode === "bad-request" ||
-    firstCode === "timeout-or-duplicate"
-  ) {
-    return firstCode;
+  let response: Response;
+
+  try {
+    response = await fetchImpl(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        event: {
+          token: responseToken,
+          siteKey,
+          expectedAction,
+          userIpAddress: remoteIp ?? undefined,
+        },
+      }),
+    });
+  } catch {
+    return {
+      kind: "network_error",
+      result: {
+        ok: false,
+        code: "network_error",
+        reason: "network_error",
+        errorCodes: [],
+        hostname: null,
+        action: null,
+        score: null,
+      },
+    };
   }
 
-  return "bad_response";
+  try {
+    const assessment = (await response.json()) as RecaptchaEnterpriseAssessmentResponse;
+
+    if (!response.ok) {
+      return {
+        kind: "bad_response",
+        result: {
+          ok: false,
+          code: "bad_response",
+          reason: "bad_response",
+          errorCodes: [],
+          hostname: null,
+          action: null,
+          score: null,
+        },
+      };
+    }
+
+    return {
+      kind: "assessment",
+      assessment,
+    };
+  } catch {
+    return {
+      kind: "network_error",
+      result: {
+        ok: false,
+        code: "bad_response",
+        reason: "bad_response",
+        errorCodes: [],
+        hostname: null,
+        action: null,
+        score: null,
+      },
+    };
+  }
+}
+
+function mapRecaptchaTestOverrideToResult(
+  payload: RecaptchaTestOverridePayload,
+  env: ServerEnv,
+): RecaptchaVerificationResult {
+  const hostname = payload.hostname ?? new URL(env.OVK_BASE_URL).hostname.toLowerCase();
+  const action = payload.action ?? env.RECAPTCHA_EXPECTED_ACTION ?? PUBLIC_REGISTRATION_RECAPTCHA_ACTION;
+  const score =
+    typeof payload.score === "number"
+      ? payload.score
+      : payload.mode === "ok"
+        ? Math.max(env.RECAPTCHA_MIN_SCORE ?? PUBLIC_REGISTRATION_RECAPTCHA_MIN_SCORE, 0.8)
+        : 0.1;
+
+  switch (payload.mode) {
+    case "ok":
+      return {
+        ok: true,
+        hostname,
+        action,
+        score,
+        challengeTimestamp: new Date(),
+      };
+    case "low_score":
+      return {
+        ok: false,
+        code: "low_score",
+        reason: "low_score",
+        errorCodes: ["test-override"],
+        hostname,
+        action,
+        score,
+      };
+    case "unexpected_action":
+      return {
+        ok: false,
+        code: "unexpected_action",
+        reason: "unexpected_action",
+        errorCodes: ["test-override"],
+        hostname,
+        action,
+        score,
+      };
+    case "invalid_token":
+      return {
+        ok: false,
+        code: "invalid_token",
+        reason: "invalid_token",
+        errorCodes: ["test-override"],
+        hostname,
+        action,
+        score,
+      };
+    case "hostname_mismatch":
+      return {
+        ok: false,
+        code: "hostname_mismatch",
+        reason: "hostname_mismatch",
+        errorCodes: ["test-override"],
+        hostname,
+        action,
+        score,
+      };
+    case "backend_error":
+      return {
+        ok: false,
+        code: "network_error",
+        reason: "network_error",
+        errorCodes: ["test-override"],
+        hostname: null,
+        action: null,
+        score: null,
+      };
+  }
 }

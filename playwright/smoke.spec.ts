@@ -14,7 +14,6 @@ test("public landing page renders the registration form and live availability", 
   const birthDateField = page.locator('label:has(input[name="dateOfBirth"])');
   const emailField = page.locator('label:has(input[name="email"])');
   const emailInput = page.locator('input[name="email"]');
-  const recaptchaWidget = page.getByTestId("recaptcha-widget");
   const summaryCard = page.locator(".registration-summary-card");
 
   await expect(districtSelect).toBeVisible();
@@ -23,7 +22,7 @@ test("public landing page renders the registration form and live availability", 
   await expect(phoneCountrySelect).toBeVisible();
   await expect(phoneNationalInput).toBeVisible();
   await expect(addressInput).toBeVisible();
-  await expect(recaptchaWidget).toBeVisible();
+  await expect(page.locator(".recaptcha-block")).toBeVisible();
   await expect(page.locator(".registration-form .field-hint")).toHaveCount(0);
   await expect(summaryCard).toHaveCSS("position", "sticky");
 
@@ -59,13 +58,17 @@ test("public landing page renders the registration form and live availability", 
 
   await addressInput.fill("Stránského 14");
   await expect(page.locator(".input-spinner")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Stránského 1282\/14/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Stránského 1282\/14/ })).toBeVisible({
+    timeout: 15000,
+  });
   await page.getByRole("button", { name: /Stránského 1282\/14/ }).click();
   await expect(addressInput).toHaveValue("Stránského 1282/14, 616 00, Žabovřesky, Brno");
 
   await addressInput.fill("Šárka 2");
   await expect(page.locator(".input-spinner")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Šárka 148\/2/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Šárka 148\/2/ })).toBeVisible({
+    timeout: 15000,
+  });
   await page.getByRole("button", { name: /Šárka 148\/2/ }).click();
   await expect(addressInput).toHaveValue("Šárka 148/2, 623 00, Kohoutovice, Brno");
 

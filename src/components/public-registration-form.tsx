@@ -10,9 +10,16 @@ import {
   type PublicPhoneCountryCode,
   validatePublicApplicationForm,
 } from "@/lib/validation/public-application";
+import {
+  PUBLIC_REGISTRATION_RECAPTCHA_MESSAGE,
+} from "@/lib/recaptcha/public-registration";
 import type { PublicDistrictOption, PublicPrecinctOption } from "@/server/public-registration/availability";
 import type { PublicAddressSuggestion } from "@/server/public-registration/mapy-suggestions";
-import { RecaptchaCheckbox } from "@/components/recaptcha-checkbox";
+import {
+  RecaptchaEnterpriseScript,
+  resetEnterpriseRecaptchaToken,
+  requestEnterpriseRecaptchaToken,
+} from "@/components/recaptcha-enterprise";
 
 interface PublicRegistrationFormProps {
   electionName: string;
@@ -95,7 +102,6 @@ export function PublicRegistrationForm({
     EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS,
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [recaptchaResetNonce, setRecaptchaResetNonce] = useState(0);
   const [addressSuggestions, setAddressSuggestions] = useState<PublicAddressSuggestion[]>([]);
   const [addressSuggestionsPending, setAddressSuggestionsPending] = useState(false);
   const [addressSuggestionsVisible, setAddressSuggestionsVisible] = useState(false);
@@ -271,28 +277,13 @@ export function PublicRegistrationForm({
     }, 120);
   }
 
-  function handleRecaptchaTokenChange(nextToken: string) {
-    setForm((current) => ({
-      ...current,
-      recaptchaToken: nextToken,
-    }));
-    setServerFieldErrors(EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS);
-    setSubmitNotice(null);
-  }
-
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSubmitAttempted(true);
     setSubmitNotice(null);
     setServerFieldErrors(EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS);
 
-    const submissionData = new FormData(event.currentTarget);
-    const recaptchaToken = String(submissionData.get("recaptchaToken") ?? "").trim();
-    const submissionForm: PublicApplicationFormInput = {
-      ...form,
-      recaptchaToken,
-    };
-    const submissionValidationErrors = validatePublicApplicationForm(submissionForm);
+    const submissionValidationErrors = validatePublicApplicationForm(form);
 
     if (Object.values(submissionValidationErrors).some(Boolean)) {
       setServerFieldErrors(submissionValidationErrors);
@@ -302,6 +293,20 @@ export function PublicRegistrationForm({
     setIsSubmitting(true);
 
     try {
+      let recaptchaToken: string;
+
+      try {
+        recaptchaToken = await requestEnterpriseRecaptchaToken();
+      } catch {
+        setSubmitNotice(PUBLIC_REGISTRATION_RECAPTCHA_MESSAGE);
+        return;
+      }
+
+      const submissionForm: PublicApplicationFormInput = {
+        ...form,
+        recaptchaToken,
+      };
+
       const response = await fetch("/api/public/applications", {
         method: "POST",
         headers: {
@@ -326,7 +331,6 @@ export function PublicRegistrationForm({
         );
         setTouched(EMPTY_TOUCH_STATE);
         setSubmitAttempted(false);
-        setRecaptchaResetNonce((current) => current + 1);
         return;
       }
 
@@ -337,18 +341,11 @@ export function PublicRegistrationForm({
         });
       }
 
-      if (
-        payload.code === "registration_conflict" ||
-        payload.code === "recaptcha_failed" ||
-        payload.code === "internal_error"
-      ) {
-        setRecaptchaResetNonce((current) => current + 1);
-      }
-
       setSubmitNotice(payload.message ?? "Registraci se nepodařilo dokončit.");
     } catch {
       setSubmitNotice("Registraci se nepodařilo dokončit.");
     } finally {
+      resetEnterpriseRecaptchaToken();
       setIsSubmitting(false);
     }
   }
@@ -641,32 +638,8 @@ export function PublicRegistrationForm({
               ) : null}
             </label>
 
-            <div className="field field-wide field-captcha">
-              <span>reCAPTCHA</span>
-              <RecaptchaCheckbox
-                onTokenChange={handleRecaptchaTokenChange}
-                siteKey={recaptchaSiteKey}
-                resetNonce={recaptchaResetNonce}
-                token={form.recaptchaToken}
-              />
-              <input
-                name="recaptchaToken"
-                type="hidden"
-                value={form.recaptchaToken}
-                readOnly
-              />
-              <span data-testid="recaptcha-token-state" hidden>
-                {form.recaptchaToken}
-              </span>
-              {showFieldError("recaptchaToken") ? (
-                <p className="field-error" role="alert">
-                  {showFieldError("recaptchaToken")}
-                </p>
-              ) : (
-                <p className="hint">
-                  Dokonči ověření reCAPTCHA, a pak registraci odešli.
-                </p>
-              )}
+            <div className="field field-captcha">
+              <RecaptchaEnterpriseScript siteKey={recaptchaSiteKey} />
             </div>
           </div>
 

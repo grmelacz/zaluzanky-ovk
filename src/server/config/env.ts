@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_RECAPTCHA_TEST_OVERRIDE_SECRET } from "@/lib/recaptcha/test-override";
 
 const serverEnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -10,7 +11,15 @@ const serverEnvSchema = z.object({
   APPLICANT_ENCRYPTION_KEY_HEX: z.string().length(64),
   APPLICANT_ENCRYPTION_KEY_ID: z.string().min(1),
   RECAPTCHA_SITE_KEY: z.string().min(1),
-  RECAPTCHA_SECRET_KEY: z.string().min(1),
+  RECAPTCHA_PROJECT_ID: z.string().min(1).optional(),
+  RECAPTCHA_API_KEY: z.string().min(1),
+  RECAPTCHA_EXPECTED_ACTION: z.string().min(1).default("public_registration_submit"),
+  RECAPTCHA_MIN_SCORE: z.coerce.number().min(0).max(1).default(0.5),
+  RECAPTCHA_TEST_OVERRIDE_ENABLED: z.coerce.boolean().default(process.env.NODE_ENV !== "production"),
+  RECAPTCHA_TEST_OVERRIDE_SECRET: z
+    .string()
+    .min(1)
+    .default(DEFAULT_RECAPTCHA_TEST_OVERRIDE_SECRET),
   MAPY_API_KEY: z.string().min(1),
   OCI_EMAIL_REGION: z.string().min(1),
   OCI_EMAIL_SMTP_HOST: z.string().min(1),

@@ -20,7 +20,7 @@ describe("publicApplicationSchema", () => {
       districtId: "district-1",
       precinctId: "precinct-1",
       gdprConsent: true,
-      recaptchaToken: "token",
+      recaptchaToken: "",
     });
 
     expect(parsed.phoneCountryCode).toBe("+420");
@@ -39,7 +39,7 @@ describe("publicApplicationSchema", () => {
         districtId: "district-1",
         precinctId: "precinct-1",
         gdprConsent: true,
-        recaptchaToken: "token",
+        recaptchaToken: "",
       }),
     ).toThrowError(/18 let/);
   });
@@ -56,13 +56,13 @@ describe("publicApplicationSchema", () => {
       districtId: "district-1",
       precinctId: "precinct-1",
       gdprConsent: true,
-      recaptchaToken: "token",
+      recaptchaToken: "",
     });
 
     expect(errors.phoneNationalNumber).toContain("telefonní číslo");
   });
 
-  it("returns Czech field errors for missing reCAPTCHA tokens", () => {
+  it("does not surface a client-side reCAPTCHA field error", () => {
     const errors = validatePublicApplicationForm({
       firstName: "Eva",
       lastName: "Nováková",
@@ -77,7 +77,7 @@ describe("publicApplicationSchema", () => {
       recaptchaToken: "",
     });
 
-    expect(errors.recaptchaToken).toBe("Potvrď reCAPTCHA.");
+    expect(errors.recaptchaToken).toBeUndefined();
   });
 });
 

@@ -4,29 +4,81 @@ import { randomInt } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { bootstrapDatabase } from "@/server/bootstrap/bootstrap";
 import { getPrismaClient } from "@/server/db/client";
+import {
+  createRecaptchaTestOverrideHeaders,
+  DEFAULT_RECAPTCHA_TEST_OVERRIDE_SECRET,
+} from "@/lib/recaptcha/test-override";
+import { PUBLIC_REGISTRATION_RECAPTCHA_ACTION } from "@/lib/recaptcha/public-registration";
 
 const prisma = getPrismaClient();
 const electionSlug = "playwright-public-submit-test";
 const uniqueRunId = `${Date.now()}-${process.pid}-${randomInt(1000, 9999)}`;
 const primaryEmail = `eva.${uniqueRunId}@example.com`;
 const primaryPhoneNationalNumber = `777 888 ${String(randomInt(100, 1000)).padStart(3, "0")}`;
-const captchaEmail = `eva.${uniqueRunId}.captcha@example.com`;
-const captchaPhoneNationalNumber = `777 888 ${String(randomInt(100, 1000)).padStart(3, "0")}`;
+const conflictEmail = `eva.${uniqueRunId}.conflict@example.com`;
+const lowScoreEmail = `eva.${uniqueRunId}.low@example.com`;
+const unexpectedActionEmail = `eva.${uniqueRunId}.unexpected@example.com`;
 
-async function solveRecaptcha(page: Page) {
-  const recaptchaFrame = page.frameLocator('iframe[title*="reCAPTCHA"]');
-  await expect(recaptchaFrame.locator("#recaptcha-anchor")).toBeVisible();
-  await recaptchaFrame.locator("#recaptcha-anchor").click();
-  await page.evaluate(() => {
-    const hook = (
-      window as Window & { __ovkSetRecaptchaToken?: (token: string) => void }
-    ).__ovkSetRecaptchaToken;
-    hook?.("playwright-test-token");
+async function installEnterpriseStub(page: Page, token = "playwright-test-token") {
+  await page.route("**/recaptcha/enterprise.js**", async (route) => {
+    await route.fulfill({
+      contentType: "application/javascript",
+      body: `
+        window.__ovkEnterpriseCalls = [];
+        window.__ovkEnterpriseToken = ${JSON.stringify(token)};
+        window.ovkEnterpriseToken = ${JSON.stringify(token)};
+        window.grecaptcha = {
+          enterprise: {
+            render: function(_, options) {
+              window.__ovkEnterpriseCalls.push({ method: "render" });
+              if (options && typeof options.callback === "function") {
+                options.callback(window.__ovkEnterpriseToken);
+              }
+              return 1;
+            },
+            ready(callback) {
+              callback();
+            },
+            getResponse: function() {
+              window.__ovkEnterpriseCalls.push({ method: "getResponse" });
+              return window.__ovkEnterpriseToken;
+            },
+            reset: function() {
+              window.__ovkEnterpriseCalls.push({ method: "reset" });
+              window.__ovkEnterpriseToken = "";
+              window.ovkEnterpriseToken = "";
+            }
+          }
+        };
+        const recaptchaWidget = document.querySelector('.g-recaptcha');
+        if (recaptchaWidget) {
+          window.__ovkEnterpriseCalls.push({ method: "callback" });
+          const callbackName = recaptchaWidget.getAttribute('data-callback');
+          const callback = callbackName ? window[callbackName] : null;
+          if (typeof callback === "function") {
+            callback(window.__ovkEnterpriseToken);
+          }
+        }
+      `,
+    });
   });
-  await expect(page.getByTestId("recaptcha-token-state")).not.toHaveText("", {
-    timeout: 5000,
+}
+
+async function setRecaptchaOverride(
+  page: Page,
+  mode: "ok" | "low_score" | "unexpected_action" | "invalid_token" | "hostname_mismatch" | "backend_error",
+) {
+  await page.context().setExtraHTTPHeaders({
+    ...createRecaptchaTestOverrideHeaders(
+      {
+        mode,
+        hostname: "dev.example.org",
+        action: PUBLIC_REGISTRATION_RECAPTCHA_ACTION,
+        score: mode === "ok" ? 0.8 : 0.1,
+      },
+      DEFAULT_RECAPTCHA_TEST_OVERRIDE_SECRET,
+    ),
   });
-  await expect(page.locator('input[name="recaptchaToken"]')).toHaveValue("playwright-test-token");
 }
 
 async function fillPublicRegistrationForm(page: Page, email: string, phoneNationalNumber: string) {
@@ -100,43 +152,52 @@ test.afterAll(async () => {
   await prisma.$disconnect();
 });
 
-test("public registration can submit with the real reCAPTCHA widget and handles conflict and captcha failures", async ({
+test("public registration succeeds, then handles conflict and precinct loss with the real form", async ({
   page,
 }) => {
+  await installEnterpriseStub(page);
+  await setRecaptchaOverride(page, "ok");
+
   await page.goto("/");
   await expect(page.getByRole("heading", { name: /vyber si volný obvod/i })).toBeVisible();
-  await expect(page.getByTestId("recaptcha-widget")).toBeVisible();
-  await expect(page.getByTestId("selected-precinct-number")).toHaveText("1001");
+  await expect(page.locator('iframe[title*="reCAPTCHA"]')).toHaveCount(0);
 
   await fillPublicRegistrationForm(page, primaryEmail, primaryPhoneNationalNumber);
-  await solveRecaptcha(page);
   await page.getByRole("button", { name: "Odeslat registraci" }).click();
   await expect(page.getByText("Registrace byla přijata")).toBeVisible({ timeout: 15000 });
 
+  const enterpriseCalls = await page.evaluate(() => {
+    return (window as Window & { __ovkEnterpriseCalls?: Array<{ method: string }> })
+      .__ovkEnterpriseCalls ?? [];
+  });
+  expect(enterpriseCalls.map((call) => call.method)).toEqual(["callback", "reset"]);
+
+  await setRecaptchaOverride(page, "ok");
   await page.goto("/");
   await expect(page.getByTestId("selected-precinct-number")).toHaveText("1002");
   await expect(page.locator('select[name="precinctId"] option')).toHaveCount(1);
 
   await fillPublicRegistrationForm(page, primaryEmail, primaryPhoneNationalNumber);
-  await solveRecaptcha(page);
   await page.getByRole("button", { name: "Odeslat registraci" }).click();
   await expect(page.getByText("Registraci se nepodařilo dokončit")).toBeVisible({
     timeout: 15000,
   });
+});
 
+test("public registration shows distinct Enterprise failure messages for low score and action mismatch", async ({
+  page,
+}) => {
+  await installEnterpriseStub(page);
+
+  await setRecaptchaOverride(page, "low_score");
   await page.goto("/");
-  await fillPublicRegistrationForm(page, captchaEmail, captchaPhoneNationalNumber);
-  await solveRecaptcha(page);
-  await page.route("**/api/public/applications", async (route) => {
-    await route.fulfill({
-      status: 400,
-      contentType: "application/json",
-      body: JSON.stringify({
-        code: "recaptcha_failed",
-        message: "Ověření reCAPTCHA selhalo. Zkus to prosím znovu.",
-      }),
-    });
-  });
+  await fillPublicRegistrationForm(page, lowScoreEmail, primaryPhoneNationalNumber);
+  await page.getByRole("button", { name: "Odeslat registraci" }).click();
+  await expect(page.getByText("Ověření reCAPTCHA selhalo")).toBeVisible({ timeout: 15000 });
+
+  await setRecaptchaOverride(page, "unexpected_action");
+  await page.goto("/");
+  await fillPublicRegistrationForm(page, unexpectedActionEmail, primaryPhoneNationalNumber);
   await page.getByRole("button", { name: "Odeslat registraci" }).click();
   await expect(page.getByText("Ověření reCAPTCHA selhalo")).toBeVisible({ timeout: 15000 });
 });

@@ -6,29 +6,33 @@ import { createLookupHash } from "@/lib/crypto/lookups";
 import { normalizeEmail } from "@/lib/normalization/email";
 import { normalizePhone } from "@/lib/normalization/phone";
 import {
-  EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS,
+  type PublicApplicationClientFormInput,
   type PublicApplicationFieldErrors,
   publicApplicationSchema,
   type PublicApplicationFormValues,
   parsePublicDateOfBirth,
+  validatePublicApplicationForm,
 } from "@/lib/validation/public-application";
 import { getCurrentPublicElection } from "@/server/public-registration/availability";
 import { sealApplicantPayload } from "@/server/crypto/applicant-payload";
-import { sealEmailOutboxPayload } from "@/server/email/outbox-payload";
 import {
   PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
   PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
+  sealEmailOutboxPayload,
 } from "@/server/email/outbox-payload";
 import { getPrismaClient } from "@/server/db/client";
-import { verifyRecaptchaCheckboxToken } from "@/server/recaptcha/verification";
+import {
+  createRecaptchaEnterpriseVerifier,
+  type RecaptchaVerifier,
+} from "@/server/recaptcha/verification";
 import { revalidatePublicRegistrationViews } from "@/server/public-registration/revalidation";
+import { PUBLIC_REGISTRATION_RECAPTCHA_MESSAGE } from "@/lib/recaptcha/public-registration";
 
 export const PUBLIC_REGISTRATION_ACCEPTED_STATUS = "accepted" as const;
 export const PUBLIC_REGISTRATION_SHARED_CONFLICT_MESSAGE =
   "Registraci se nepodařilo dokončit. Obnov stránku a zkus to znovu.";
-export const PUBLIC_REGISTRATION_RECAPTCHA_MESSAGE =
-  "Ověření reCAPTCHA selhalo. Zkus to prosím znovu.";
 export const PUBLIC_REGISTRATION_VALIDATION_MESSAGE = "Zkontroluj označená pole.";
+export const PUBLIC_REGISTRATION_INTERNAL_MESSAGE = "Registraci se nepodařilo zpracovat.";
 
 const PUBLIC_REGISTRATION_ENCRYPTION_VERSION = 1;
 
@@ -58,7 +62,8 @@ export interface PublicApplicationSubmissionOutcome {
 export interface SubmitPublicApplicationOptions {
   prisma?: PrismaClient;
   env?: ServerEnv;
-  recaptchaVerifier?: typeof verifyRecaptchaCheckboxToken;
+  recaptchaVerifier?: RecaptchaVerifier;
+  requestHeaders?: Headers;
   trustedClientIp?: string | null;
   now?: Date;
 }
@@ -77,7 +82,9 @@ export async function submitPublicApplication(
       attemptId,
       reason: "validation_error",
       details: {
-        fieldNames: parsed.error.issues.map((issue) => issue.path[0]).filter((value) => typeof value === "string"),
+        fieldNames: parsed.error.issues
+          .map((issue) => issue.path[0])
+          .filter((value) => typeof value === "string"),
       },
       now,
     });
@@ -88,28 +95,32 @@ export async function submitPublicApplication(
       response: {
         code: "validation_error",
         message: PUBLIC_REGISTRATION_VALIDATION_MESSAGE,
-        fieldErrors: validationErrorsFromIssues(parsed.error.issues),
+        fieldErrors: validatePublicApplicationForm(input as PublicApplicationClientFormInput),
       },
     };
   }
 
   const env = options.env ?? getServerEnv();
-  const recaptchaVerifier = options.recaptchaVerifier ?? verifyRecaptchaCheckboxToken;
+  const recaptchaVerifier =
+    options.recaptchaVerifier ??
+    createRecaptchaEnterpriseVerifier({
+      env,
+      requestHeaders: options.requestHeaders,
+    });
   const trustedClientIp = options.trustedClientIp ?? null;
-  const expectedHostname = new URL(env.OVK_BASE_URL).hostname.toLowerCase();
   const recaptchaResult = await recaptchaVerifier({
-    secretKey: env.RECAPTCHA_SECRET_KEY,
     responseToken: parsed.data.recaptchaToken,
-    expectedHostname,
     remoteIp: trustedClientIp,
   });
 
   if (!recaptchaResult.ok) {
     await recordRejectedSubmissionAudit(prisma, {
       attemptId,
-      reason: "recaptcha_failed",
+      reason: `recaptcha_${recaptchaResult.reason}`,
       details: {
         hostname: recaptchaResult.hostname,
+        action: recaptchaResult.action,
+        score: recaptchaResult.score,
         errorCodes: recaptchaResult.errorCodes,
       },
       now,
@@ -121,10 +132,6 @@ export async function submitPublicApplication(
       response: {
         code: "recaptcha_failed",
         message: PUBLIC_REGISTRATION_RECAPTCHA_MESSAGE,
-        fieldErrors: {
-          ...EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS,
-          recaptchaToken: PUBLIC_REGISTRATION_RECAPTCHA_MESSAGE,
-        },
       },
     };
   }
@@ -144,182 +151,184 @@ export async function submitPublicApplication(
       status: 500,
       response: {
         code: "internal_error",
-        message: "Registraci se nepodařilo zpracovat.",
+        message: PUBLIC_REGISTRATION_INTERNAL_MESSAGE,
       },
     };
   }
 
   try {
     const applicationId = await prisma.$transaction(async (tx) => {
-        const election = await getCurrentPublicElection(tx);
+      const election = await getCurrentPublicElection(tx);
 
-        if (!election) {
-          return null;
-        }
+      if (!election) {
+        return null;
+      }
 
-        const precinct = await tx.precinct.findFirst({
-          where: {
-            id: parsed.data.precinctId,
-            districtId: parsed.data.districtId,
-            electionId: election.id,
-            applications: {
-              none: {
-                status: "ACTIVE",
-              },
+      const precinct = await tx.precinct.findFirst({
+        where: {
+          id: parsed.data.precinctId,
+          districtId: parsed.data.districtId,
+          electionId: election.id,
+          applications: {
+            none: {
+              status: "ACTIVE",
             },
           },
-          select: {
-            id: true,
-            precinctNumber: true,
-            pollingPlaceName: true,
-            pollingPlaceAddress: true,
-            district: {
-              select: {
-                id: true,
-                name: true,
-                slug: true,
-              },
+        },
+        select: {
+          id: true,
+          precinctNumber: true,
+          pollingPlaceName: true,
+          pollingPlaceAddress: true,
+          district: {
+            select: {
+              id: true,
+              name: true,
+              slug: true,
             },
           },
-        });
-
-        if (!precinct) {
-          return null;
-        }
-
-        const duplicate = await tx.application.findFirst({
-          where: {
-            status: "ACTIVE",
-            OR: [
-              {
-                emailHash,
-              },
-              {
-                phoneHash,
-              },
-            ],
-          },
-          select: {
-            id: true,
-          },
-        });
-
-        if (duplicate) {
-          return null;
-        }
-
-        const applicationPayload = buildApplicantPayload(parsed.data, normalizedEmail, normalizedPhone);
-        const encryptedPayload = sealApplicantPayload(applicationPayload, {
-          keyHex: env.APPLICANT_ENCRYPTION_KEY_HEX,
-          keyId: env.APPLICANT_ENCRYPTION_KEY_ID,
-          version: PUBLIC_REGISTRATION_ENCRYPTION_VERSION,
-        });
-        const application = await tx.application.create({
-          data: {
-            electionId: election.id,
-            precinctId: precinct.id,
-            status: "ACTIVE",
-            encryptedPayload: encryptedPayload.ciphertext as Uint8Array<ArrayBuffer>,
-            encryptionVersion: encryptedPayload.version,
-            encryptionKeyId: encryptedPayload.keyId,
-            emailHash,
-            phoneHash,
-            submittedIpHash,
-          },
-          select: {
-            id: true,
-          },
-        });
-
-        const electionSnapshot = {
-          id: election.id,
-          name: election.name,
-          year: election.year,
-          slug: election.slug,
-        };
-        const precinctSnapshot = {
-          id: precinct.id,
-          precinctNumber: precinct.precinctNumber,
-          pollingPlaceName: precinct.pollingPlaceName,
-          pollingPlaceAddress: precinct.pollingPlaceAddress,
-          district: precinct.district,
-        };
-
-        await tx.auditLog.create({
-          data: {
-            actorType: "SYSTEM",
-            entityType: "Application",
-            entityId: application.id,
-            action: "public_registration_created",
-            payloadJson: {
-              electionId: election.id,
-              districtId: precinct.district.id,
-              precinctId: precinct.id,
-              recaptchaHostname: recaptchaResult.hostname,
-              submittedIpHashPresent: submittedIpHash !== null,
-            },
-          },
-        });
-
-        await tx.emailOutbox.create({
-          data: {
-            applicationId: application.id,
-            templateKey: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
-            payloadCiphertext: sealEmailOutboxPayload(
-              {
-                kind: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
-                applicationId: application.id,
-                election: electionSnapshot,
-                applicant: {
-                  firstName: parsed.data.firstName,
-                  lastName: parsed.data.lastName,
-                  email: normalizedEmail,
-                },
-                precinct: precinctSnapshot,
-              },
-              {
-                keyHex: env.APPLICANT_ENCRYPTION_KEY_HEX,
-                keyId: env.APPLICANT_ENCRYPTION_KEY_ID,
-                version: PUBLIC_REGISTRATION_ENCRYPTION_VERSION,
-              },
-            ).ciphertext as Uint8Array<ArrayBuffer>,
-            encryptionVersion: PUBLIC_REGISTRATION_ENCRYPTION_VERSION,
-            encryptionKeyId: env.APPLICANT_ENCRYPTION_KEY_ID,
-          },
-        });
-
-        await tx.emailOutbox.create({
-          data: {
-            applicationId: application.id,
-            templateKey: PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
-            payloadCiphertext: sealEmailOutboxPayload(
-              {
-                kind: PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
-                applicationId: application.id,
-                election: electionSnapshot,
-                applicant: {
-                  firstName: parsed.data.firstName,
-                  lastName: parsed.data.lastName,
-                  dateOfBirth: birthDate.toISOString().slice(0, 10),
-                  residenceAddress: parsed.data.residenceAddress,
-                  email: normalizedEmail,
-                  phoneE164: normalizedPhone,
-                },
-                precinct: precinctSnapshot,
-              },
-              {
-                keyHex: env.APPLICANT_ENCRYPTION_KEY_HEX,
-                keyId: env.APPLICANT_ENCRYPTION_KEY_ID,
-                version: PUBLIC_REGISTRATION_ENCRYPTION_VERSION,
-              },
-            ).ciphertext as Uint8Array<ArrayBuffer>,
-            encryptionVersion: PUBLIC_REGISTRATION_ENCRYPTION_VERSION,
-            encryptionKeyId: env.APPLICANT_ENCRYPTION_KEY_ID,
-          },
-        });
-
-        return application.id;
+        },
       });
+
+      if (!precinct) {
+        return null;
+      }
+
+      const duplicate = await tx.application.findFirst({
+        where: {
+          status: "ACTIVE",
+          OR: [
+            {
+              emailHash,
+            },
+            {
+              phoneHash,
+            },
+          ],
+        },
+        select: {
+          id: true,
+        },
+      });
+
+      if (duplicate) {
+        return null;
+      }
+
+      const applicationPayload = buildApplicantPayload(parsed.data, normalizedEmail, normalizedPhone);
+      const encryptedPayload = sealApplicantPayload(applicationPayload, {
+        keyHex: env.APPLICANT_ENCRYPTION_KEY_HEX,
+        keyId: env.APPLICANT_ENCRYPTION_KEY_ID,
+        version: PUBLIC_REGISTRATION_ENCRYPTION_VERSION,
+      });
+      const application = await tx.application.create({
+        data: {
+          electionId: election.id,
+          precinctId: precinct.id,
+          status: "ACTIVE",
+          encryptedPayload: encryptedPayload.ciphertext as Uint8Array<ArrayBuffer>,
+          encryptionVersion: encryptedPayload.version,
+          encryptionKeyId: encryptedPayload.keyId,
+          emailHash,
+          phoneHash,
+          submittedIpHash,
+        },
+        select: {
+          id: true,
+        },
+      });
+
+      const electionSnapshot = {
+        id: election.id,
+        name: election.name,
+        year: election.year,
+        slug: election.slug,
+      };
+      const precinctSnapshot = {
+        id: precinct.id,
+        precinctNumber: precinct.precinctNumber,
+        pollingPlaceName: precinct.pollingPlaceName,
+        pollingPlaceAddress: precinct.pollingPlaceAddress,
+        district: precinct.district,
+      };
+
+      await tx.auditLog.create({
+        data: {
+          actorType: "SYSTEM",
+          entityType: "Application",
+          entityId: application.id,
+          action: "public_registration_created",
+          payloadJson: {
+            electionId: election.id,
+            districtId: precinct.district.id,
+            precinctId: precinct.id,
+            recaptchaHostname: recaptchaResult.hostname,
+            recaptchaAction: recaptchaResult.action,
+            recaptchaScore: recaptchaResult.score,
+            submittedIpHashPresent: submittedIpHash !== null,
+          },
+        },
+      });
+
+      await tx.emailOutbox.create({
+        data: {
+          applicationId: application.id,
+          templateKey: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
+          payloadCiphertext: sealEmailOutboxPayload(
+            {
+              kind: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
+              applicationId: application.id,
+              election: electionSnapshot,
+              applicant: {
+                firstName: parsed.data.firstName,
+                lastName: parsed.data.lastName,
+                email: normalizedEmail,
+              },
+              precinct: precinctSnapshot,
+            },
+            {
+              keyHex: env.APPLICANT_ENCRYPTION_KEY_HEX,
+              keyId: env.APPLICANT_ENCRYPTION_KEY_ID,
+              version: PUBLIC_REGISTRATION_ENCRYPTION_VERSION,
+            },
+          ).ciphertext as Uint8Array<ArrayBuffer>,
+          encryptionVersion: PUBLIC_REGISTRATION_ENCRYPTION_VERSION,
+          encryptionKeyId: env.APPLICANT_ENCRYPTION_KEY_ID,
+        },
+      });
+
+      await tx.emailOutbox.create({
+        data: {
+          applicationId: application.id,
+          templateKey: PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
+          payloadCiphertext: sealEmailOutboxPayload(
+            {
+              kind: PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
+              applicationId: application.id,
+              election: electionSnapshot,
+              applicant: {
+                firstName: parsed.data.firstName,
+                lastName: parsed.data.lastName,
+                dateOfBirth: birthDate.toISOString().slice(0, 10),
+                residenceAddress: parsed.data.residenceAddress,
+                email: normalizedEmail,
+                phoneE164: normalizedPhone,
+              },
+              precinct: precinctSnapshot,
+            },
+            {
+              keyHex: env.APPLICANT_ENCRYPTION_KEY_HEX,
+              keyId: env.APPLICANT_ENCRYPTION_KEY_ID,
+              version: PUBLIC_REGISTRATION_ENCRYPTION_VERSION,
+            },
+          ).ciphertext as Uint8Array<ArrayBuffer>,
+          encryptionVersion: PUBLIC_REGISTRATION_ENCRYPTION_VERSION,
+          encryptionKeyId: env.APPLICANT_ENCRYPTION_KEY_ID,
+        },
+      });
+
+      return application.id;
+    });
 
     if (!applicationId) {
       await recordRejectedSubmissionAudit(prisma, {
@@ -386,7 +395,7 @@ export async function submitPublicApplication(
       status: 500,
       response: {
         code: "internal_error",
-        message: "Registraci se nepodařilo zpracovat.",
+        message: PUBLIC_REGISTRATION_INTERNAL_MESSAGE,
       },
     };
   }
@@ -471,30 +480,4 @@ function isUniqueConstraintError(error: unknown): boolean {
   }
 
   return "code" in error && (error as { code?: string }).code === "P2002";
-}
-
-function validationErrorsFromIssues(issues: Array<{ path: PropertyKey[]; message: string }>) {
-  const errors: PublicApplicationFieldErrors = {
-    firstName: undefined,
-    lastName: undefined,
-    dateOfBirth: undefined,
-    residenceAddress: undefined,
-    phoneCountryCode: undefined,
-    phoneNationalNumber: undefined,
-    email: undefined,
-    districtId: undefined,
-    precinctId: undefined,
-    gdprConsent: undefined,
-    recaptchaToken: undefined,
-  };
-
-  for (const issue of issues) {
-    const fieldName = issue.path[0];
-
-    if (typeof fieldName === "string" && fieldName in errors && !errors[fieldName as keyof typeof errors]) {
-      errors[fieldName as keyof PublicApplicationFieldErrors] = issue.message;
-    }
-  }
-
-  return errors;
 }

@@ -1,17 +1,38 @@
 import { describe, expect, it, vi } from "vitest";
-import { verifyRecaptchaCheckboxToken } from "@/server/recaptcha/verification";
+import { DEFAULT_RECAPTCHA_TEST_OVERRIDE_SECRET, createRecaptchaTestOverrideHeaders } from "@/lib/recaptcha/test-override";
+import { createRecaptchaEnterpriseVerifier } from "@/server/recaptcha/verification";
+import type { ServerEnv } from "@/server/config/env";
 
-describe("verifyRecaptchaCheckboxToken", () => {
-  it("accepts a valid response for the expected hostname", async () => {
+const testEnv = {
+  NODE_ENV: "test",
+  OVK_BASE_URL: "https://dev.example.org",
+  RECAPTCHA_SITE_KEY: "site-key",
+  RECAPTCHA_PROJECT_ID: "project-id",
+  RECAPTCHA_API_KEY: "api-key",
+  RECAPTCHA_EXPECTED_ACTION: "public_registration_submit",
+  RECAPTCHA_MIN_SCORE: 0.5,
+  RECAPTCHA_TEST_OVERRIDE_ENABLED: true,
+  RECAPTCHA_TEST_OVERRIDE_SECRET: DEFAULT_RECAPTCHA_TEST_OVERRIDE_SECRET,
+} as ServerEnv;
+
+describe("createRecaptchaEnterpriseVerifier", () => {
+  it("accepts a valid enterprise assessment response", async () => {
     let capturedInit: RequestInit | undefined;
     const fetchImpl = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
       capturedInit = init;
 
       return new Response(
         JSON.stringify({
-          success: true,
-          hostname: "dev.example.org",
-          challenge_ts: "2026-07-27T12:00:00Z",
+          tokenProperties: {
+            valid: true,
+            hostname: "dev.example.org",
+            action: "public_registration_submit",
+            createTime: "2026-07-27T12:00:00Z",
+          },
+          riskAnalysis: {
+            score: 0.8,
+            reasons: ["AUTOMATION"],
+          },
         }),
         {
           status: 200,
@@ -22,42 +43,58 @@ describe("verifyRecaptchaCheckboxToken", () => {
       );
     });
 
-    const result = await verifyRecaptchaCheckboxToken({
-      secretKey: "secret",
-      responseToken: "token",
-      expectedHostname: "dev.example.org",
-      remoteIp: "203.0.113.10",
+    const verifier = createRecaptchaEnterpriseVerifier({
+      env: testEnv,
       fetchImpl,
+    });
+
+    const result = await verifier({
+      responseToken: "token",
+      remoteIp: "203.0.113.10",
     });
 
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.hostname).toBe("dev.example.org");
+      expect(result.action).toBe("public_registration_submit");
+      expect(result.score).toBe(0.8);
       expect(result.challengeTimestamp?.toISOString()).toBe("2026-07-27T12:00:00.000Z");
     }
 
     expect(fetchImpl).toHaveBeenCalledOnce();
-    const init = capturedInit;
-    expect(init).toMatchObject({
-      method: "POST",
+    expect(capturedInit?.method).toBe("POST");
+
+    const requestBody = JSON.parse(String(capturedInit?.body ?? "{}")) as {
+      event?: {
+        token?: string;
+        siteKey?: string;
+        expectedAction?: string;
+        userIpAddress?: string;
+      };
+    };
+
+    expect(requestBody.event).toMatchObject({
+      token: "token",
+      siteKey: "site-key",
+      expectedAction: "public_registration_submit",
+      userIpAddress: "203.0.113.10",
     });
-    const body = new URLSearchParams(String((init as RequestInit | undefined)?.body ?? ""));
-    expect(body.get("secret")).toBe("secret");
-    expect(body.get("response")).toBe("token");
-    expect(body.get("remoteip")).toBe("203.0.113.10");
   });
 
-  it("rejects timeout-or-duplicate responses deterministically", async () => {
-    const result = await verifyRecaptchaCheckboxToken({
-      secretKey: "secret",
-      responseToken: "token",
-      expectedHostname: "dev.example.org",
+  it("rejects low scores deterministically", async () => {
+    const verifier = createRecaptchaEnterpriseVerifier({
+      env: testEnv,
       fetchImpl: vi.fn(async () => {
         return new Response(
           JSON.stringify({
-            success: false,
-            hostname: "dev.example.org",
-            "error-codes": ["timeout-or-duplicate"],
+            tokenProperties: {
+              valid: true,
+              hostname: "dev.example.org",
+              action: "public_registration_submit",
+            },
+            riskAnalysis: {
+              score: 0.2,
+            },
           }),
           {
             status: 200,
@@ -67,24 +104,34 @@ describe("verifyRecaptchaCheckboxToken", () => {
           },
         );
       }),
+    });
+
+    const result = await verifier({
+      responseToken: "token",
     });
 
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.code).toBe("timeout-or-duplicate");
+      expect(result.code).toBe("low_score");
+      expect(result.reason).toBe("low_score");
+      expect(result.score).toBe(0.2);
     }
   });
 
-  it("rejects hostname mismatches", async () => {
-    const result = await verifyRecaptchaCheckboxToken({
-      secretKey: "secret",
-      responseToken: "token",
-      expectedHostname: "dev.example.org",
+  it("rejects unexpected actions", async () => {
+    const verifier = createRecaptchaEnterpriseVerifier({
+      env: testEnv,
       fetchImpl: vi.fn(async () => {
         return new Response(
           JSON.stringify({
-            success: true,
-            hostname: "evil.example",
+            tokenProperties: {
+              valid: true,
+              hostname: "dev.example.org",
+              action: "another_action",
+            },
+            riskAnalysis: {
+              score: 0.9,
+            },
           }),
           {
             status: 200,
@@ -94,6 +141,46 @@ describe("verifyRecaptchaCheckboxToken", () => {
           },
         );
       }),
+    });
+
+    const result = await verifier({
+      responseToken: "token",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.code).toBe("unexpected_action");
+      expect(result.action).toBe("another_action");
+    }
+  });
+
+  it("rejects hostname mismatches", async () => {
+    const verifier = createRecaptchaEnterpriseVerifier({
+      env: testEnv,
+      fetchImpl: vi.fn(async () => {
+        return new Response(
+          JSON.stringify({
+            tokenProperties: {
+              valid: true,
+              hostname: "evil.example",
+              action: "public_registration_submit",
+            },
+            riskAnalysis: {
+              score: 0.9,
+            },
+          }),
+          {
+            status: 200,
+            headers: {
+              "Content-Type": "application/json",
+            },
+          },
+        );
+      }),
+    });
+
+    const result = await verifier({
+      responseToken: "token",
     });
 
     expect(result.ok).toBe(false);
@@ -103,31 +190,54 @@ describe("verifyRecaptchaCheckboxToken", () => {
     }
   });
 
-  it("accepts the official Google v2 test host when the test secret is used", async () => {
-    const result = await verifyRecaptchaCheckboxToken({
-      secretKey: "redacted-test-or-site-key",
-      responseToken: "any-token",
-      expectedHostname: "dev.example.org",
+  it("rejects network failures as a backend error path", async () => {
+    const verifier = createRecaptchaEnterpriseVerifier({
+      env: testEnv,
       fetchImpl: vi.fn(async () => {
-        return new Response(
-          JSON.stringify({
-            success: true,
-            hostname: "testkey.google.com",
-            challenge_ts: "2026-07-27T12:00:00Z",
-          }),
-          {
-            status: 200,
-            headers: {
-              "Content-Type": "application/json",
-            },
-          },
-        );
+        throw new Error("network down");
       }),
     });
 
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(result.hostname).toBe("testkey.google.com");
+    const result = await verifier({
+      responseToken: "token",
+    });
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.code).toBe("network_error");
+      expect(result.reason).toBe("network_error");
+    }
+  });
+
+  it("honors signed test overrides without calling Google", async () => {
+    const fetchImpl = vi.fn();
+    const headers = new Headers(
+      createRecaptchaTestOverrideHeaders(
+        {
+          mode: "low_score",
+          hostname: "dev.example.org",
+          action: "public_registration_submit",
+          score: 0.1,
+        },
+        DEFAULT_RECAPTCHA_TEST_OVERRIDE_SECRET,
+      ),
+    );
+
+    const verifier = createRecaptchaEnterpriseVerifier({
+      env: testEnv,
+      requestHeaders: headers,
+      fetchImpl,
+    });
+
+    const result = await verifier({
+      responseToken: "ignored",
+    });
+
+    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.code).toBe("low_score");
+      expect(result.hostname).toBe("dev.example.org");
     }
   });
 });

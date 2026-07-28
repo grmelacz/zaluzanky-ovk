@@ -24,6 +24,19 @@ export interface PublicApplicationInput {
   recaptchaToken: string;
 }
 
+export interface PublicApplicationClientInput {
+  firstName: string;
+  lastName: string;
+  dateOfBirth: string;
+  residenceAddress: string;
+  phoneCountryCode: PublicPhoneCountryCode;
+  phoneNationalNumber: string;
+  email: string;
+  districtId: string;
+  precinctId: string;
+  gdprConsent: boolean;
+}
+
 const basePublicApplicationSchema = z.object({
   firstName: z.string().trim().min(1, "Zadej jméno.").max(120, "Jméno je příliš dlouhé."),
   lastName: z.string().trim().min(1, "Zadej příjmení.").max(120, "Příjmení je příliš dlouhé."),
@@ -37,7 +50,7 @@ const basePublicApplicationSchema = z.object({
   gdprConsent: z.boolean().refine((value) => value, {
     message: "Potvrď souhlas se zpracováním údajů.",
   }),
-  recaptchaToken: z.string().trim().min(1, "Potvrď reCAPTCHA."),
+  recaptchaToken: z.string().trim(),
 });
 
 export const publicApplicationSchema = basePublicApplicationSchema.superRefine((value, ctx) => {
@@ -71,6 +84,7 @@ export const publicApplicationSchema = basePublicApplicationSchema.superRefine((
 
 export type PublicApplicationFormInput = z.input<typeof publicApplicationSchema>;
 export type PublicApplicationFormValues = z.output<typeof publicApplicationSchema>;
+export type PublicApplicationClientFormInput = z.input<typeof publicApplicationClientSchema>;
 
 export type PublicApplicationFieldName = keyof PublicApplicationInput;
 export type PublicApplicationFieldErrors = Record<PublicApplicationFieldName, string | undefined>;
@@ -88,6 +102,35 @@ export const EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS: PublicApplicationFieldErrors
   gdprConsent: undefined,
   recaptchaToken: undefined,
 };
+
+const publicApplicationClientSchema = basePublicApplicationSchema.superRefine((value, ctx) => {
+  const birthDate = parsePublicDateOfBirth(value.dateOfBirth);
+
+  if (!birthDate) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["dateOfBirth"],
+      message: "Zadej datum ve formátu den.měsíc.rok.",
+    });
+  } else if (!isAllowedBirthDate(birthDate)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["dateOfBirth"],
+      message: "K účasti musíš mít nejméně 18 let k 9. 10. 2026.",
+    });
+  }
+
+  const canonicalPhone = normalizePhone(`${value.phoneCountryCode}${value.phoneNationalNumber}`);
+  const parsedPhone = parsePhoneNumberFromString(canonicalPhone);
+
+  if (!parsedPhone || !isValidPhoneNumber(canonicalPhone)) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["phoneNationalNumber"],
+      message: "Zadej platné telefonní číslo pro zvolenou předvolbu.",
+    });
+  }
+});
 
 export function parsePublicDateOfBirth(value: string): Date | null {
   const compact = value.trim();
@@ -122,9 +165,9 @@ export function isAllowedBirthDate(birthDate: Date): boolean {
 }
 
 export function validatePublicApplicationForm(
-  input: PublicApplicationFormInput,
+  input: PublicApplicationClientFormInput,
 ): PublicApplicationFieldErrors {
-  const parsed = publicApplicationSchema.safeParse(input);
+  const parsed = publicApplicationClientSchema.safeParse(input);
 
   if (parsed.success) {
     return EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS;

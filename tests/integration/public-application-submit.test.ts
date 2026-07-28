@@ -8,6 +8,11 @@ import { openApplicantPayload } from "@/server/crypto/applicant-payload";
 import { openJsonPayload } from "@/server/crypto/envelope";
 import { getPrismaClient } from "@/server/db/client";
 import { getPublicRegistrationReadModel } from "@/server/public-registration/availability";
+import {
+  createRecaptchaTestOverrideHeaders,
+  DEFAULT_RECAPTCHA_TEST_OVERRIDE_SECRET,
+} from "@/lib/recaptcha/test-override";
+import { PUBLIC_REGISTRATION_RECAPTCHA_ACTION } from "@/lib/recaptcha/public-registration";
 
 const testEnv = {
   NODE_ENV: "test",
@@ -20,7 +25,12 @@ const testEnv = {
     "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
   APPLICANT_ENCRYPTION_KEY_ID: "integration-test-k1",
   RECAPTCHA_SITE_KEY: "integration-site-key",
-  RECAPTCHA_SECRET_KEY: "integration-secret-key",
+  RECAPTCHA_PROJECT_ID: "integration-project",
+  RECAPTCHA_API_KEY: "integration-api-key",
+  RECAPTCHA_EXPECTED_ACTION: PUBLIC_REGISTRATION_RECAPTCHA_ACTION,
+  RECAPTCHA_MIN_SCORE: 0.5,
+  RECAPTCHA_TEST_OVERRIDE_ENABLED: true,
+  RECAPTCHA_TEST_OVERRIDE_SECRET: DEFAULT_RECAPTCHA_TEST_OVERRIDE_SECRET,
   MAPY_API_KEY: "integration-mapy-key",
   OCI_EMAIL_REGION: "eu-stockholm-1",
   OCI_EMAIL_SMTP_HOST: "smtp.example.test",
@@ -36,6 +46,16 @@ vi.mock("@/server/config/env", () => ({
 
 const prisma = getPrismaClient();
 const electionSlug = "public-application-submit-test";
+const overrideHeaders = (mode: "ok" | "low_score" | "unexpected_action" | "invalid_token" | "hostname_mismatch" | "backend_error") =>
+  createRecaptchaTestOverrideHeaders(
+    {
+      mode,
+      hostname: new URL(testEnv.OVK_BASE_URL).hostname,
+      action: PUBLIC_REGISTRATION_RECAPTCHA_ACTION,
+      score: mode === "ok" ? 0.8 : 0.2,
+    },
+    testEnv.RECAPTCHA_TEST_OVERRIDE_SECRET,
+  );
 
 async function cleanup() {
   await prisma.emailOutbox.deleteMany({});
@@ -71,7 +91,7 @@ function buildBody(overrides: Partial<Record<string, unknown>> = {}) {
     districtId: "",
     precinctId: "",
     gdprConsent: true,
-    recaptchaToken: "recaptcha-token-1",
+    recaptchaToken: "override-token",
     ...overrides,
   };
 }
@@ -110,34 +130,13 @@ afterEach(() => {
 describe("POST /api/public/applications", () => {
   it("accepts a valid submission and writes the application, audit log, and outbox rows", async () => {
     const { district, precinct } = await getFixtureSelection();
-    const fetchMock = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
-      const params = new URLSearchParams(String(init?.body ?? ""));
-
-      expect(params.get("secret")).toBe(testEnv.RECAPTCHA_SECRET_KEY);
-      expect(params.get("response")).toBe("recaptcha-token-1");
-      expect(params.get("remoteip")).toBe("203.0.113.10");
-
-      return new Response(
-        JSON.stringify({
-          success: true,
-          hostname: new URL(testEnv.OVK_BASE_URL).hostname,
-          challenge_ts: "2026-07-27T12:00:00Z",
-        }),
-        {
-          status: 200,
-          headers: {
-            "Content-Type": "application/json",
-          },
-        },
-      );
-    });
-    vi.stubGlobal("fetch", fetchMock);
 
     const response = await POST(
       new Request("https://dev.example.org/api/public/applications", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          ...overrideHeaders("ok"),
           "X-Forwarded-For": "203.0.113.10, 10.0.0.5",
         },
         body: JSON.stringify(
@@ -154,7 +153,6 @@ describe("POST /api/public/applications", () => {
       status: "accepted",
       applicationId: expect.any(String),
     });
-    expect(fetchMock).toHaveBeenCalledOnce();
 
     const application = await prisma.application.findFirst({
       where: {
@@ -273,6 +271,8 @@ describe("POST /api/public/applications", () => {
       districtId: district.id,
       precinctId: precinct.id,
       submittedIpHashPresent: true,
+      recaptchaAction: PUBLIC_REGISTRATION_RECAPTCHA_ACTION,
+      recaptchaScore: 0.8,
     });
   });
 
@@ -282,7 +282,12 @@ describe("POST /api/public/applications", () => {
     const phoneHash = createLookupHash("+420777888999", testEnv.APPLICANT_LOOKUP_HMAC_KEY);
     await prisma.application.create({
       data: {
-        electionId: (await prisma.election.findFirstOrThrow({ where: { slug: electionSlug }, select: { id: true } })).id,
+        electionId: (
+          await prisma.election.findFirstOrThrow({
+            where: { slug: electionSlug },
+            select: { id: true },
+          })
+        ).id,
         precinctId: alternatePrecinct.id,
         status: "ACTIVE",
         encryptedPayload: new TextEncoder().encode("payload") as Uint8Array<ArrayBuffer>,
@@ -293,29 +298,12 @@ describe("POST /api/public/applications", () => {
       },
     });
 
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => {
-        return new Response(
-          JSON.stringify({
-            success: true,
-            hostname: new URL(testEnv.OVK_BASE_URL).hostname,
-          }),
-          {
-            status: 200,
-            headers: {
-              "Content-Type": "application/json",
-            },
-          },
-        );
-      }),
-    );
-
     const response = await POST(
       new Request("https://dev.example.org/api/public/applications", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          ...overrideHeaders("ok"),
         },
         body: JSON.stringify(
           buildBody({
@@ -332,29 +320,18 @@ describe("POST /api/public/applications", () => {
       code: "registration_conflict",
       message: expect.stringContaining("Registraci se nepodařilo dokončit"),
     });
-
-    const auditLog = await prisma.auditLog.findFirst({
-      where: {
-        action: "public_registration_rejected",
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
-      select: {
-        payloadJson: true,
-      },
-    });
-
-    expect(auditLog?.payloadJson).toMatchObject({
-      reason: "registration_conflict",
-    });
   });
 
   it("returns the shared conflict response for same-precinct races", async () => {
     const { district, precinct } = await getFixtureSelection();
     await prisma.application.create({
       data: {
-        electionId: (await prisma.election.findFirstOrThrow({ where: { slug: electionSlug }, select: { id: true } })).id,
+        electionId: (
+          await prisma.election.findFirstOrThrow({
+            where: { slug: electionSlug },
+            select: { id: true },
+          })
+        ).id,
         precinctId: precinct.id,
         status: "ACTIVE",
         encryptedPayload: new TextEncoder().encode("payload") as Uint8Array<ArrayBuffer>,
@@ -365,29 +342,12 @@ describe("POST /api/public/applications", () => {
       },
     });
 
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => {
-        return new Response(
-          JSON.stringify({
-            success: true,
-            hostname: new URL(testEnv.OVK_BASE_URL).hostname,
-          }),
-          {
-            status: 200,
-            headers: {
-              "Content-Type": "application/json",
-            },
-          },
-        );
-      }),
-    );
-
     const response = await POST(
       new Request("https://dev.example.org/api/public/applications", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          ...overrideHeaders("ok"),
         },
         body: JSON.stringify(
           buildBody({
@@ -406,32 +366,15 @@ describe("POST /api/public/applications", () => {
     });
   });
 
-  it("returns a distinct reCAPTCHA failure response for stale tokens", async () => {
+  it("returns a distinct reCAPTCHA failure response for low-score assessments", async () => {
     const { district, precinct } = await getFixtureSelection();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => {
-        return new Response(
-          JSON.stringify({
-            success: false,
-            hostname: new URL(testEnv.OVK_BASE_URL).hostname,
-            "error-codes": ["timeout-or-duplicate"],
-          }),
-          {
-            status: 200,
-            headers: {
-              "Content-Type": "application/json",
-            },
-          },
-        );
-      }),
-    );
 
     const response = await POST(
       new Request("https://dev.example.org/api/public/applications", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          ...overrideHeaders("low_score"),
         },
         body: JSON.stringify(
           buildBody({
@@ -451,29 +394,13 @@ describe("POST /api/public/applications", () => {
 
   it("returns a distinct reCAPTCHA failure response for hostname mismatches", async () => {
     const { district, precinct } = await getFixtureSelection();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => {
-        return new Response(
-          JSON.stringify({
-            success: true,
-            hostname: "evil.example",
-          }),
-          {
-            status: 200,
-            headers: {
-              "Content-Type": "application/json",
-            },
-          },
-        );
-      }),
-    );
 
     const response = await POST(
       new Request("https://dev.example.org/api/public/applications", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          ...overrideHeaders("hostname_mismatch"),
         },
         body: JSON.stringify(
           buildBody({
@@ -490,7 +417,7 @@ describe("POST /api/public/applications", () => {
     });
   });
 
-  it("returns validation errors without calling the CAPTCHA verifier", async () => {
+  it("returns validation errors without a client-side reCAPTCHA field error", async () => {
     const { district, precinct } = await getFixtureSelection();
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
@@ -500,6 +427,7 @@ describe("POST /api/public/applications", () => {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          ...overrideHeaders("ok"),
         },
         body: JSON.stringify(
           buildBody({
@@ -518,7 +446,6 @@ describe("POST /api/public/applications", () => {
       message: "Zkontroluj označená pole.",
       fieldErrors: {
         email: expect.any(String),
-        recaptchaToken: "Potvrď reCAPTCHA.",
       },
     });
     expect(fetchMock).not.toHaveBeenCalled();

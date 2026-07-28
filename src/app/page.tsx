@@ -32,8 +32,8 @@ export default async function HomePage() {
           <h1>Vyber si volný obvod, dokonči registraci a hned vidíš dostupnost podle aktivních rezervací.</h1>
           <p>
             Tohle je veřejná registrační cesta pro OVK 2026. Nabízí jen volné obvody a okrsky,
-            počítá dostupnost z aktivních aplikací v databázi a po úspěšném odeslání vrací
-            transakční potvrzení.
+            počítá dostupnost z aktivních aplikací v databázi, používá reCAPTCHA Enterprise
+            checkbox ověření při odeslání a po úspěchu vrací transakční potvrzení.
           </p>
           <div className="hero-actions">
             <a className="cta" href="#registrace">
@@ -93,8 +93,8 @@ export default async function HomePage() {
       <section className="section" id="dostupnost">
         <h2>Dostupnost okrsků</h2>
         <p>
-          Obvody i okrsky se počítají z aktuálních aplikací. Tu není žádný ruční status flag, který
-          by se dal rozjet do bordelu.
+          Obvody i okrsky se počítají z aktuálních aplikací. Tady není žádný ruční status flag,
+          který by se dal rozjet do bordelu.
         </p>
         <div className="kpi-grid">
           <article className="panel kpi-card">

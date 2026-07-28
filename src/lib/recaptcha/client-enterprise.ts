@@ -1,0 +1,89 @@
+"use client";
+
+declare global {
+  interface Window {
+    __ovkEnterpriseToken?: string;
+    ovkEnterpriseToken?: string;
+    __ovkEnterpriseWidgetId?: number | null;
+    ovkEnterpriseWidgetId?: number | null;
+    ovkOnEnterpriseRecaptchaSolved?: (token: string) => void;
+    ovkOnEnterpriseRecaptchaExpired?: () => void;
+    grecaptcha?: {
+      enterprise?: {
+        render: (container: string | HTMLElement, parameters: Record<string, unknown>) => number;
+        execute: (widgetId: number) => Promise<string>;
+        getResponse: (widgetId?: number) => string;
+        reset?: (widgetId?: number) => void;
+        ready?: (callback: () => void) => void;
+      };
+    };
+  }
+}
+
+export async function requestEnterpriseRecaptchaToken(): Promise<string> {
+  if (typeof window === "undefined") {
+    throw new Error("reCAPTCHA Enterprise can only run in the browser.");
+  }
+
+  if (typeof document !== "undefined") {
+    const globalToken = window.__ovkEnterpriseToken?.trim();
+
+    if (globalToken) {
+      return globalToken;
+    }
+
+    const hiddenTextarea = document.querySelector<HTMLTextAreaElement>(
+      'textarea[name="g-recaptcha-response"]',
+    );
+    const textareaToken = hiddenTextarea?.value.trim();
+
+    if (textareaToken) {
+      return textareaToken;
+    }
+  }
+
+  const enterprise = window.grecaptcha?.enterprise;
+
+  if (!enterprise) {
+    throw new Error("reCAPTCHA Enterprise is not ready.");
+  }
+
+  const widgetId = window.__ovkEnterpriseWidgetId ?? window.ovkEnterpriseWidgetId ?? null;
+
+  return new Promise<string>((resolve, reject) => {
+    const readResponse = () => {
+      const token =
+        widgetId !== null && widgetId !== undefined
+          ? enterprise.getResponse(widgetId)
+          : enterprise.getResponse();
+
+      if (!token) {
+        reject(new Error("reCAPTCHA Enterprise token is not ready."));
+        return;
+      }
+
+      resolve(token);
+    };
+
+    if (typeof enterprise.ready === "function") {
+      enterprise.ready(() => {
+        readResponse();
+      });
+      return;
+    }
+
+    readResponse();
+  });
+}
+
+export function resetEnterpriseRecaptchaToken() {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  window.__ovkEnterpriseToken = "";
+  window.ovkEnterpriseToken = "";
+  window.__ovkEnterpriseWidgetId = null;
+  window.ovkEnterpriseWidgetId = null;
+  window.grecaptcha?.enterprise?.reset?.();
+}
