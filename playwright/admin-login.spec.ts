@@ -1,10 +1,94 @@
-import { test } from "@playwright/test";
+import "dotenv/config";
+
+import { expect, test } from "@playwright/test";
+import { bootstrapAdminUser } from "@/server/bootstrap/admin";
+import { getPrismaClient } from "@/server/db/client";
+
+const prisma = getPrismaClient();
+const runId = `${Date.now()}-${process.pid}`;
+const fixtureEmail = `playwright.admin.${runId}@example.com`;
+const fixturePassword = "Playwright123!";
+const createdAdminEmail = `playwright.created.${runId}@example.com`;
+
+async function cleanupFixture() {
+  await prisma.auditLog.deleteMany({
+    where: {
+      action: {
+        in: [
+          "admin_login_success",
+          "admin_login_rejected",
+          "admin_user_created",
+          "admin_user_bootstrapped",
+        ],
+      },
+    },
+  });
+
+  await prisma.adminUser.deleteMany({
+    where: {
+      email: {
+        startsWith: `playwright.`,
+      },
+    },
+  });
+}
+
+test.beforeAll(async () => {
+  await cleanupFixture();
+  await bootstrapAdminUser({
+    prisma,
+    email: fixtureEmail,
+    password: fixturePassword,
+  });
+});
+
+test.afterAll(async () => {
+  await cleanupFixture();
+  await prisma.$disconnect();
+});
 
 test.describe("admin login", () => {
-  test.skip(
-    true,
-    "Enable in Phase 5 after the hardened admin auth contract and remote admin E2E fixture flow are implemented.",
-  );
+  test("logs an admin into the protected admin interface", async ({ page }) => {
+    await page.goto("/admin/login");
+    await expect(page.getByRole("heading", { name: /přihlášení do administrace/i })).toBeVisible();
 
-  test("logs an admin into the protected admin interface", async () => {});
+    await page.getByLabel("E-mail").fill(fixtureEmail);
+    await page.getByLabel("Heslo").fill(fixturePassword);
+    await page.getByRole("button", { name: "Přihlásit" }).click();
+
+    await expect(page).toHaveURL(/\/admin$/);
+    await expect(page.getByRole("heading", { name: /admin dashboard/i })).toBeVisible();
+
+    await page.goto("/admin/login");
+    await expect(page).toHaveURL(/\/admin$/);
+  });
+
+  test("shows the generic invalid-credentials message for bad credentials", async ({ page }) => {
+    await page.goto("/admin/login");
+    await page.getByLabel("E-mail").fill(fixtureEmail);
+    await page.getByLabel("Heslo").fill("totally-wrong-password");
+    await page.getByRole("button", { name: "Přihlásit" }).click();
+
+    await expect(page.getByText("Neplatné přihlašovací údaje.")).toBeVisible();
+    await expect(page).toHaveURL(/\/admin\/login$/);
+  });
+
+  test("allows a logged-in admin to create another admin account", async ({ page }) => {
+    await page.goto("/admin/login");
+    await page.getByLabel("E-mail").fill(fixtureEmail);
+    await page.getByLabel("Heslo").fill(fixturePassword);
+    await page.getByRole("button", { name: "Přihlásit" }).click();
+    await expect(page).toHaveURL(/\/admin$/);
+
+    await page.goto("/admin/users");
+    await expect(page.getByRole("heading", { name: /správa admin účtů/i })).toBeVisible();
+
+    await page.locator('input[name="email"]').fill(createdAdminEmail);
+    await page.locator('input[name="password"]').fill("Created123!");
+    await page.locator('input[name="confirmPassword"]').fill("Created123!");
+    await page.getByRole("button", { name: "Vytvořit admina" }).click();
+
+    await expect(page.getByRole("cell", { name: createdAdminEmail }).first()).toBeVisible();
+    await expect(page.getByRole("cell", { name: fixtureEmail }).first()).toBeVisible();
+  });
 });

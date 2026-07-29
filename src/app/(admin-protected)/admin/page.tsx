@@ -1,9 +1,9 @@
 import Link from "next/link";
 
 const stats = [
-  { label: "Protected route", value: "yes", note: "redirects to login without a session" },
+  { label: "Protected route", value: "yes", note: "redirects to login without an admin session" },
+  { label: "Admin users", value: "live", note: "create + list works through /admin/users" },
   { label: "Applications data", value: "later", note: "list, detail and release land in step 6" },
-  { label: "Import + outbox", value: "later", note: "ArcGIS sync and worker processing land later" },
 ];
 
 const testCases = [
@@ -19,14 +19,14 @@ export default function AdminDashboardPage() {
       <section className="panel dashboard-hero">
         <div>
           <span className="eyebrow">Admin dashboard</span>
-          <h1>Admin shell je zamčený a zatím jen popisuje kontrakt.</h1>
+          <h1>Admin dashboard je zamčený a už umí správu admin účtů.</h1>
           <p>
             Tohle není hotový provozní dashboard. Je to chráněný shell, který drží správné routy,
-            redirecty a copy pro pozdější list, lookup, detail a release flow.
+            redirecty a první skutečnou admin management funkci bez zbytečných keců navíc.
           </p>
         </div>
-        <Link className="ghost-button" href="/admin/applications">
-          Otevřít applications shell
+        <Link className="ghost-button" href="/admin/users">
+          Otevřít admin users
         </Link>
       </section>
 

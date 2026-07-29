@@ -1,8 +1,11 @@
 import { normalizeEmail } from "@/lib/normalization/email";
 import { getPrismaClient } from "@/server/db/client";
 
-export async function findAdminUserByEmail(email: string) {
-  return getPrismaClient().adminUser.findUnique({
+export async function findAdminUserByEmail(
+  email: string,
+  client = getPrismaClient(),
+) {
+  return client.adminUser.findUnique({
     where: {
       email: normalizeEmail(email),
     },

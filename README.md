@@ -16,7 +16,7 @@ Self-hosted registration and admin app for okrskove volebni komise (OVK) 2026, b
 - Auth.js Credentials setup with Argon2id password hashing and bootstrap script for the first admin
 - HMAC lookup hashing and application-side applicant payload encryption helpers
 - Production Docker Compose setup with on-server builds
-- Vitest unit/integration baseline tests plus Playwright coverage for public smoke, public submit, and a Phase 5 admin-login placeholder already wired into the deterministic E2E suite list
+- Vitest unit/integration baseline tests plus Playwright coverage for public smoke, public submit, and the Phase 5 admin-login flow already wired into the deterministic E2E suite list
 
 ## Source of truth
 
@@ -47,7 +47,7 @@ This repo uses one local git repository on the laptop. No hosted forge, registry
 The scaffold keeps the v1 security and ops contract explicit, but these pieces are still wired in later steps:
 
 - CSP and security headers will be added server-side once the real public form and admin workflows need them.
-- Rate limiting will be defined per sensitive action, especially public registration, admin login, exact lookup, export endpoints, and import triggers.
+- Rate limiting is enforced at the shared Traefik layer for sensitive routes; the app does not own that throttling.
 - Availability reads will get explicit cache/revalidation behavior so precinct state does not stay stale after registration, release, or import changes.
 - Public registration uses an explicitly rendered reCAPTCHA Enterprise checkbox widget and backend REST assessment verification; there is no alternative invisible or score-only variant in v1.
 - The shared OCI SMTP credentials are kept in `.local/oci-email-delivery.md` on the workspace and are not committed.
@@ -82,7 +82,7 @@ Use [docs/remote-development.md](/home/developer/Documents/codex-projects/zaluza
 ```
 
 The supported Playwright path on `host.example.org` is the container wrapper in `./scripts/run-playwright-container.sh`, run against an already-running remote dev server. The default Playwright base URL is `http://dev.example.org:3001`.
-The deterministic E2E suite list now includes `playwright/admin-login.spec.ts` as the reserved Phase 5 admin-login slot. It is intentionally skipped until the hardened auth flow and admin test-fixture contract land.
+The deterministic E2E suite list now includes `playwright/admin-login.spec.ts` as the Phase 5 admin-login flow. It bootstraps a deterministic remote admin fixture and covers login success, login failure, and admin creation in the protected UI.
 The real Enterprise smoke is opt-in: enable `RECAPTCHA_SMOKE_E2E_ENABLED=true` only when the remote dev host uses a Google testing checkbox key that always returns `No CAPTCHA`. If that flag is absent or false, `./scripts/run-playwright-container.sh recaptcha-smoke` exits cleanly as a documented skip.
 For the supported containerized smoke path and the recovery notes after a bad run, use the Playwright runbook in [docs/remote-development.md](/home/developer/Documents/codex-projects/zaluzanky-ovk/docs/remote-development.md).
 
@@ -103,7 +103,7 @@ That copies the current working tree to `ovk-prod`, builds the Docker images on 
 - Public registration uses the Enterprise checkbox widget in the browser and the Enterprise `projects/*/assessments` REST call on the backend, not the legacy score-based flow.
 - Admin scope in v1 is create-and-list only. Deactivate/reactivate flows are intentionally out of scope.
 - Auth sessions use JWT strategy for the credentials flow. Admin identities are persisted in PostgreSQL; session persistence tables are intentionally omitted until there is a concrete reason to add them.
-- Import execution, worker claiming, export generation, and rate limiting are still being wired in later steps. The scaffold gives them real module boundaries instead of fake placeholders in route handlers.
+- Import execution, worker claiming, export generation, and proxy-side abuse controls are still being wired in later steps. The scaffold gives them real module boundaries instead of fake placeholders in route handlers.
 
 ## Repository layout
 
@@ -121,6 +121,6 @@ That copies the current working tree to `ovk-prod`, builds the Docker images on 
 ## Next build-out steps
 
 - implement admin release flow
-- add abuse controls and rate limiting for sensitive actions
+- add proxy-side abuse controls and rate limiting for sensitive actions
 - wire ArcGIS import execution, conflict reporting, and admin UI
 - add CSV/XLSX exports and authorized decrypted detail view

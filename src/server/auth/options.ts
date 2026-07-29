@@ -1,15 +1,32 @@
 import type { NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
-import { adminLoginSchema } from "@/lib/validation/admin-auth";
-import { findAdminUserByEmail } from "@/server/repositories/admin-users";
-import { verifyPassword } from "@/server/auth/password";
+import { getServerEnv } from "@/server/config/env";
+import { authenticateAdminLogin } from "@/server/auth/admin-login";
 
-const authSecret = process.env.AUTH_SECRET;
+export function createAuthOptions(): NextAuthOptions {
+  const env = getServerEnv();
+  const secureCookies = env.NODE_ENV === "production";
 
-export const authOptions = {
+  return {
   session: {
     strategy: "jwt",
     maxAge: 60 * 60 * 8,
+    updateAge: 60 * 15,
+  },
+  jwt: {
+    maxAge: 60 * 60 * 8,
+  },
+  useSecureCookies: secureCookies,
+  cookies: {
+    sessionToken: {
+      name: `${secureCookies ? "__Secure-" : ""}next-auth.session-token`,
+      options: {
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+        secure: secureCookies,
+      },
+    },
   },
   pages: {
     signIn: "/admin/login",
@@ -27,35 +44,24 @@ export const authOptions = {
           type: "password",
         },
       },
-      async authorize(rawCredentials) {
-        const parsed = adminLoginSchema.safeParse(rawCredentials);
+      async authorize(rawCredentials, req) {
+        const authOptions = req.headers ? { requestHeaders: req.headers } : {};
+        const result = await authenticateAdminLogin(rawCredentials, authOptions);
 
-        if (!parsed.success) {
+        if (!result.ok) {
           return null;
         }
 
-        const admin = await findAdminUserByEmail(parsed.data.email);
-
-        if (!admin || !admin.isActive) {
-          return null;
-        }
-
-        const valid = await verifyPassword(admin.passwordHash, parsed.data.password);
-
-        if (!valid) {
-          return null;
-        }
-
-        return {
-          id: admin.id,
-          email: admin.email,
-          role: admin.role,
-        };
+        return result.admin;
       },
     }),
   ],
   callbacks: {
     async jwt({ token, user }) {
+      if (user?.id) {
+        token.sub = user.id;
+      }
+
       if (user?.role !== undefined) {
         token.role = user.role;
       }
@@ -73,5 +79,8 @@ export const authOptions = {
       return session;
     },
   },
-  ...(authSecret ? { secret: authSecret } : {}),
-} satisfies NextAuthOptions;
+  secret: env.AUTH_SECRET,
+  } satisfies NextAuthOptions;
+}
+
+export const authOptions = createAuthOptions();

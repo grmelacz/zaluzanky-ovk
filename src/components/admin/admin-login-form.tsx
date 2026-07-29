@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { signIn } from "next-auth/react";
+import { ADMIN_LOGIN_INVALID_MESSAGE } from "@/lib/admin/messages";
 
 export function AdminLoginForm() {
   const [error, setError] = useState<string | null>(null);
@@ -27,12 +28,12 @@ export function AdminLoginForm() {
           });
 
           if (!result) {
-            setError("Přihlášení selhalo bez odpovědi serveru.");
+            setError(ADMIN_LOGIN_INVALID_MESSAGE);
             return;
           }
 
           if (result.error) {
-            setError("Neplatné přihlašovací údaje.");
+            setError(ADMIN_LOGIN_INVALID_MESSAGE);
             return;
           }
 

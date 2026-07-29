@@ -1,8 +1,7 @@
 import "dotenv/config";
 
-import { normalizeEmail } from "../src/lib/normalization/email";
-import { hashPassword } from "../src/server/auth/password";
 import { bootstrapDatabase } from "../src/server/bootstrap/bootstrap";
+import { bootstrapAdmin } from "../src/server/bootstrap/admin";
 import { getPrismaClient } from "../src/server/db/client";
 import { ADMIN_PASSWORD_MIN_LENGTH } from "../src/lib/validation/admin-auth";
 
@@ -21,7 +20,7 @@ function hasFlag(flag: string): boolean {
 }
 
 async function main() {
-  const email = normalizeEmail(readFlag("--email") ?? "");
+  const email = readFlag("--email") ?? "";
   const password = readFlag("--password") ?? "";
 
   if (!email || !password) {
@@ -38,25 +37,10 @@ async function main() {
   const bootstrapResult = await bootstrapDatabase(prisma, {
     includeLocalFixtures: hasFlag("--fixtures"),
   });
-  const passwordHash = await hashPassword(password);
-  const admin = await prisma.adminUser.upsert({
-    where: {
-      email,
-    },
-    update: {
-      passwordHash,
-      isActive: true,
-    },
-    create: {
-      email,
-      passwordHash,
-      role: "ADMIN",
-      isActive: true,
-    },
-    select: {
-      id: true,
-      email: true,
-    },
+  const admin = await bootstrapAdmin({
+    prisma,
+    email,
+    password,
   });
 
   console.info(

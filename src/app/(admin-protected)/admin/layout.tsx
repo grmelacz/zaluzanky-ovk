@@ -9,7 +9,7 @@ export default async function ProtectedAdminLayout({
 }>) {
   const session = await getServerSession(authOptions);
 
-  if (!session?.user) {
+  if (session?.user?.role !== "ADMIN") {
     redirect("/admin/login");
   }
 
