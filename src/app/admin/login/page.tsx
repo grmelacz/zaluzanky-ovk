@@ -1,12 +1,11 @@
-import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { AdminLoginForm } from "@/components/admin/admin-login-form";
-import { authOptions } from "@/server/auth/options";
+import { getActiveAdminSession } from "@/server/auth/active-admin";
 
 export default async function AdminLoginPage() {
-  const session = await getServerSession(authOptions);
+  const activeAdminSession = await getActiveAdminSession();
 
-  if (session?.user?.role === "ADMIN") {
+  if (activeAdminSession) {
     redirect("/admin");
   }
 

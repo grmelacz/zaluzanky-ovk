@@ -1,10 +1,9 @@
 "use server";
 
 import { headers } from "next/headers";
-import { getServerSession } from "next-auth";
 import { revalidatePath } from "next/cache";
-import { authOptions } from "@/server/auth/options";
 import { createAdminUser } from "@/server/admin/users";
+import { getActiveAdminSession } from "@/server/auth/active-admin";
 import { ADMIN_LOGIN_INVALID_MESSAGE, ADMIN_USER_CREATE_SUCCESS_MESSAGE } from "@/lib/admin/messages";
 import {
   INITIAL_ADMIN_CREATE_FORM_STATE,
@@ -16,9 +15,9 @@ export const createAdminUserAction: AdminCreateAction = async (
   _previousState: AdminCreateFormState,
   formData: FormData,
 ): Promise<AdminCreateFormState> => {
-  const session = await getServerSession(authOptions);
+  const activeAdminSession = await getActiveAdminSession();
 
-  if (!session?.user || session.user.role !== "ADMIN") {
+  if (!activeAdminSession) {
     return {
       ...INITIAL_ADMIN_CREATE_FORM_STATE,
       status: "error",
@@ -37,7 +36,7 @@ export const createAdminUserAction: AdminCreateAction = async (
       confirmPassword: String(formData.get("confirmPassword") ?? ""),
     },
     {
-      actorAdminId: session.user.id,
+      actorAdminId: activeAdminSession.admin.id,
       requestHeaders,
     },
   );

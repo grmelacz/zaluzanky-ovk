@@ -47,7 +47,7 @@ This repo uses one local git repository on the laptop. No hosted forge, registry
 The scaffold keeps the v1 security and ops contract explicit, but these pieces are still wired in later steps:
 
 - CSP and security headers will be added server-side once the real public form and admin workflows need them.
-- Rate limiting is enforced at the shared Traefik layer for sensitive routes; the app does not own that throttling.
+- Rate limiting is enforced at the shared Traefik layer for sensitive routes; the app does not own that throttling, and the remote dev app on `:3001` bypasses Traefik so Vitest and Playwright do not prove those limits.
 - Availability reads will get explicit cache/revalidation behavior so precinct state does not stay stale after registration, release, or import changes.
 - Public registration uses an explicitly rendered reCAPTCHA Enterprise checkbox widget and backend REST assessment verification; there is no alternative invisible or score-only variant in v1.
 - The shared OCI SMTP credentials are kept in `.local/oci-email-delivery.md` on the workspace and are not committed.
@@ -82,7 +82,7 @@ Use [docs/remote-development.md](/home/developer/Documents/codex-projects/zaluza
 ```
 
 The supported Playwright path on `host.example.org` is the container wrapper in `./scripts/run-playwright-container.sh`, run against an already-running remote dev server. The default Playwright base URL is `http://dev.example.org:3001`.
-The deterministic E2E suite list now includes `playwright/admin-login.spec.ts` as the Phase 5 admin-login flow. It bootstraps a deterministic remote admin fixture and covers login success, login failure, and admin creation in the protected UI.
+The deterministic E2E suite list now includes `playwright/admin-login.spec.ts` as the Phase 5 admin-login flow. It bootstraps a deterministic remote admin fixture and covers login success, login failure, admin creation, and stale-session rejection after an admin is deactivated.
 The real Enterprise smoke is opt-in: enable `RECAPTCHA_SMOKE_E2E_ENABLED=true` only when the remote dev host uses a Google testing checkbox key that always returns `No CAPTCHA`. If that flag is absent or false, `./scripts/run-playwright-container.sh recaptcha-smoke` exits cleanly as a documented skip.
 For the supported containerized smoke path and the recovery notes after a bad run, use the Playwright runbook in [docs/remote-development.md](/home/developer/Documents/codex-projects/zaluzanky-ovk/docs/remote-development.md).
 
