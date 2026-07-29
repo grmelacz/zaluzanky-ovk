@@ -30,6 +30,21 @@ async function fillPublicRegistrationForm(page: Page, email: string) {
   });
 }
 
+async function solveEnterpriseCheckbox(page: Page) {
+  const checkboxFrame = page.frameLocator('iframe[src*="/recaptcha/enterprise/anchor"]');
+  const checkbox = checkboxFrame.locator("#recaptcha-anchor");
+
+  await expect(checkbox).toBeVisible({ timeout: 15_000 });
+  await checkbox.click();
+  await expect
+    .poll(async () => {
+      return await page.evaluate(() => {
+        return (window.__ovkEnterpriseToken ?? "").trim().length;
+      });
+    })
+    .toBeGreaterThan(0);
+}
+
 test.describe("reCAPTCHA Enterprise smoke", () => {
   test.skip(
     !hasSmokeCredentials || !isSmokeAutomationEnabled,
@@ -118,6 +133,7 @@ test.describe("reCAPTCHA Enterprise smoke", () => {
       .not.toBeNull();
 
     await fillPublicRegistrationForm(page, smokeEmail);
+    await solveEnterpriseCheckbox(page);
 
     const applicationRequestPromise = page.waitForRequest((request) => {
       return request.url().endsWith("/api/public/applications") && request.method() === "POST";

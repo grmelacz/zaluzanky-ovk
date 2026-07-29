@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { requestEnterpriseRecaptchaToken } from "@/lib/recaptcha/client-enterprise";
+import {
+  requestEnterpriseRecaptchaToken,
+  resetEnterpriseRecaptchaToken,
+} from "@/lib/recaptcha/client-enterprise";
 
 describe("requestEnterpriseRecaptchaToken", () => {
   afterEach(() => {
@@ -83,5 +86,30 @@ describe("requestEnterpriseRecaptchaToken", () => {
     });
 
     await expect(requestEnterpriseRecaptchaToken()).rejects.toThrow("reCAPTCHA Enterprise token is not ready.");
+  });
+
+  it("swallows Enterprise reset errors during teardown after clearing globals", () => {
+    const reset = vi.fn(() => {
+      throw new Error("No reCAPTCHA clients exist.");
+    });
+
+    vi.stubGlobal("window", {
+      __ovkEnterpriseToken: "enterprise-token",
+      ovkEnterpriseToken: "enterprise-token",
+      __ovkEnterpriseWidgetId: 13,
+      ovkEnterpriseWidgetId: 13,
+      grecaptcha: {
+        enterprise: {
+          reset,
+        },
+      },
+    });
+
+    expect(() => resetEnterpriseRecaptchaToken()).not.toThrow();
+    expect(reset).toHaveBeenCalledWith(13);
+    expect(window.__ovkEnterpriseToken).toBe("");
+    expect(window.ovkEnterpriseToken).toBe("");
+    expect(window.__ovkEnterpriseWidgetId).toBeNull();
+    expect(window.ovkEnterpriseWidgetId).toBeNull();
   });
 });

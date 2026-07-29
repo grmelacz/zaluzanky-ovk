@@ -83,7 +83,7 @@ Use [docs/remote-development.md](/home/developer/Documents/codex-projects/zaluza
 
 The supported Playwright path on `host.example.org` is the container wrapper in `./scripts/run-playwright-container.sh`, run against an already-running remote dev server. The default Playwright base URL is `http://dev.example.org:3001`.
 The deterministic E2E suite list now includes `playwright/admin-login.spec.ts` as the reserved Phase 5 admin-login slot. It is intentionally skipped until the hardened auth flow and admin test-fixture contract land.
-The real Enterprise smoke is opt-in: enable `RECAPTCHA_SMOKE_E2E_ENABLED=true` only when the remote dev host uses a Google testing checkbox key that always returns `No CAPTCHA`.
+The real Enterprise smoke is opt-in: enable `RECAPTCHA_SMOKE_E2E_ENABLED=true` only when the remote dev host uses a Google testing checkbox key that always returns `No CAPTCHA`. If that flag is absent or false, `./scripts/run-playwright-container.sh recaptcha-smoke` exits cleanly as a documented skip.
 For the supported containerized smoke path and the recovery notes after a bad run, use the Playwright runbook in [docs/remote-development.md](/home/developer/Documents/codex-projects/zaluzanky-ovk/docs/remote-development.md).
 
 ## Production deploy

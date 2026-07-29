@@ -147,10 +147,20 @@ export function resetEnterpriseRecaptchaToken() {
   }
 
   const widgetId = window.__ovkEnterpriseWidgetId ?? window.ovkEnterpriseWidgetId ?? undefined;
+  const reset = window.grecaptcha?.enterprise?.reset;
 
   window.__ovkEnterpriseToken = "";
   window.ovkEnterpriseToken = "";
   window.__ovkEnterpriseWidgetId = null;
   window.ovkEnterpriseWidgetId = null;
-  window.grecaptcha?.enterprise?.reset?.(widgetId);
+
+  if (typeof reset !== "function" || widgetId === undefined || widgetId === null) {
+    return;
+  }
+
+  try {
+    reset(widgetId);
+  } catch {
+    // Google can tear down Enterprise clients before React unmount cleanup runs.
+  }
 }
