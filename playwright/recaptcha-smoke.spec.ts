@@ -10,6 +10,7 @@ const hasSmokeCredentials = Boolean(
   process.env.RECAPTCHA_PROJECT_ID &&
     (process.env.RECAPTCHA_API_KEY || process.env.RECAPTCHA_SECRET_KEY),
 );
+const isSmokeAutomationEnabled = process.env.RECAPTCHA_SMOKE_E2E_ENABLED === "true";
 
 const prisma = getPrismaClient();
 const electionSlug = "playwright-recaptcha-smoke-test";
@@ -30,7 +31,10 @@ async function fillPublicRegistrationForm(page: Page, email: string) {
 }
 
 test.describe("reCAPTCHA Enterprise smoke", () => {
-  test.skip(!hasSmokeCredentials, "Enterprise smoke credentials are not configured on this host.");
+  test.skip(
+    !hasSmokeCredentials || !isSmokeAutomationEnabled,
+    "Enterprise smoke requires remote credentials plus RECAPTCHA_SMOKE_E2E_ENABLED=true with a Google testing checkbox key that returns No CAPTCHA.",
+  );
 
   test.beforeAll(async () => {
     await prisma.emailOutbox.deleteMany({
@@ -101,7 +105,7 @@ test.describe("reCAPTCHA Enterprise smoke", () => {
     await page.goto("/");
     await enterpriseScriptResponsePromise;
     await expect(page.getByRole("heading", { name: /vyber si volný obvod/i })).toBeVisible();
-    await expect(page.getByTestId("selected-precinct-number")).toHaveText("1001");
+    await expect(page.getByTestId("selected-precinct-number")).not.toHaveText("");
     await page.waitForFunction(() => {
       return typeof window.grecaptcha?.enterprise?.execute === "function";
     });

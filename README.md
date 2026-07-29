@@ -4,7 +4,7 @@ Self-hosted registration and admin app for okrskove volebni komise (OVK) 2026, b
 
 ## Current v1 contract
 
-- Public registration is built around reCAPTCHA Enterprise checkbox verification and now has a transactional submit path
+- Public registration is built around an explicitly rendered reCAPTCHA Enterprise checkbox widget plus a backend `projects/*/assessments` REST verification call, and now has a transactional submit path
 - Dev and prod use separate Enterprise site keys; dev uses the Google Console testing key and prod uses the production key
 - OCI Email Delivery uses the shared Stockholm SMTP endpoint, port 587 with TLS, and one shared SMTP credential set for both environments
 - Dev mail sends from `ovk-dev@z-l.cz`; prod mail sends from `ovk@z-l.cz`
@@ -16,7 +16,7 @@ Self-hosted registration and admin app for okrskove volebni komise (OVK) 2026, b
 - Auth.js Credentials setup with Argon2id password hashing and bootstrap script for the first admin
 - HMAC lookup hashing and application-side applicant payload encryption helpers
 - Production Docker Compose setup with on-server builds
-- Vitest unit/integration baseline tests and a Playwright smoke test
+- Vitest unit/integration baseline tests plus Playwright coverage for public smoke, public submit, and a Phase 5 admin-login placeholder already wired into the deterministic E2E suite list
 
 ## Source of truth
 
@@ -49,7 +49,7 @@ The scaffold keeps the v1 security and ops contract explicit, but these pieces a
 - CSP and security headers will be added server-side once the real public form and admin workflows need them.
 - Rate limiting will be defined per sensitive action, especially public registration, admin login, exact lookup, export endpoints, and import triggers.
 - Availability reads will get explicit cache/revalidation behavior so precinct state does not stay stale after registration, release, or import changes.
-- Public registration uses reCAPTCHA Enterprise checkbox verification; there is no score-based variant in v1.
+- Public registration uses an explicitly rendered reCAPTCHA Enterprise checkbox widget and backend REST assessment verification; there is no alternative invisible or score-only variant in v1.
 - The shared OCI SMTP credentials are kept in `.local/oci-email-delivery.md` on the workspace and are not committed.
 
 Use [docs/remote-development.md](/home/developer/Documents/codex-projects/zaluzanky-ovk/docs/remote-development.md) for the full host bootstrap and daily workflow, and [docs/deploy.md](/home/developer/Documents/codex-projects/zaluzanky-ovk/docs/deploy.md) for the production contract.
@@ -82,6 +82,8 @@ Use [docs/remote-development.md](/home/developer/Documents/codex-projects/zaluza
 ```
 
 The supported Playwright path on `host.example.org` is the container wrapper in `./scripts/run-playwright-container.sh`, run against an already-running remote dev server. The default Playwright base URL is `http://dev.example.org:3001`.
+The deterministic E2E suite list now includes `playwright/admin-login.spec.ts` as the reserved Phase 5 admin-login slot. It is intentionally skipped until the hardened auth flow and admin test-fixture contract land.
+The real Enterprise smoke is opt-in: enable `RECAPTCHA_SMOKE_E2E_ENABLED=true` only when the remote dev host uses a Google testing checkbox key that always returns `No CAPTCHA`.
 For the supported containerized smoke path and the recovery notes after a bad run, use the Playwright runbook in [docs/remote-development.md](/home/developer/Documents/codex-projects/zaluzanky-ovk/docs/remote-development.md).
 
 ## Production deploy
@@ -98,7 +100,7 @@ That copies the current working tree to `ovk-prod`, builds the Docker images on 
 
 - Applicant PII encryption is application-side only. The pasted assignment mentioned `pgcrypto` public-key encryption, but the repo policy is stricter and explicitly forbids sending plaintext applicant payloads into SQL encryption helpers. The scaffold follows the repo policy and keeps `pgcrypto` only as a database capability marker in the initial migration.
 - Duplicate prevention is active-only: a released application stays in history, but the same email or phone cannot hold two active reservations at once.
-- Public registration uses reCAPTCHA Enterprise checkbox verification, not the legacy score-based flow.
+- Public registration uses the Enterprise checkbox widget in the browser and the Enterprise `projects/*/assessments` REST call on the backend, not the legacy score-based flow.
 - Admin scope in v1 is create-and-list only. Deactivate/reactivate flows are intentionally out of scope.
 - Auth sessions use JWT strategy for the credentials flow. Admin identities are persisted in PostgreSQL; session persistence tables are intentionally omitted until there is a concrete reason to add them.
 - Import execution, worker claiming, export generation, and rate limiting are still being wired in later steps. The scaffold gives them real module boundaries instead of fake placeholders in route handlers.

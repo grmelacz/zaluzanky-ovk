@@ -103,8 +103,8 @@ describe("bootstrapDatabase", () => {
     const second = await seedTestElection();
 
     expect(second.electionId).toBe(first.electionId);
-    expect(second.districtCount).toBe(1);
-    expect(second.precinctCount).toBe(2);
+    expect(second.districtCount).toBe(4);
+    expect(second.precinctCount).toBe(11);
 
     const districtCount = await prisma.district.count({
       where: {
@@ -117,8 +117,8 @@ describe("bootstrapDatabase", () => {
       },
     });
 
-    expect(districtCount).toBe(1);
-    expect(precinctCount).toBe(2);
+    expect(districtCount).toBe(4);
+    expect(precinctCount).toBe(11);
   });
 
   it("blocks duplicate active e-mail hashes but allows reuse after release", async () => {

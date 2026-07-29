@@ -66,6 +66,90 @@ export const LOCAL_BOOTSTRAP_FIXTURES: readonly DistrictSeed[] = [
       },
     ],
   },
+  {
+    slug: "zabovresky",
+    name: "Žabovřesky",
+    externalId: "local-zabovresky",
+    precincts: [
+      {
+        precinctNumber: "1101",
+        pollingPlaceName: "Žabovřeská radnice",
+        pollingPlaceAddress: "Horova 28, Brno",
+        sourceDataset: "local-bootstrap",
+        sourceFeatureId: "test-precinct-1101",
+      },
+      {
+        precinctNumber: "1102",
+        pollingPlaceName: "ZŠ Jana Babáka",
+        pollingPlaceAddress: "Jana Babáka 1, Brno",
+        sourceDataset: "local-bootstrap",
+        sourceFeatureId: "test-precinct-1102",
+      },
+      {
+        precinctNumber: "1103",
+        pollingPlaceName: "Kulturní dům Rubín",
+        pollingPlaceAddress: "Makovského náměstí 3, Brno",
+        sourceDataset: "local-bootstrap",
+        sourceFeatureId: "test-precinct-1103",
+      },
+    ],
+  },
+  {
+    slug: "kralovo-pole",
+    name: "Královo Pole",
+    externalId: "local-kralovo-pole",
+    precincts: [
+      {
+        precinctNumber: "1201",
+        pollingPlaceName: "Semilasso",
+        pollingPlaceAddress: "Palackého třída 126, Brno",
+        sourceDataset: "local-bootstrap",
+        sourceFeatureId: "test-precinct-1201",
+      },
+      {
+        precinctNumber: "1202",
+        pollingPlaceName: "ZŠ Slovanské náměstí",
+        pollingPlaceAddress: "Slovanské náměstí 2, Brno",
+        sourceDataset: "local-bootstrap",
+        sourceFeatureId: "test-precinct-1202",
+      },
+      {
+        precinctNumber: "1203",
+        pollingPlaceName: "Sportovní hala Vodova",
+        pollingPlaceAddress: "Vodova 108, Brno",
+        sourceDataset: "local-bootstrap",
+        sourceFeatureId: "test-precinct-1203",
+      },
+    ],
+  },
+  {
+    slug: "kohoutovice",
+    name: "Kohoutovice",
+    externalId: "local-kohoutovice",
+    precincts: [
+      {
+        precinctNumber: "1301",
+        pollingPlaceName: "ZŠ Pavlovská",
+        pollingPlaceAddress: "Pavlovská 16, Brno",
+        sourceDataset: "local-bootstrap",
+        sourceFeatureId: "test-precinct-1301",
+      },
+      {
+        precinctNumber: "1302",
+        pollingPlaceName: "Středisko volného času",
+        pollingPlaceAddress: "Voříškova 7, Brno",
+        sourceDataset: "local-bootstrap",
+        sourceFeatureId: "test-precinct-1302",
+      },
+      {
+        precinctNumber: "1303",
+        pollingPlaceName: "ZŠ Chalabalova",
+        pollingPlaceAddress: "Chalabalova 2, Brno",
+        sourceDataset: "local-bootstrap",
+        sourceFeatureId: "test-precinct-1303",
+      },
+    ],
+  },
 ];
 
 export async function ensureElection(client: BootstrapDbClient, seed: ElectionSeed) {

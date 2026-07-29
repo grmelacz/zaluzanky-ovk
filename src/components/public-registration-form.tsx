@@ -96,6 +96,7 @@ export function PublicRegistrationForm({
   initialPrecincts,
   initialSelectedPrecinctId,
 }: PublicRegistrationFormProps) {
+  const hasAvailableDistricts = districts.length > 0;
   const [form, setForm] = useState<PublicApplicationFormInput>(() =>
     createInitialFormState(districts, initialDistrictId, initialPrecincts, initialSelectedPrecinctId),
   );
@@ -375,6 +376,10 @@ export function PublicRegistrationForm({
                 Evidenční ID: <code>{acceptedSubmission.applicationId}</code>
               </p>
             ) : null}
+          </div>
+        ) : !hasAvailableDistricts ? (
+          <div className="registration-form status-note" role="status">
+            <p>V tuto chvíli jsou všechny okrsky zaplněny. Děkujeme!</p>
           </div>
         ) : (
           <form
@@ -704,7 +709,7 @@ export function PublicRegistrationForm({
         ) : (
           <p className="meta-note">
             {districts.length === 0
-              ? "Pro aktuální volby nejsou k dispozici žádné volné okrsky."
+              ? "V tuto chvíli jsou všechny okrsky zaplněny. Děkujeme!"
               : "Vyber obvod, abys viděl/a seznam volných okrsků a jejich adresy."}
           </p>
         )}

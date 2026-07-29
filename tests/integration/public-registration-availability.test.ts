@@ -167,4 +167,58 @@ describe("public registration availability", () => {
     expect(readModel.selectedPrecinctId).toBe(precinct1002.id);
     expect(readModel.selectedPrecinct?.precinctNumber).toBe("1002");
   });
+
+  it("returns an empty read model when every precinct is occupied", async () => {
+    const election = await prisma.election.create({
+      data: {
+        slug: electionSlug,
+        name: "Plne obsazene volby",
+        year: 2031,
+        isDefault: true,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    const district = await prisma.district.create({
+      data: {
+        electionId: election.id,
+        slug: "plny-obvod",
+        name: "Plny obvod",
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    const precinct = await seedPrecinct({
+      electionId: election.id,
+      districtId: district.id,
+      precinctNumber: "3001",
+      pollingPlaceName: "Obsazena skola",
+      pollingPlaceAddress: "U Testu 30, Brno",
+      sourceFeatureId: "full-3001",
+    });
+
+    await seedActiveApplication({
+      electionId: election.id,
+      precinctId: precinct.id,
+      emailHash: "email-full-3001",
+      phoneHash: "phone-full-3001",
+    });
+
+    const districts = await listAvailableDistricts(prisma, election.id);
+    expect(districts).toEqual([]);
+
+    const precincts = await listAvailablePrecincts(prisma, election.id, district.id);
+    expect(precincts).toEqual([]);
+
+    const readModel = await getPublicRegistrationReadModel(prisma);
+    expect(readModel.election?.id).toBe(election.id);
+    expect(readModel.districts).toEqual([]);
+    expect(readModel.selectedDistrictId).toBeNull();
+    expect(readModel.selectedPrecinctId).toBeNull();
+    expect(readModel.selectedPrecinct).toBeNull();
+  });
 });
