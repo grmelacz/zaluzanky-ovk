@@ -1,80 +1,81 @@
 import Link from "next/link";
+import { getAdminApplicationStats } from "@/server/admin/applications";
 
-const stats = [
-  { label: "Protected route", value: "yes", note: "redirects to login without an admin session" },
-  { label: "Admin users", value: "live", note: "create + list works through /admin/users" },
-  { label: "Applications data", value: "later", note: "list, detail and release land in step 6" },
-];
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
 
-const testCases = [
-  "admin login redirect",
-  "session-gated admin shell",
-  "contract-only applications page",
-  "no destructive delete path",
-];
+export default async function AdminDashboardPage() {
+  const stats = await getAdminApplicationStats();
 
-export default function AdminDashboardPage() {
   return (
     <main className="dashboard-shell">
       <section className="panel dashboard-hero">
         <div>
-          <span className="eyebrow">Admin dashboard</span>
-          <h1>Admin dashboard je zamčený a už umí správu admin účtů.</h1>
+          <span className="eyebrow">Administrace</span>
+          <h1>Přehled obsazenosti okrsků</h1>
           <p>
-            Tohle není hotový provozní dashboard. Je to chráněný shell, který drží správné routy,
-            redirecty a první skutečnou admin management funkci bez zbytečných keců navíc.
+            {stats.election
+              ? `${stats.election.name} ${stats.election.year}. Obsazenost vychází pouze z aktivních registrací.`
+              : "Aktuální volby zatím nejsou připravené."}
           </p>
         </div>
-        <Link className="ghost-button" href="/admin/users">
-          Otevřít admin users
-        </Link>
+        <div className="hero-actions">
+          <Link className="cta" href="/admin/applications">
+            Správa aplikací
+          </Link>
+          <Link className="ghost-button" href="/admin/users">
+            Admin účty
+          </Link>
+        </div>
       </section>
 
-      <section className="stats-grid">
-        {stats.map((item) => (
-          <article className="panel stats-card" key={item.label}>
-            <span>{item.label}</span>
-            <strong>{item.value}</strong>
-            <p>{item.note}</p>
-          </article>
-        ))}
+      <section className="stats-grid section" aria-label="Souhrn obsazenosti">
+        <article className="panel stats-card">
+          <span>Obsazené okrsky</span>
+          <strong>{stats.occupiedPrecincts}</strong>
+          <p>Aktivní rezervace.</p>
+        </article>
+        <article className="panel stats-card">
+          <span>Volné okrsky</span>
+          <strong>{stats.freePrecincts}</strong>
+          <p>Okamžitě dostupné pro další registraci.</p>
+        </article>
+        <article className="panel stats-card">
+          <span>Celkem okrsků</span>
+          <strong>{stats.occupiedPrecincts + stats.freePrecincts}</strong>
+          <p>V aktuálních volbách.</p>
+        </article>
       </section>
 
-      <section className="dashboard-grid section">
-        <article className="panel dashboard-card">
-          <span className="dashboard-label">Quality gates</span>
-          <h2>Contract gates</h2>
+      <section className="panel dashboard-card section">
+        <span className="dashboard-label">Obsazenost podle městské části</span>
+        <div className="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Scénář</th>
-                <th>Stav</th>
+                <th>Městská část</th>
+                <th>Obsazeno</th>
+                <th>Volno</th>
+                <th>Celkem</th>
               </tr>
             </thead>
             <tbody>
-              {testCases.map((item) => (
-                <tr key={item}>
-                  <td>{item}</td>
-                  <td>baseline coverage</td>
+              {stats.districts.map((district) => (
+                <tr key={district.id}>
+                  <td>{district.name}</td>
+                  <td>{district.occupiedPrecincts}</td>
+                  <td>{district.freePrecincts}</td>
+                  <td>{district.totalPrecincts}</td>
                 </tr>
               ))}
+              {stats.districts.length === 0 ? (
+                <tr>
+                  <td colSpan={4}>Zatím nejsou k dispozici žádné okrsky.</td>
+                </tr>
+              ) : null}
             </tbody>
           </table>
-        </article>
-
-        <aside className="panel dashboard-card">
-          <span className="dashboard-label">Deploy</span>
-          <h2>scp + ssh + Docker Compose</h2>
-          <p>
-            Aktivní runtime contract je laptop-initiated sync na `ovk-dev` a `ovk-prod`, plus
-            on-host build a migration krok bez registry pipeline.
-          </p>
-          <ul className="status-list">
-            <li>`ovk-dev` a `ovk-prod` jsou oddělené účty na `host.example.org`.</li>
-            <li>Traefik zůstává mimo tenhle repo stack.</li>
-            <li>Admin scope v1 je create + list, ne deactivate/reactivate.</li>
-          </ul>
-        </aside>
+        </div>
       </section>
     </main>
   );

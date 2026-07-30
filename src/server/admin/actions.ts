@@ -3,8 +3,13 @@
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { createAdminUser } from "@/server/admin/users";
+import { releaseAdminApplication } from "@/server/admin/applications";
 import { getActiveAdminSession } from "@/server/auth/active-admin";
-import { ADMIN_LOGIN_INVALID_MESSAGE, ADMIN_USER_CREATE_SUCCESS_MESSAGE } from "@/lib/admin/messages";
+import { revalidatePublicRegistrationViews } from "@/server/public-registration/revalidation";
+import {
+  ADMIN_LOGIN_INVALID_MESSAGE,
+  ADMIN_USER_CREATE_SUCCESS_MESSAGE,
+} from "@/lib/admin/messages";
 import {
   INITIAL_ADMIN_CREATE_FORM_STATE,
   type AdminCreateAction,
@@ -57,3 +62,39 @@ export const createAdminUserAction: AdminCreateAction = async (
     fieldErrors: {},
   };
 };
+
+export async function releaseApplicationAction(
+  _previousState: {
+    status: "idle" | "success" | "error";
+    message: string | null;
+  },
+  formData: FormData,
+): Promise<{ status: "idle" | "success" | "error"; message: string | null }> {
+  const activeAdminSession = await getActiveAdminSession();
+  if (!activeAdminSession) {
+    return { status: "error", message: ADMIN_LOGIN_INVALID_MESSAGE };
+  }
+
+  const result = await releaseAdminApplication(
+    {
+      applicationId: String(formData.get("applicationId") ?? ""),
+      releaseReason: String(formData.get("releaseReason") ?? ""),
+    },
+    { actorAdminId: activeAdminSession.admin.id },
+  );
+
+  if (!result.ok) {
+    return { status: "error", message: result.message };
+  }
+
+  revalidatePublicRegistrationViews();
+  revalidatePath("/admin");
+  revalidatePath("/admin/applications");
+  revalidatePath(
+    `/admin/applications/${String(formData.get("applicationId") ?? "")}`,
+  );
+  return {
+    status: "success",
+    message: "Aplikace byla uvolněna a okrsek je znovu volný.",
+  };
+}

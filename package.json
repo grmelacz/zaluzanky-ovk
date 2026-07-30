@@ -11,6 +11,7 @@
   "scripts": {
     "dev": "next dev --hostname :: --port 3001",
     "build": "next build",
+    "build:worker": "esbuild src/worker/index.ts --bundle --platform=node --format=esm --target=node24 --packages=external --outfile=dist/worker.mjs",
     "start": "next start --hostname 0.0.0.0 --port 3000",
     "lint": "TSESTREE_SINGLE_RUN=true eslint .",
     "typecheck": "tsc --noEmit",
@@ -29,7 +30,7 @@
     "bootstrap:db": "tsx scripts/bootstrap-db.ts",
     "bootstrap:admin": "tsx scripts/bootstrap-admin.ts",
     "secrets:generate": "tsx scripts/generate-secrets.ts",
-    "worker": "tsx src/worker/index.ts"
+    "worker": "tsx --env-file=.env src/worker/index.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.8.0",
@@ -50,6 +51,7 @@
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "dotenv": "^17.4.2",
+    "esbuild": "^0.28.1",
     "eslint": "^10.7.0",
     "eslint-config-next": "^16.2.10",
     "eslint-config-prettier": "^10.1.8",

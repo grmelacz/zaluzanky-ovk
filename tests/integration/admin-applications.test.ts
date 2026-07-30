@@ -1,0 +1,328 @@
+import "dotenv/config";
+
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { createLookupHash } from "@/lib/crypto/lookups";
+import { sealApplicantPayload } from "@/server/crypto/applicant-payload";
+import {
+  getAdminApplicationDetail,
+  getAdminApplicationStats,
+  listAdminApplications,
+  releaseAdminApplication,
+} from "@/server/admin/applications";
+import { getPrismaClient } from "@/server/db/client";
+import type { ServerEnv } from "@/server/config/env";
+
+const prisma = getPrismaClient();
+const electionSlug = "phase6-admin-applications";
+const otherElectionSlug = "phase6-admin-applications-other";
+const env = {
+  NODE_ENV: "test",
+  DATABASE_URL:
+    process.env.DATABASE_URL ?? "postgresql://ovk:ovk@127.0.0.1:5433/ovk_2026",
+  AUTH_SECRET: "0123456789abcdef0123456789abcdef",
+  OVK_BASE_URL: "https://dev.example.org",
+  APPLICANT_LOOKUP_HMAC_KEY: "phase6-admin-lookup-secret-with-enough-length",
+  APPLICANT_ENCRYPTION_KEY_HEX:
+    "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+  APPLICANT_ENCRYPTION_KEY_ID: "phase6-admin-k1",
+  RECAPTCHA_SITE_KEY: "test-site-key",
+  RECAPTCHA_API_KEY: "test-api-key",
+  RECAPTCHA_EXPECTED_ACTION: "public_registration_submit",
+  RECAPTCHA_MIN_SCORE: 0.5,
+  RECAPTCHA_TEST_OVERRIDE_ENABLED: true,
+  RECAPTCHA_TEST_OVERRIDE_SECRET: "test-override-secret",
+  MAPY_API_KEY: "test-mapy-key",
+  OCI_EMAIL_REGION: "eu-stockholm-1",
+  OCI_EMAIL_SMTP_HOST: "smtp.example.test",
+  OCI_EMAIL_SMTP_PORT: 587,
+  OCI_EMAIL_SMTP_USERNAME: "smtp-user",
+  OCI_EMAIL_SMTP_PASSWORD: "smtp-password",
+  OCI_EMAIL_FROM: "ovk-dev@z-l.cz",
+  OCI_EMAIL_ADMIN_RECIPIENT: "admin@example.com",
+} as const satisfies ServerEnv;
+
+vi.mock("@/server/config/env", () => ({
+  getServerEnv: () => ({
+    DATABASE_URL:
+      process.env.DATABASE_URL ??
+      "postgresql://ovk:ovk@127.0.0.1:5433/ovk_2026",
+  }),
+}));
+
+let electionId: string;
+let otherElectionId: string;
+let districtId: string;
+let precinctId: string;
+let otherPrecinctId: string;
+let actorAdminId: string;
+
+async function cleanup() {
+  await prisma.election.deleteMany({
+    where: { slug: { in: [electionSlug, otherElectionSlug] } },
+  });
+  await prisma.adminUser.deleteMany({
+    where: { email: "phase6-app-admin@example.com" },
+  });
+}
+
+async function createApplication(options: {
+  email: string;
+  phone: string;
+  precinctId?: string;
+  electionId?: string;
+  status?: "ACTIVE" | "RELEASED";
+}) {
+  const status = options.status ?? "ACTIVE";
+  const payload = sealApplicantPayload(
+    {
+      firstName: "Eva",
+      lastName: "Nováková",
+      dateOfBirth: "2000-01-02",
+      residenceAddress: "Park 1",
+      phoneCountryCode: "+420",
+      phoneNationalNumber: "777888999",
+      phoneE164: options.phone,
+      email: options.email,
+      districtId,
+      precinctId: options.precinctId ?? precinctId,
+      gdprConsent: true,
+    },
+    {
+      keyHex: env.APPLICANT_ENCRYPTION_KEY_HEX,
+      keyId: env.APPLICANT_ENCRYPTION_KEY_ID,
+      version: 1,
+    },
+  );
+  return prisma.application.create({
+    data: {
+      electionId: options.electionId ?? electionId,
+      precinctId: options.precinctId ?? precinctId,
+      status,
+      encryptedPayload: payload.ciphertext,
+      encryptionVersion: payload.version,
+      encryptionKeyId: payload.keyId,
+      emailHash: createLookupHash(options.email, env.APPLICANT_LOOKUP_HMAC_KEY),
+      phoneHash: createLookupHash(options.phone, env.APPLICANT_LOOKUP_HMAC_KEY),
+      ...(status === "RELEASED"
+        ? {
+            releasedAt: new Date("2026-07-30T12:00:00Z"),
+            releasedByAdminId: actorAdminId,
+            releaseReason: "Testovací uvolnění",
+          }
+        : {}),
+    },
+  });
+}
+
+beforeEach(async () => {
+  await cleanup();
+  await prisma.election.updateMany({ data: { isDefault: false } });
+  const election = await prisma.election.create({
+    data: {
+      slug: electionSlug,
+      name: "Phase 6 admin",
+      year: 2999,
+      isDefault: true,
+    },
+  });
+  const otherElection = await prisma.election.create({
+    data: {
+      slug: otherElectionSlug,
+      name: "Other election",
+      year: 2998,
+      isDefault: false,
+    },
+  });
+  electionId = election.id;
+  otherElectionId = otherElection.id;
+  const district = await prisma.district.create({
+    data: { electionId, name: "Brno-střed", slug: "brno-stred" },
+  });
+  districtId = district.id;
+  const [precinct, otherPrecinct] = await Promise.all([
+    prisma.precinct.create({
+      data: {
+        electionId,
+        districtId,
+        precinctNumber: "1",
+        pollingPlaceAddress: "Park 1",
+        sourceDataset: "test",
+        sourceFeatureId: "1",
+      },
+    }),
+    prisma.precinct.create({
+      data: {
+        electionId,
+        districtId,
+        precinctNumber: "2",
+        pollingPlaceAddress: "Park 2",
+        sourceDataset: "test",
+        sourceFeatureId: "2",
+      },
+    }),
+  ]);
+  precinctId = precinct.id;
+  otherPrecinctId = otherPrecinct.id;
+  const actor = await prisma.adminUser.create({
+    data: {
+      email: "phase6-app-admin@example.com",
+      passwordHash: "not-used",
+      role: "ADMIN",
+      isActive: true,
+    },
+  });
+  actorAdminId = actor.id;
+});
+
+afterAll(async () => {
+  await cleanup();
+  await prisma.$disconnect();
+});
+
+describe("admin applications workflow", () => {
+  it("lists metadata only, finds historical exact matches, isolates elections, and pages by opaque cursor", async () => {
+    await createApplication({
+      email: "shared@example.com",
+      phone: "+420777111111",
+      status: "RELEASED",
+    });
+    await createApplication({
+      email: "shared@example.com",
+      phone: "+420777222222",
+      precinctId: otherPrecinctId,
+    });
+    const otherDistrict = await prisma.district.create({
+      data: { electionId: otherElectionId, name: "Other", slug: "other" },
+    });
+    const otherPrecinct = await prisma.precinct.create({
+      data: {
+        electionId: otherElectionId,
+        districtId: otherDistrict.id,
+        precinctNumber: "1",
+        pollingPlaceAddress: "Other",
+        sourceDataset: "test",
+        sourceFeatureId: "other",
+      },
+    });
+    await createApplication({
+      email: "shared@example.com",
+      phone: "+420777333333",
+      precinctId: otherPrecinct.id,
+      electionId: otherElectionId,
+    });
+
+    const lookup = await listAdminApplications(
+      { lookup: " SHARED@example.com " },
+      { prisma, env },
+    );
+    expect(lookup.items).toHaveLength(2);
+    expect(lookup.items.map((item) => item.status).sort()).toEqual([
+      "ACTIVE",
+      "RELEASED",
+    ]);
+    expect(JSON.stringify(lookup.items)).not.toContain("shared@example.com");
+
+    await prisma.application.deleteMany({ where: { electionId } });
+    for (let index = 0; index < 26; index += 1) {
+      await createApplication({
+        email: `page-${index}@example.com`,
+        phone: `+420777${String(index).padStart(6, "0")}`,
+        precinctId: index % 2 === 0 ? precinctId : otherPrecinctId,
+        status: "RELEASED",
+      });
+    }
+    const firstPage = await listAdminApplications({}, { prisma, env });
+    expect(firstPage.items).toHaveLength(25);
+    expect(firstPage.nextCursor).toEqual(expect.any(String));
+    const secondPage = await listAdminApplications(
+      { cursor: firstPage.nextCursor },
+      { prisma, env },
+    );
+    expect(secondPage.items).toHaveLength(1);
+  });
+
+  it("decrypts only the requested current-election detail and records a metadata-only audit", async () => {
+    const application = await createApplication({
+      email: "detail@example.com",
+      phone: "+420777444444",
+    });
+    const detail = await getAdminApplicationDetail(application.id, {
+      prisma,
+      env,
+      actorAdminId,
+    });
+    expect(detail?.applicant.email).toBe("detail@example.com");
+    const audit = await prisma.auditLog.findFirst({
+      where: {
+        action: "admin_application_detail_viewed",
+        entityId: application.id,
+      },
+    });
+    expect(audit?.payloadJson).toEqual({ electionId });
+
+    await prisma.application.update({
+      where: { id: application.id },
+      data: { encryptionKeyId: "unknown-key" },
+    });
+    expect(
+      await getAdminApplicationDetail(application.id, {
+        prisma,
+        env,
+        actorAdminId,
+      }),
+    ).toBeNull();
+  });
+
+  it("releases exactly once with audit history and immediately frees the precinct", async () => {
+    const application = await createApplication({
+      email: "release@example.com",
+      phone: "+420777555555",
+    });
+    const results = await Promise.all([
+      releaseAdminApplication(
+        {
+          applicationId: application.id,
+          releaseReason: "Vyřešeno po domluvě.",
+        },
+        { prisma, actorAdminId },
+      ),
+      releaseAdminApplication(
+        { applicationId: application.id, releaseReason: "Druhý pokus." },
+        { prisma, actorAdminId },
+      ),
+    ]);
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    expect(
+      await prisma.auditLog.count({
+        where: {
+          action: "admin_application_released",
+          entityId: application.id,
+        },
+      }),
+    ).toBe(1);
+    const released = await prisma.application.findUnique({
+      where: { id: application.id },
+    });
+    expect(released).toMatchObject({
+      status: "RELEASED",
+      releasedByAdminId: actorAdminId,
+    });
+
+    await expect(
+      createApplication({
+        email: "replacement@example.com",
+        phone: "+420777666666",
+      }),
+    ).resolves.toMatchObject({ status: "ACTIVE" });
+    const stats = await getAdminApplicationStats(prisma);
+    expect(stats.occupiedPrecincts).toBe(1);
+    expect(stats.freePrecincts).toBe(1);
+
+    expect(
+      await releaseAdminApplication(
+        { applicationId: application.id, releaseReason: "Neplatí." },
+        { prisma, actorAdminId: "cmnotarealadmin000000000000" },
+      ),
+    ).toMatchObject({ ok: false, reason: "unauthorized" });
+  });
+});

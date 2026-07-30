@@ -11,7 +11,17 @@ declare module "nodemailer" {
     maxConnections?: number;
   }
 
-  export interface Transporter {}
+  export interface Transporter {
+    sendMail(message: {
+      to: string;
+      from: string;
+      subject: string;
+      text: string;
+      html: string;
+      messageId: string;
+      headers: Record<string, string>;
+    }): Promise<unknown>;
+  }
 
   export function createTransport(options: TransportOptions): Transporter;
 

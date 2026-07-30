@@ -1,5 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { isValidPhoneNumber, parsePhoneNumberFromString } from "libphonenumber-js/max";
+import {
+  isValidPhoneNumber,
+  parsePhoneNumberFromString,
+} from "libphonenumber-js/max";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getServerEnv, type ServerEnv } from "@/server/config/env";
 import { createLookupHash } from "@/lib/crypto/lookups";
@@ -31,8 +34,10 @@ import { PUBLIC_REGISTRATION_RECAPTCHA_MESSAGE } from "@/lib/recaptcha/public-re
 export const PUBLIC_REGISTRATION_ACCEPTED_STATUS = "accepted" as const;
 export const PUBLIC_REGISTRATION_SHARED_CONFLICT_MESSAGE =
   "Registraci se nepodařilo dokončit. Obnov stránku a zkus to znovu.";
-export const PUBLIC_REGISTRATION_VALIDATION_MESSAGE = "Zkontroluj označená pole.";
-export const PUBLIC_REGISTRATION_INTERNAL_MESSAGE = "Registraci se nepodařilo zpracovat.";
+export const PUBLIC_REGISTRATION_VALIDATION_MESSAGE =
+  "Zkontroluj označená pole.";
+export const PUBLIC_REGISTRATION_INTERNAL_MESSAGE =
+  "Registraci se nepodařilo zpracovat.";
 
 const PUBLIC_REGISTRATION_ENCRYPTION_VERSION = 1;
 
@@ -54,7 +59,12 @@ export interface PublicApplicationFailureResponse {
 }
 
 export interface PublicApplicationSubmissionOutcome {
-  kind: "accepted" | "validation_error" | "recaptcha_failed" | "conflict" | "internal_error";
+  kind:
+    | "accepted"
+    | "validation_error"
+    | "recaptcha_failed"
+    | "conflict"
+    | "internal_error";
   status: number;
   response: PublicApplicationSuccessResponse | PublicApplicationFailureResponse;
 }
@@ -95,7 +105,9 @@ export async function submitPublicApplication(
       response: {
         code: "validation_error",
         message: PUBLIC_REGISTRATION_VALIDATION_MESSAGE,
-        fieldErrors: validatePublicApplicationForm(input as PublicApplicationClientFormInput),
+        fieldErrors: validatePublicApplicationForm(
+          input as PublicApplicationClientFormInput,
+        ),
       },
     };
   }
@@ -139,9 +151,18 @@ export async function submitPublicApplication(
   }
 
   const normalizedEmail = normalizeEmail(parsed.data.email);
-  const normalizedPhone = canonicalizePhone(parsed.data.phoneCountryCode, parsed.data.phoneNationalNumber);
-  const emailHash = createLookupHash(normalizedEmail, env.APPLICANT_LOOKUP_HMAC_KEY);
-  const phoneHash = createLookupHash(normalizedPhone, env.APPLICANT_LOOKUP_HMAC_KEY);
+  const normalizedPhone = canonicalizePhone(
+    parsed.data.phoneCountryCode,
+    parsed.data.phoneNationalNumber,
+  );
+  const emailHash = createLookupHash(
+    normalizedEmail,
+    env.APPLICANT_LOOKUP_HMAC_KEY,
+  );
+  const phoneHash = createLookupHash(
+    normalizedPhone,
+    env.APPLICANT_LOOKUP_HMAC_KEY,
+  );
   const submittedIpHash = trustedClientIp
     ? createLookupHash(trustedClientIp, env.APPLICANT_LOOKUP_HMAC_KEY)
     : null;
@@ -198,6 +219,7 @@ export async function submitPublicApplication(
 
       const duplicate = await tx.application.findFirst({
         where: {
+          electionId: election.id,
           status: "ACTIVE",
           OR: [
             {
@@ -217,7 +239,11 @@ export async function submitPublicApplication(
         return null;
       }
 
-      const applicationPayload = buildApplicantPayload(parsed.data, normalizedEmail, normalizedPhone);
+      const applicationPayload = buildApplicantPayload(
+        parsed.data,
+        normalizedEmail,
+        normalizedPhone,
+      );
       const encryptedPayload = sealApplicantPayload(applicationPayload, {
         keyHex: env.APPLICANT_ENCRYPTION_KEY_HEX,
         keyId: env.APPLICANT_ENCRYPTION_KEY_ID,
@@ -228,7 +254,8 @@ export async function submitPublicApplication(
           electionId: election.id,
           precinctId: precinct.id,
           status: "ACTIVE",
-          encryptedPayload: encryptedPayload.ciphertext as Uint8Array<ArrayBuffer>,
+          encryptedPayload:
+            encryptedPayload.ciphertext as Uint8Array<ArrayBuffer>,
           encryptionVersion: encryptedPayload.version,
           encryptionKeyId: encryptedPayload.keyId,
           emailHash,
@@ -403,7 +430,10 @@ export async function submitPublicApplication(
   }
 }
 
-function canonicalizePhone(countryCode: string, nationalNumber: string): string {
+function canonicalizePhone(
+  countryCode: string,
+  nationalNumber: string,
+): string {
   const normalized = normalizePhone(`${countryCode}${nationalNumber}`);
   const parsed = parsePhoneNumberFromString(normalized);
 
@@ -468,11 +498,14 @@ async function recordRejectedSubmissionAudit(
       },
     });
   } catch (error) {
-    console.error("Failed to persist public registration rejection audit log.", {
-      attemptId: args.attemptId,
-      reason: args.reason,
-      error: error instanceof Error ? error.message : "unknown",
-    });
+    console.error(
+      "Failed to persist public registration rejection audit log.",
+      {
+        attemptId: args.attemptId,
+        reason: args.reason,
+        error: error instanceof Error ? error.message : "unknown",
+      },
+    );
   }
 }
 

@@ -5,7 +5,7 @@ RUN corepack enable
 
 FROM base AS deps
 WORKDIR /app
-COPY package.json prisma.config.ts ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml prisma.config.ts ./
 COPY prisma ./prisma
 RUN corepack prepare pnpm@11.11.0 --activate
 RUN pnpm install --frozen-lockfile
@@ -16,6 +16,7 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN corepack prepare pnpm@11.11.0 --activate
 RUN pnpm build
+RUN pnpm build:worker
 
 FROM node:24-bookworm-slim AS runner
 ENV NODE_ENV=production
@@ -30,7 +31,7 @@ COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/package.json ./package.json
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/prisma.config.ts ./prisma.config.ts
-COPY --from=builder /app/worker.js ./worker.js
+COPY --from=builder /app/dist/worker.mjs ./worker.mjs
 
 USER nextjs
 

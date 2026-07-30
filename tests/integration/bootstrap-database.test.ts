@@ -1,10 +1,15 @@
 import "dotenv/config";
 
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { bootstrapDatabase, type ElectionSeed } from "@/server/bootstrap/bootstrap";
+import {
+  bootstrapDatabase,
+  type ElectionSeed,
+} from "@/server/bootstrap/bootstrap";
 import { getPrismaClient } from "@/server/db/client";
 
 const prisma = getPrismaClient();
+const releaseAdminEmail = "bootstrap-release-admin@example.com";
+let releaseAdminId: string;
 
 const electionSeed: ElectionSeed = {
   slug: "ovk-2026-test-bootstrap",
@@ -19,6 +24,7 @@ async function cleanupTestElection() {
       slug: electionSeed.slug,
     },
   });
+  await prisma.adminUser.deleteMany({ where: { email: releaseAdminEmail } });
 }
 
 async function seedTestElection() {
@@ -90,6 +96,15 @@ async function createApplication(args: {
 
 beforeEach(async () => {
   await cleanupTestElection();
+  const admin = await prisma.adminUser.create({
+    data: {
+      email: releaseAdminEmail,
+      passwordHash: "not-used",
+      role: "ADMIN",
+      isActive: true,
+    },
+  });
+  releaseAdminId = admin.id;
 });
 
 afterAll(async () => {
@@ -151,6 +166,7 @@ describe("bootstrapDatabase", () => {
       data: {
         status: "RELEASED",
         releasedAt: new Date(),
+        releasedByAdminId: releaseAdminId,
         releaseReason: "test release",
       },
     });
@@ -207,6 +223,7 @@ describe("bootstrapDatabase", () => {
       data: {
         status: "RELEASED",
         releasedAt: new Date(),
+        releasedByAdminId: releaseAdminId,
         releaseReason: "test release",
       },
     });

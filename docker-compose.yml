@@ -31,7 +31,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    command: ["node", "worker.js"]
+    command: ["node", "worker.mjs"]
     depends_on:
       postgres:
         condition: service_healthy

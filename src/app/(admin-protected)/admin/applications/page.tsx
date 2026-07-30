@@ -1,59 +1,161 @@
-const contractRows = [
-  {
-    label: "District filter",
-    value: "planned",
-    note: "Admin list will support filtering by district once the real data view lands.",
-  },
-  {
-    label: "Exact lookup",
-    value: "planned",
-    note: "Lookup keys stay hashed and normalized; plaintext search stays out of v1.",
-  },
-  {
-    label: "Release flow",
-    value: "contract",
-    note: "Released rows stay in history and do not block future registration.",
-  },
-  {
-    label: "Detail view",
-    value: "backend only",
-    note: "PII never becomes plaintext in the DB.",
-  },
-];
+import Link from "next/link";
+import type { Route } from "next";
+import { listAdminApplications } from "@/server/admin/applications";
 
-export default function AdminApplicationsPage() {
+export const dynamic = "force-dynamic";
+export const revalidate = 0;
+
+type SearchParams = Record<string, string | string[] | undefined>;
+
+function firstValue(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function formatDate(value: Date | null): string {
+  if (!value) {
+    return "—";
+  }
+  return new Intl.DateTimeFormat("cs-CZ", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(value);
+}
+
+export default async function AdminApplicationsPage({
+  searchParams,
+}: {
+  searchParams: Promise<SearchParams>;
+}) {
+  const params = await searchParams;
+  const applications = await listAdminApplications({
+    status: firstValue(params.status),
+    districtId: firstValue(params.districtId),
+    lookup: firstValue(params.lookup),
+    cursor: firstValue(params.cursor),
+  });
+  const { filters } = applications;
+
   return (
     <main className="dashboard-shell">
       <section className="panel dashboard-hero">
         <div>
-          <span className="eyebrow">Applications</span>
-          <h1>Applications workflow shell</h1>
+          <span className="eyebrow">Registrace</span>
+          <h1>Správa aplikací</h1>
           <p>
-            Tohle je zatím jen shell pro budoucí list, lookup, detail a release workflow. Copy
-            tady popisuje kontrakt, ale reálná práce s daty přijde až v pozdějších krocích.
+            {applications.election
+              ? `${applications.election.name} ${applications.election.year}. Vyhledání pracuje jen s přesným e-mailem nebo telefonem.`
+              : "Aktuální volby zatím nejsou připravené."}
           </p>
         </div>
+        <Link className="ghost-button" href="/admin">
+          Zpět na dashboard
+        </Link>
       </section>
 
-      <section className="panel dashboard-card">
-        <table>
-          <thead>
-            <tr>
-              <th>Funkce</th>
-              <th>Hodnota</th>
-              <th>Poznámka</th>
-            </tr>
-          </thead>
-          <tbody>
-            {contractRows.map((row) => (
-              <tr key={row.label}>
-                <td>{row.label}</td>
-                <td>{row.value}</td>
-                <td>{row.note}</td>
+      <section className="panel dashboard-card section">
+        <form className="admin-filter-grid" method="get">
+          <label>
+            Stav
+            <select defaultValue={filters.status} name="status">
+              <option value="ALL">Všechny</option>
+              <option value="ACTIVE">Aktivní</option>
+              <option value="RELEASED">Uvolněné</option>
+            </select>
+          </label>
+          <label>
+            Městská část
+            <select defaultValue={filters.districtId ?? ""} name="districtId">
+              <option value="">Všechny městské části</option>
+              {applications.districts.map((district) => (
+                <option key={district.id} value={district.id}>
+                  {district.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Přesný e-mail nebo telefon
+            <input
+              defaultValue={filters.lookup ?? ""}
+              name="lookup"
+              type="search"
+            />
+          </label>
+          <button className="cta" type="submit">
+            Filtrovat
+          </button>
+        </form>
+        {applications.lookupError ? (
+          <p className="status-error">{applications.lookupError}</p>
+        ) : null}
+      </section>
+
+      <section className="panel dashboard-card section">
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Stav</th>
+                <th>Městská část</th>
+                <th>Okrsek</th>
+                <th>Vytvořeno</th>
+                <th>Uvolněno</th>
+                <th>Detail</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {applications.items.map((application) => (
+                <tr key={application.id}>
+                  <td>
+                    <span
+                      className={`status-pill status-${application.status.toLowerCase()}`}
+                    >
+                      {application.status === "ACTIVE" ? "Aktivní" : "Uvolněná"}
+                    </span>
+                  </td>
+                  <td>{application.district.name}</td>
+                  <td>
+                    {application.precinctNumber}
+                    <br />
+                    <small>{application.pollingPlaceAddress}</small>
+                  </td>
+                  <td>{formatDate(application.createdAt)}</td>
+                  <td>{formatDate(application.releasedAt)}</td>
+                  <td>
+                    <Link
+                      className="inline-button"
+                      href={`/admin/applications/${application.id}` as Route}
+                    >
+                      Otevřít
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+              {applications.items.length === 0 ? (
+                <tr>
+                  <td colSpan={6}>Tomuto filtru neodpovídá žádná aplikace.</td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
+        </div>
+        {applications.nextCursor ? (
+          <div className="pagination-row">
+            <Link
+              className="ghost-button"
+              href={`/admin/applications?${new URLSearchParams({
+                ...(filters.status !== "ALL" ? { status: filters.status } : {}),
+                ...(filters.districtId
+                  ? { districtId: filters.districtId }
+                  : {}),
+                ...(filters.lookup ? { lookup: filters.lookup } : {}),
+                cursor: applications.nextCursor,
+              }).toString()}`}
+            >
+              Další stránka
+            </Link>
+          </div>
+        ) : null}
       </section>
     </main>
   );
