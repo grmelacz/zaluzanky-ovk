@@ -67,7 +67,9 @@ test.describe("admin login", () => {
     await page.getByRole("button", { name: "Přihlásit" }).click();
 
     await expect(page).toHaveURL(/\/admin$/, { timeout: adminRedirectTimeoutMs });
-    await expect(page.getByRole("heading", { name: /admin dashboard/i })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: /přehled obsazenosti okrsků/i }),
+    ).toBeVisible();
 
     await page.goto("/admin/login");
     await expect(page).toHaveURL(/\/admin$/);

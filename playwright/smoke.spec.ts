@@ -3,14 +3,37 @@ import { bootstrapDatabase } from "@/server/bootstrap/bootstrap";
 import { getPrismaClient } from "@/server/db/client";
 
 const prisma = getPrismaClient();
+const smokeElectionSlug = `playwright-smoke-${Date.now()}-${process.pid}`;
+let previousDefaultElectionIds: string[] = [];
 
 test.beforeAll(async () => {
+  previousDefaultElectionIds = (
+    await prisma.election.findMany({
+      where: { isDefault: true },
+      select: { id: true },
+    })
+  ).map((election) => election.id);
+
+  await prisma.election.updateMany({ data: { isDefault: false } });
   await bootstrapDatabase(prisma, {
+    electionSeed: {
+      slug: smokeElectionSlug,
+      name: "Playwright smoke test",
+      year: 2999,
+      isDefault: true,
+    },
     includeLocalFixtures: true,
   });
 });
 
 test.afterAll(async () => {
+  await prisma.election.deleteMany({
+    where: { slug: smokeElectionSlug },
+  });
+  await prisma.election.updateMany({
+    where: { id: { in: previousDefaultElectionIds } },
+    data: { isDefault: true },
+  });
   await prisma.$disconnect();
 });
 
