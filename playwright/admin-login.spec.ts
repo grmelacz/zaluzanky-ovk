@@ -21,19 +21,6 @@ async function signInAsFixture(page: import("@playwright/test").Page) {
 }
 
 async function cleanupFixture() {
-  await prisma.auditLog.deleteMany({
-    where: {
-      action: {
-        in: [
-          "admin_login_success",
-          "admin_login_rejected",
-          "admin_user_created",
-          "admin_user_bootstrapped",
-        ],
-      },
-    },
-  });
-
   await prisma.adminUser.deleteMany({
     where: {
       email: {
@@ -60,13 +47,17 @@ test.afterAll(async () => {
 test.describe("admin login", () => {
   test("logs an admin into the protected admin interface", async ({ page }) => {
     await page.goto("/admin/login");
-    await expect(page.getByRole("heading", { name: /přihlášení do administrace/i })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: /přihlášení do administrace/i }),
+    ).toBeVisible();
 
     await page.getByLabel("E-mail").fill(fixtureEmail);
     await page.getByLabel("Heslo").fill(fixturePassword);
     await page.getByRole("button", { name: "Přihlásit" }).click();
 
-    await expect(page).toHaveURL(/\/admin$/, { timeout: adminRedirectTimeoutMs });
+    await expect(page).toHaveURL(/\/admin$/, {
+      timeout: adminRedirectTimeoutMs,
+    });
     await expect(
       page.getByRole("heading", { name: /přehled obsazenosti okrsků/i }),
     ).toBeVisible();
@@ -75,36 +66,54 @@ test.describe("admin login", () => {
     await expect(page).toHaveURL(/\/admin$/);
   });
 
-  test("shows the generic invalid-credentials message for bad credentials", async ({ page }) => {
+  test("shows the generic invalid-credentials message for bad credentials", async ({
+    page,
+  }) => {
     await page.goto("/admin/login");
     await page.getByLabel("E-mail").fill(fixtureEmail);
     await page.getByLabel("Heslo").fill("totally-wrong-password");
     await page.getByRole("button", { name: "Přihlásit" }).click();
 
-    await expect(page.getByText("Neplatné přihlašovací údaje.").first()).toBeVisible();
+    await expect(
+      page.getByText("Neplatné přihlašovací údaje.").first(),
+    ).toBeVisible();
     await expect(page).toHaveURL(/\/admin\/login$/);
   });
 
-  test("allows a logged-in admin to create another admin account", async ({ page }) => {
+  test("allows a logged-in admin to create another admin account", async ({
+    page,
+  }) => {
     await signInAsFixture(page);
     await page.goto("/admin/users");
-    await expect(page.getByRole("heading", { name: /správa admin účtů/i })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: /správa admin účtů/i }),
+    ).toBeVisible();
 
     await page.locator('input[name="email"]').fill(createdAdminEmail);
     await page.locator('input[name="password"]').fill("Created123!");
     await page.locator('input[name="confirmPassword"]').fill("Created123!");
     await page.getByRole("button", { name: "Vytvořit admina" }).click();
 
-    await expect(page.getByRole("cell", { name: createdAdminEmail }).first()).toBeVisible();
-    await expect(page.getByRole("cell", { name: fixtureEmail }).first()).toBeVisible();
+    await expect(
+      page.getByRole("cell", { name: createdAdminEmail }).first(),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("cell", { name: fixtureEmail }).first(),
+    ).toBeVisible();
   });
 
-  test("rejects admin creation from a stale session after the admin is deactivated", async ({ page }) => {
+  test("rejects admin creation from a stale session after the admin is deactivated", async ({
+    page,
+  }) => {
     await signInAsFixture(page);
     await page.goto("/admin/users");
-    await expect(page.getByRole("heading", { name: /správa admin účtů/i })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: /správa admin účtů/i }),
+    ).toBeVisible();
 
-    await page.locator('input[name="email"]').fill(staleActionCreatedAdminEmail);
+    await page
+      .locator('input[name="email"]')
+      .fill(staleActionCreatedAdminEmail);
     await page.locator('input[name="password"]').fill("Created123!");
     await page.locator('input[name="confirmPassword"]').fill("Created123!");
 
@@ -119,11 +128,17 @@ test.describe("admin login", () => {
 
     await page.getByRole("button", { name: "Vytvořit admina" }).click();
 
-    await expect(page.getByText("Neplatné přihlašovací údaje.").first()).toBeVisible();
-    await expect(page.getByRole("cell", { name: staleActionCreatedAdminEmail })).toHaveCount(0);
+    await expect(
+      page.getByText("Neplatné přihlašovací údaje.").first(),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("cell", { name: staleActionCreatedAdminEmail }),
+    ).toHaveCount(0);
   });
 
-  test("redirects a stale admin session away from protected admin routes", async ({ page }) => {
+  test("redirects a stale admin session away from protected admin routes", async ({
+    page,
+  }) => {
     await signInAsFixture(page);
 
     await prisma.adminUser.update({
@@ -138,6 +153,8 @@ test.describe("admin login", () => {
     await page.goto("/admin/users");
 
     await expect(page).toHaveURL(/\/admin\/login$/);
-    await expect(page.getByRole("heading", { name: /přihlášení do administrace/i })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: /přihlášení do administrace/i }),
+    ).toBeVisible();
   });
 });

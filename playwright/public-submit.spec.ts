@@ -18,8 +18,42 @@ const primaryPhoneNationalNumber = `777 888 ${String(randomInt(100, 1000)).padSt
 const conflictEmail = `eva.${uniqueRunId}.conflict@example.com`;
 const lowScoreEmail = `eva.${uniqueRunId}.low@example.com`;
 const unexpectedActionEmail = `eva.${uniqueRunId}.unexpected@example.com`;
+let previousDefaultElectionIds: string[] = [];
 
-async function installEnterpriseStub(page: Page, token = "playwright-test-token") {
+async function cleanupTestElection() {
+  const election = await prisma.election.findUnique({
+    where: { slug: electionSlug },
+    select: {
+      id: true,
+      applications: { select: { id: true } },
+    },
+  });
+
+  if (!election) {
+    return;
+  }
+
+  const applicationIds = election.applications.map(
+    (application) => application.id,
+  );
+  await prisma.$transaction([
+    prisma.emailOutbox.deleteMany({
+      where: { applicationId: { in: applicationIds } },
+    }),
+    prisma.auditLog.deleteMany({
+      where: {
+        entityType: "Application",
+        entityId: { in: applicationIds },
+      },
+    }),
+    prisma.election.delete({ where: { id: election.id } }),
+  ]);
+}
+
+async function installEnterpriseStub(
+  page: Page,
+  token = "playwright-test-token",
+) {
   await page.route("**/recaptcha/enterprise.js**", async (route) => {
     await route.fulfill({
       contentType: "application/javascript",
@@ -73,7 +107,13 @@ async function installEnterpriseStub(page: Page, token = "playwright-test-token"
 
 async function setRecaptchaOverride(
   page: Page,
-  mode: "ok" | "low_score" | "unexpected_action" | "invalid_token" | "hostname_mismatch" | "backend_error",
+  mode:
+    | "ok"
+    | "low_score"
+    | "unexpected_action"
+    | "invalid_token"
+    | "hostname_mismatch"
+    | "backend_error",
 ) {
   await page.context().setExtraHTTPHeaders({
     ...createRecaptchaTestOverrideHeaders(
@@ -88,7 +128,11 @@ async function setRecaptchaOverride(
   });
 }
 
-async function fillPublicRegistrationForm(page: Page, email: string, phoneNationalNumber: string) {
+async function fillPublicRegistrationForm(
+  page: Page,
+  email: string,
+  phoneNationalNumber: string,
+) {
   await page.getByLabel("Jméno").fill("Eva");
   await page.getByLabel("Příjmení").fill("Nováková");
   await page.getByLabel("Datum narození").fill("9. 10. 2008");
@@ -99,28 +143,14 @@ async function fillPublicRegistrationForm(page: Page, email: string, phoneNation
 }
 
 test.beforeAll(async () => {
-  await prisma.emailOutbox.deleteMany({
-    where: {
-      templateKey: {
-        in: [
-          "public-registration-confirmation",
-          "public-registration-admin-notification",
-        ],
-      },
-    },
-  });
-  await prisma.auditLog.deleteMany({
-    where: {
-      action: {
-        in: ["public_registration_created", "public_registration_rejected"],
-      },
-    },
-  });
-  await prisma.election.deleteMany({
-    where: {
-      slug: electionSlug,
-    },
-  });
+  await cleanupTestElection();
+  previousDefaultElectionIds = (
+    await prisma.election.findMany({
+      where: { isDefault: true },
+      select: { id: true },
+    })
+  ).map((election) => election.id);
+  await prisma.election.updateMany({ data: { isDefault: false } });
 
   await bootstrapDatabase(prisma, {
     electionSeed: {
@@ -134,27 +164,10 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await prisma.emailOutbox.deleteMany({
-    where: {
-      templateKey: {
-        in: [
-          "public-registration-confirmation",
-          "public-registration-admin-notification",
-        ],
-      },
-    },
-  });
-  await prisma.auditLog.deleteMany({
-    where: {
-      action: {
-        in: ["public_registration_created", "public_registration_rejected"],
-      },
-    },
-  });
-  await prisma.election.deleteMany({
-    where: {
-      slug: electionSlug,
-    },
+  await cleanupTestElection();
+  await prisma.election.updateMany({
+    where: { id: { in: previousDefaultElectionIds } },
+    data: { isDefault: true },
   });
   await prisma.$disconnect();
 });
@@ -166,21 +179,33 @@ test("public registration succeeds, then handles conflict and precinct loss with
   await setRecaptchaOverride(page, "ok");
 
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: /vyber si volný obvod/i })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: /vyber si volný obvod/i }),
+  ).toBeVisible();
   await expect(page.locator('iframe[title*="reCAPTCHA"]')).toHaveCount(0);
 
-  await fillPublicRegistrationForm(page, primaryEmail, primaryPhoneNationalNumber);
+  await fillPublicRegistrationForm(
+    page,
+    primaryEmail,
+    primaryPhoneNationalNumber,
+  );
   await page.getByRole("button", { name: "Odeslat registraci" }).click();
-  await expect(page.getByText("Registrace byla přijata")).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText("Registrace byla přijata")).toBeVisible({
+    timeout: 15000,
+  });
 
   const enterpriseCalls = await page.evaluate(() => {
-    return (window as Window & { __ovkEnterpriseCalls?: Array<{ method: string }> })
-      .__ovkEnterpriseCalls ?? [];
+    return (
+      (window as Window & { __ovkEnterpriseCalls?: Array<{ method: string }> })
+        .__ovkEnterpriseCalls ?? []
+    );
   });
   const enterpriseCallMethods = enterpriseCalls.map((call) => call.method);
   expect(enterpriseCallMethods[0]).toBe("render");
   expect(enterpriseCallMethods).toContain("execute");
-  expect(enterpriseCallMethods.filter((method) => method === "reset").length).toBeGreaterThanOrEqual(1);
+  expect(
+    enterpriseCallMethods.filter((method) => method === "reset").length,
+  ).toBeGreaterThanOrEqual(1);
   expect(enterpriseCallMethods.indexOf("execute")).toBeGreaterThan(
     enterpriseCallMethods.indexOf("render"),
   );
@@ -188,13 +213,24 @@ test("public registration succeeds, then handles conflict and precinct loss with
   await setRecaptchaOverride(page, "ok");
   await page.goto("/");
   await expect(page.getByTestId("selected-precinct-number")).not.toHaveText("");
-  await expect.poll(async () => await page.locator('select[name="precinctId"] option').count()).toBeGreaterThan(0);
+  await expect
+    .poll(
+      async () =>
+        await page.locator('select[name="precinctId"] option').count(),
+    )
+    .toBeGreaterThan(0);
 
-  await fillPublicRegistrationForm(page, primaryEmail, primaryPhoneNationalNumber);
+  await fillPublicRegistrationForm(
+    page,
+    primaryEmail,
+    primaryPhoneNationalNumber,
+  );
   await page.getByRole("button", { name: "Odeslat registraci" }).click();
-  await expect(page.getByText("Registraci se nepodařilo dokončit")).toBeVisible({
-    timeout: 15000,
-  });
+  await expect(page.getByText("Registraci se nepodařilo dokončit")).toBeVisible(
+    {
+      timeout: 15000,
+    },
+  );
 });
 
 test("public registration shows distinct Enterprise failure messages for low score and action mismatch", async ({
@@ -204,13 +240,25 @@ test("public registration shows distinct Enterprise failure messages for low sco
 
   await setRecaptchaOverride(page, "low_score");
   await page.goto("/");
-  await fillPublicRegistrationForm(page, lowScoreEmail, primaryPhoneNationalNumber);
+  await fillPublicRegistrationForm(
+    page,
+    lowScoreEmail,
+    primaryPhoneNationalNumber,
+  );
   await page.getByRole("button", { name: "Odeslat registraci" }).click();
-  await expect(page.getByText("Ověření reCAPTCHA selhalo")).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText("Ověření reCAPTCHA selhalo")).toBeVisible({
+    timeout: 15000,
+  });
 
   await setRecaptchaOverride(page, "unexpected_action");
   await page.goto("/");
-  await fillPublicRegistrationForm(page, unexpectedActionEmail, primaryPhoneNationalNumber);
+  await fillPublicRegistrationForm(
+    page,
+    unexpectedActionEmail,
+    primaryPhoneNationalNumber,
+  );
   await page.getByRole("button", { name: "Odeslat registraci" }).click();
-  await expect(page.getByText("Ověření reCAPTCHA selhalo")).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText("Ověření reCAPTCHA selhalo")).toBeVisible({
+    timeout: 15000,
+  });
 });

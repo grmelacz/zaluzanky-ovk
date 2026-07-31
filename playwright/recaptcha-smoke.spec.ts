@@ -8,15 +8,47 @@ import { PUBLIC_REGISTRATION_RECAPTCHA_ACTION } from "@/lib/recaptcha/public-reg
 
 const hasSmokeCredentials = Boolean(
   process.env.RECAPTCHA_PROJECT_ID &&
-    (process.env.RECAPTCHA_API_KEY || process.env.RECAPTCHA_SECRET_KEY),
+  (process.env.RECAPTCHA_API_KEY || process.env.RECAPTCHA_SECRET_KEY),
 );
-const isSmokeAutomationEnabled = process.env.RECAPTCHA_SMOKE_E2E_ENABLED === "true";
+const isSmokeAutomationEnabled =
+  process.env.RECAPTCHA_SMOKE_E2E_ENABLED === "true";
 
 const prisma = getPrismaClient();
 const electionSlug = "playwright-recaptcha-smoke-test";
 const uniqueRunId = `${Date.now()}-${process.pid}-${randomInt(1000, 9999)}`;
 const smokeEmail = `eva.${uniqueRunId}@example.com`;
 const smokePhoneNationalNumber = `777 888 ${String(randomInt(100, 1000)).padStart(3, "0")}`;
+let previousDefaultElectionIds: string[] = [];
+
+async function cleanupTestElection() {
+  const election = await prisma.election.findUnique({
+    where: { slug: electionSlug },
+    select: {
+      id: true,
+      applications: { select: { id: true } },
+    },
+  });
+
+  if (!election) {
+    return;
+  }
+
+  const applicationIds = election.applications.map(
+    (application) => application.id,
+  );
+  await prisma.$transaction([
+    prisma.emailOutbox.deleteMany({
+      where: { applicationId: { in: applicationIds } },
+    }),
+    prisma.auditLog.deleteMany({
+      where: {
+        entityType: "Application",
+        entityId: { in: applicationIds },
+      },
+    }),
+    prisma.election.delete({ where: { id: election.id } }),
+  ]);
+}
 
 async function fillPublicRegistrationForm(page: Page, email: string) {
   await page.getByLabel("Jméno").fill("Eva");
@@ -31,7 +63,9 @@ async function fillPublicRegistrationForm(page: Page, email: string) {
 }
 
 async function solveEnterpriseCheckbox(page: Page) {
-  const checkboxFrame = page.frameLocator('iframe[src*="/recaptcha/enterprise/anchor"]');
+  const checkboxFrame = page.frameLocator(
+    'iframe[src*="/recaptcha/enterprise/anchor"]',
+  );
   const checkbox = checkboxFrame.locator("#recaptcha-anchor");
 
   await expect(checkbox).toBeVisible({ timeout: 15_000 });
@@ -52,28 +86,14 @@ test.describe("reCAPTCHA Enterprise smoke", () => {
   );
 
   test.beforeAll(async () => {
-    await prisma.emailOutbox.deleteMany({
-      where: {
-        templateKey: {
-          in: [
-            "public-registration-confirmation",
-            "public-registration-admin-notification",
-          ],
-        },
-      },
-    });
-    await prisma.auditLog.deleteMany({
-      where: {
-        action: {
-          in: ["public_registration_created", "public_registration_rejected"],
-        },
-      },
-    });
-    await prisma.election.deleteMany({
-      where: {
-        slug: electionSlug,
-      },
-    });
+    await cleanupTestElection();
+    previousDefaultElectionIds = (
+      await prisma.election.findMany({
+        where: { isDefault: true },
+        select: { id: true },
+      })
+    ).map((election) => election.id);
+    await prisma.election.updateMany({ data: { isDefault: false } });
 
     await bootstrapDatabase(prisma, {
       electionSeed: {
@@ -87,40 +107,31 @@ test.describe("reCAPTCHA Enterprise smoke", () => {
   });
 
   test.afterAll(async () => {
-    await prisma.emailOutbox.deleteMany({
-      where: {
-        templateKey: {
-          in: [
-            "public-registration-confirmation",
-            "public-registration-admin-notification",
-          ],
-        },
-      },
-    });
-    await prisma.auditLog.deleteMany({
-      where: {
-        action: {
-          in: ["public_registration_created", "public_registration_rejected"],
-        },
-      },
-    });
-    await prisma.election.deleteMany({
-      where: {
-        slug: electionSlug,
-      },
+    await cleanupTestElection();
+    await prisma.election.updateMany({
+      where: { id: { in: previousDefaultElectionIds } },
+      data: { isDefault: true },
     });
     await prisma.$disconnect();
   });
 
-  test("submits the public form through real Google Enterprise verification", async ({ page }) => {
+  test("submits the public form through real Google Enterprise verification", async ({
+    page,
+  }) => {
     const enterpriseScriptResponsePromise = page.waitForResponse((response) => {
-      return response.url().includes("/recaptcha/enterprise.js") && response.ok();
+      return (
+        response.url().includes("/recaptcha/enterprise.js") && response.ok()
+      );
     });
 
     await page.goto("/");
     await enterpriseScriptResponsePromise;
-    await expect(page.getByRole("heading", { name: /vyber si volný obvod/i })).toBeVisible();
-    await expect(page.getByTestId("selected-precinct-number")).not.toHaveText("");
+    await expect(
+      page.getByRole("heading", { name: /vyber si volný obvod/i }),
+    ).toBeVisible();
+    await expect(page.getByTestId("selected-precinct-number")).not.toHaveText(
+      "",
+    );
     await page.waitForFunction(() => {
       return typeof window.grecaptcha?.enterprise?.execute === "function";
     });
@@ -136,25 +147,45 @@ test.describe("reCAPTCHA Enterprise smoke", () => {
     await solveEnterpriseCheckbox(page);
 
     const applicationRequestPromise = page.waitForRequest((request) => {
-      return request.url().endsWith("/api/public/applications") && request.method() === "POST";
+      return (
+        request.url().endsWith("/api/public/applications") &&
+        request.method() === "POST"
+      );
     });
 
-    await page.getByRole("button", { name: "Odeslat registraci" }).click({ force: true });
+    await page
+      .getByRole("button", { name: "Odeslat registraci" })
+      .click({ force: true });
 
     const applicationRequest = await applicationRequestPromise;
-    const requestPayload = applicationRequest.postDataJSON() as { recaptchaToken?: string };
+    const requestPayload = applicationRequest.postDataJSON() as {
+      recaptchaToken?: string;
+    };
 
     expect(requestPayload.recaptchaToken).toEqual(expect.any(String));
-    expect(requestPayload.recaptchaToken?.trim().length ?? 0).toBeGreaterThan(0);
+    expect(requestPayload.recaptchaToken?.trim().length ?? 0).toBeGreaterThan(
+      0,
+    );
 
-    await expect(page.getByText("Registrace byla přijata")).toBeVisible({ timeout: 30000 });
+    await expect(page.getByText("Registrace byla přijata")).toBeVisible({
+      timeout: 30000,
+    });
+
+    const application = await prisma.application.findFirst({
+      where: { election: { slug: electionSlug } },
+      orderBy: { createdAt: "desc" },
+      select: { id: true },
+    });
+    expect(application).not.toBeNull();
+    if (!application) {
+      throw new Error("reCAPTCHA smoke application is missing.");
+    }
 
     const auditLog = await prisma.auditLog.findFirst({
       where: {
         action: "public_registration_created",
-      },
-      orderBy: {
-        createdAt: "desc",
+        entityType: "Application",
+        entityId: application.id,
       },
       select: {
         payloadJson: true,
@@ -166,8 +197,9 @@ test.describe("reCAPTCHA Enterprise smoke", () => {
       recaptchaScore: expect.any(Number),
     });
 
-    const recaptchaScore = (auditLog?.payloadJson as { recaptchaScore?: number } | undefined)
-      ?.recaptchaScore;
+    const recaptchaScore = (
+      auditLog?.payloadJson as { recaptchaScore?: number } | undefined
+    )?.recaptchaScore;
     expect(recaptchaScore).toBe(1);
   });
 });

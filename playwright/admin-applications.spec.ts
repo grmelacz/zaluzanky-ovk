@@ -14,6 +14,7 @@ const electionSlug = `playwright-phase6-${runId}`;
 const adminEmail = `playwright.phase6.${runId}@example.com`;
 const adminPassword = "Playwright123!";
 const applicantEmail = `phase6.applicant.${runId}@example.com`;
+let previousDefaultElectionIds: string[] = [];
 
 async function cleanup() {
   await prisma.election.deleteMany({ where: { slug: electionSlug } });
@@ -22,6 +23,12 @@ async function cleanup() {
 
 test.beforeAll(async () => {
   await cleanup();
+  previousDefaultElectionIds = (
+    await prisma.election.findMany({
+      where: { isDefault: true },
+      select: { id: true },
+    })
+  ).map((election) => election.id);
   await prisma.election.updateMany({ data: { isDefault: false } });
   const election = await prisma.election.create({
     data: {
@@ -107,6 +114,10 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   await cleanup();
+  await prisma.election.updateMany({
+    where: { id: { in: previousDefaultElectionIds } },
+    data: { isDefault: true },
+  });
   await prisma.$disconnect();
 });
 
