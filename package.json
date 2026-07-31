@@ -22,7 +22,7 @@
     "test:watch": "vitest tests/unit",
     "test:unit": "vitest run tests/unit",
     "test:integration": "bash ./scripts/run-integration-tests.sh",
-    "test:e2e": "playwright test playwright/smoke.spec.ts playwright/public-submit.spec.ts playwright/admin-login.spec.ts",
+    "test:e2e": "playwright test playwright/smoke.spec.ts playwright/public-submit.spec.ts playwright/admin-login.spec.ts playwright/admin-applications.spec.ts playwright/admin-imports.spec.ts",
     "test:e2e:recaptcha-smoke": "playwright test playwright/recaptcha-smoke.spec.ts",
     "prisma:generate": "prisma generate",
     "prisma:migrate:dev": "prisma migrate dev",

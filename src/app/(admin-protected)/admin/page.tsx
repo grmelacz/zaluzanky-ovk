@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { Route } from "next";
 import { getAdminApplicationStats } from "@/server/admin/applications";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +27,9 @@ export default async function AdminDashboardPage() {
           <Link className="ghost-button" href="/admin/users">
             Admin účty
           </Link>
+          <Link className="ghost-button" href={"/admin/imports" as Route}>
+            Import okrsků
+          </Link>
         </div>
       </section>
 
@@ -48,27 +52,31 @@ export default async function AdminDashboardPage() {
       </section>
 
       <section className="panel dashboard-card section">
-        <span className="dashboard-label">Obsazenost podle městské části</span>
+        <span className="dashboard-label">Obsazenost podle volebního místa</span>
         <div className="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>Městská část</th>
+                <th>Volební místo</th>
                 <th>Obsazeno</th>
                 <th>Volno</th>
                 <th>Celkem</th>
               </tr>
             </thead>
             <tbody>
-              {stats.districts.map((district) => (
-                <tr key={district.id}>
-                  <td>{district.name}</td>
-                  <td>{district.occupiedPrecincts}</td>
-                  <td>{district.freePrecincts}</td>
-                  <td>{district.totalPrecincts}</td>
+              {stats.pollingPlaces.map((pollingPlace) => (
+                <tr key={pollingPlace.id}>
+                  <td>
+                    {pollingPlace.name}
+                    <br />
+                    <small>{pollingPlace.address}</small>
+                  </td>
+                  <td>{pollingPlace.occupiedPrecincts}</td>
+                  <td>{pollingPlace.freePrecincts}</td>
+                  <td>{pollingPlace.totalPrecincts}</td>
                 </tr>
               ))}
-              {stats.districts.length === 0 ? (
+              {stats.pollingPlaces.length === 0 ? (
                 <tr>
                   <td colSpan={4}>Zatím nejsou k dispozici žádné okrsky.</td>
                 </tr>

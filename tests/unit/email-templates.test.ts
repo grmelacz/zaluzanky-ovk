@@ -21,12 +21,10 @@ const base = {
   precinct: {
     id: "cmexample0000000000000003",
     precinctNumber: "12",
-    pollingPlaceName: null,
-    pollingPlaceAddress: "Park 1",
-    district: {
+    pollingPlace: {
       id: "cmexample0000000000000004",
-      name: "Brno-střed",
-      slug: "brno-stred",
+      name: "ZŠ",
+      address: "Park 1",
     },
   },
 };
@@ -52,7 +50,7 @@ describe("new-application email templates", () => {
       "X-OVK-Outbox-Id": "cmexample0000000000000005",
     });
     expect(message.messageId).toBe("<cmexample0000000000000005@z-l.cz>");
-    expect(message.text).toContain("Okrsek: 12");
+    expect(message.text).toContain("Volební okrsek: 12");
     expect(message.html).toContain("Eva Nováková");
   });
 

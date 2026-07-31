@@ -22,12 +22,10 @@ export interface PublicRegistrationApplicantSnapshot {
 export interface PublicRegistrationPrecinctSnapshot {
   id: string;
   precinctNumber: string;
-  pollingPlaceName: string | null;
-  pollingPlaceAddress: string;
-  district: {
+  pollingPlace: {
     id: string;
     name: string;
-    slug: string;
+    address: string;
   };
 }
 
@@ -69,14 +67,12 @@ const electionSnapshotSchema = z.object({
 });
 
 const precinctSnapshotSchema = z.object({
-  id: z.string().cuid(),
+  id: z.string().min(1),
   precinctNumber: z.string().min(1),
-  pollingPlaceName: z.string().nullable(),
-  pollingPlaceAddress: z.string().min(1),
-  district: z.object({
-    id: z.string().cuid(),
+  pollingPlace: z.object({
+    id: z.string().min(1),
     name: z.string().min(1),
-    slug: z.string().min(1),
+    address: z.string().min(1),
   }),
 });
 

@@ -118,10 +118,10 @@ describe("bootstrapDatabase", () => {
     const second = await seedTestElection();
 
     expect(second.electionId).toBe(first.electionId);
-    expect(second.districtCount).toBe(4);
+    expect(second.pollingPlaceCount).toBe(11);
     expect(second.precinctCount).toBe(11);
 
-    const districtCount = await prisma.district.count({
+    const pollingPlaceCount = await prisma.pollingPlace.count({
       where: {
         electionId: first.electionId,
       },
@@ -132,7 +132,7 @@ describe("bootstrapDatabase", () => {
       },
     });
 
-    expect(districtCount).toBe(4);
+    expect(pollingPlaceCount).toBe(11);
     expect(precinctCount).toBe(11);
   });
 

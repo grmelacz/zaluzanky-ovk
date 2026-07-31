@@ -51,7 +51,7 @@ vi.mock("@/server/config/env", () => ({
 
 let electionId: string;
 let otherElectionId: string;
-let districtId: string;
+let pollingPlaceId: string;
 let precinctId: string;
 let otherPrecinctId: string;
 let actorAdminId: string;
@@ -83,7 +83,7 @@ async function createApplication(options: {
       phoneNationalNumber: "777888999",
       phoneE164: options.phone,
       email: options.email,
-      districtId,
+      pollingPlaceId,
       precinctId: options.precinctId ?? precinctId,
       gdprConsent: true,
     },
@@ -135,17 +135,16 @@ beforeEach(async () => {
   });
   electionId = election.id;
   otherElectionId = otherElection.id;
-  const district = await prisma.district.create({
-    data: { electionId, name: "Brno-střed", slug: "brno-stred" },
+  const pollingPlace = await prisma.pollingPlace.create({
+    data: { electionId, name: "ZŠ", address: "Park 1" },
   });
-  districtId = district.id;
+  pollingPlaceId = pollingPlace.id;
   const [precinct, otherPrecinct] = await Promise.all([
     prisma.precinct.create({
       data: {
         electionId,
-        districtId,
+        pollingPlaceId,
         precinctNumber: "1",
-        pollingPlaceAddress: "Park 1",
         sourceDataset: "test",
         sourceFeatureId: "1",
       },
@@ -153,9 +152,8 @@ beforeEach(async () => {
     prisma.precinct.create({
       data: {
         electionId,
-        districtId,
+        pollingPlaceId,
         precinctNumber: "2",
-        pollingPlaceAddress: "Park 2",
         sourceDataset: "test",
         sourceFeatureId: "2",
       },
@@ -191,15 +189,14 @@ describe("admin applications workflow", () => {
       phone: "+420777222222",
       precinctId: otherPrecinctId,
     });
-    const otherDistrict = await prisma.district.create({
-      data: { electionId: otherElectionId, name: "Other", slug: "other" },
+    const otherPollingPlace = await prisma.pollingPlace.create({
+      data: { electionId: otherElectionId, name: "Other", address: "Other" },
     });
     const otherPrecinct = await prisma.precinct.create({
       data: {
         electionId: otherElectionId,
-        districtId: otherDistrict.id,
+        pollingPlaceId: otherPollingPlace.id,
         precinctNumber: "1",
-        pollingPlaceAddress: "Other",
         sourceDataset: "test",
         sourceFeatureId: "other",
       },

@@ -190,7 +190,7 @@ export async function submitPublicApplication(
       const precinct = await tx.precinct.findFirst({
         where: {
           id: parsed.data.precinctId,
-          districtId: parsed.data.districtId,
+          pollingPlaceId: parsed.data.pollingPlaceId,
           electionId: election.id,
           applications: {
             none: {
@@ -201,13 +201,11 @@ export async function submitPublicApplication(
         select: {
           id: true,
           precinctNumber: true,
-          pollingPlaceName: true,
-          pollingPlaceAddress: true,
-          district: {
+          pollingPlace: {
             select: {
               id: true,
               name: true,
-              slug: true,
+              address: true,
             },
           },
         },
@@ -276,9 +274,7 @@ export async function submitPublicApplication(
       const precinctSnapshot = {
         id: precinct.id,
         precinctNumber: precinct.precinctNumber,
-        pollingPlaceName: precinct.pollingPlaceName,
-        pollingPlaceAddress: precinct.pollingPlaceAddress,
-        district: precinct.district,
+        pollingPlace: precinct.pollingPlace,
       };
 
       await tx.auditLog.create({
@@ -289,7 +285,7 @@ export async function submitPublicApplication(
           action: "public_registration_created",
           payloadJson: {
             electionId: election.id,
-            districtId: precinct.district.id,
+            pollingPlaceId: precinct.pollingPlace.id,
             precinctId: precinct.id,
             recaptchaHostname: recaptchaResult.hostname,
             recaptchaAction: recaptchaResult.action,
@@ -464,7 +460,7 @@ function buildApplicantPayload(
     phoneNationalNumber: input.phoneNationalNumber,
     phoneE164: normalizedPhone,
     email: normalizedEmail,
-    districtId: input.districtId,
+    pollingPlaceId: input.pollingPlaceId,
     precinctId: input.precinctId,
     gdprConsent: input.gdprConsent,
   };

@@ -13,7 +13,7 @@ import {
 import {
   PUBLIC_REGISTRATION_RECAPTCHA_MESSAGE,
 } from "@/lib/recaptcha/public-registration";
-import type { PublicDistrictOption, PublicPrecinctOption } from "@/server/public-registration/availability";
+import type { PublicPollingPlaceOption, PublicPrecinctOption } from "@/server/public-registration/availability";
 import type { PublicAddressSuggestion } from "@/server/public-registration/mapy-suggestions";
 import {
   RecaptchaEnterpriseScript,
@@ -25,8 +25,8 @@ interface PublicRegistrationFormProps {
   electionName: string;
   electionYear: number;
   recaptchaSiteKey: string;
-  districts: PublicDistrictOption[];
-  initialDistrictId: string | null;
+  pollingPlaces: PublicPollingPlaceOption[];
+  initialPollingPlaceId: string | null;
   initialPrecincts: PublicPrecinctOption[];
   initialSelectedPrecinctId: string | null;
 }
@@ -45,20 +45,20 @@ const EMPTY_TOUCH_STATE: FormTouchState = {
   phoneCountryCode: false,
   phoneNationalNumber: false,
   email: false,
-  districtId: false,
+  pollingPlaceId: false,
   precinctId: false,
   gdprConsent: false,
   recaptchaToken: false,
 };
 
 function createInitialFormState(
-  districts: PublicDistrictOption[],
-  initialDistrictId: string | null,
+  pollingPlaces: PublicPollingPlaceOption[],
+  initialPollingPlaceId: string | null,
   initialPrecincts: PublicPrecinctOption[],
   initialSelectedPrecinctId: string | null,
 ): PublicApplicationFormInput {
-  const initialDistrict = districts.find((district) => district.id === initialDistrictId) ?? districts[0] ?? null;
-  const precinctId = initialSelectedPrecinctId ?? initialPrecincts[0]?.id ?? initialDistrict?.precincts[0]?.id ?? "";
+  const initialPollingPlace = pollingPlaces.find((pollingPlace) => pollingPlace.id === initialPollingPlaceId) ?? pollingPlaces[0] ?? null;
+  const precinctId = initialSelectedPrecinctId ?? initialPrecincts[0]?.id ?? initialPollingPlace?.precincts[0]?.id ?? "";
 
   return {
     firstName: "",
@@ -68,7 +68,7 @@ function createInitialFormState(
     phoneCountryCode: "+420",
     phoneNationalNumber: "",
     email: "",
-    districtId: initialDistrict?.id ?? "",
+    pollingPlaceId: initialPollingPlace?.id ?? "",
     precinctId,
     gdprConsent: false,
     recaptchaToken: "",
@@ -76,7 +76,7 @@ function createInitialFormState(
 }
 
 function formatPrecinctText(precinct: PublicPrecinctOption): string {
-  return [precinct.precinctNumber, precinct.pollingPlaceName].filter(Boolean).join(" · ");
+  return precinct.label;
 }
 
 function isTouchVisible(
@@ -91,14 +91,14 @@ export function PublicRegistrationForm({
   electionName,
   electionYear,
   recaptchaSiteKey,
-  districts,
-  initialDistrictId,
+  pollingPlaces,
+  initialPollingPlaceId,
   initialPrecincts,
   initialSelectedPrecinctId,
 }: PublicRegistrationFormProps) {
-  const hasAvailableDistricts = districts.length > 0;
+  const hasAvailablePollingPlaces = pollingPlaces.length > 0;
   const [form, setForm] = useState<PublicApplicationFormInput>(() =>
-    createInitialFormState(districts, initialDistrictId, initialPrecincts, initialSelectedPrecinctId),
+    createInitialFormState(pollingPlaces, initialPollingPlaceId, initialPrecincts, initialSelectedPrecinctId),
   );
   const [touched, setTouched] = useState<FormTouchState>(EMPTY_TOUCH_STATE);
   const [submitAttempted, setSubmitAttempted] = useState(false);
@@ -114,11 +114,11 @@ export function PublicRegistrationForm({
   const addressSuggestionsHideTimerRef = useRef<number | null>(null);
   const addressSuggestionsListId = useId();
 
-  const selectedDistrict = useMemo(
-    () => districts.find((district) => district.id === form.districtId) ?? null,
-    [districts, form.districtId],
+  const selectedPollingPlace = useMemo(
+    () => pollingPlaces.find((pollingPlace) => pollingPlace.id === form.pollingPlaceId) ?? null,
+    [pollingPlaces, form.pollingPlaceId],
   );
-  const precinctOptions = selectedDistrict?.precincts ?? [];
+  const precinctOptions = selectedPollingPlace?.precincts ?? [];
   const selectedPrecinct = useMemo(
     () => precinctOptions.find((precinct) => precinct.id === form.precinctId) ?? null,
     [form.precinctId, precinctOptions],
@@ -193,7 +193,7 @@ export function PublicRegistrationForm({
   }, []);
 
   useEffect(() => {
-    if (!selectedDistrict) {
+    if (!selectedPollingPlace) {
       return;
     }
 
@@ -205,7 +205,7 @@ export function PublicRegistrationForm({
         precinctId: nextPrecinctId,
       }));
     }
-  }, [form.precinctId, precinctOptions, selectedDistrict]);
+  }, [form.precinctId, precinctOptions, selectedPollingPlace]);
 
   function updateField<FieldName extends keyof PublicApplicationFormInput>(
     fieldName: FieldName,
@@ -235,18 +235,18 @@ export function PublicRegistrationForm({
     return serverFieldErrors[fieldName] ?? validationErrors[fieldName];
   }
 
-  function selectDistrict(nextDistrictId: string) {
-    const nextDistrict = districts.find((district) => district.id === nextDistrictId) ?? null;
-    const nextPrecinctId = nextDistrict?.precincts[0]?.id ?? "";
+  function selectPollingPlace(nextPollingPlaceId: string) {
+    const nextPollingPlace = pollingPlaces.find((pollingPlace) => pollingPlace.id === nextPollingPlaceId) ?? null;
+    const nextPrecinctId = nextPollingPlace?.precincts[0]?.id ?? "";
 
     setForm((current) => ({
       ...current,
-      districtId: nextDistrictId,
+      pollingPlaceId: nextPollingPlaceId,
       precinctId: nextPrecinctId,
     }));
     setTouched((current) => ({
       ...current,
-      districtId: true,
+      pollingPlaceId: true,
       precinctId: false,
     }));
     setServerFieldErrors(EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS);
@@ -377,7 +377,7 @@ export function PublicRegistrationForm({
               </p>
             ) : null}
           </div>
-        ) : !hasAvailableDistricts ? (
+        ) : !hasAvailablePollingPlaces ? (
           <div className="registration-form status-note" role="status">
             <p>V tuto chvíli jsou všechny okrsky zaplněny. Děkujeme!</p>
           </div>
@@ -592,30 +592,30 @@ export function PublicRegistrationForm({
               </label>
 
               <label className="field">
-                <span>Obvod</span>
+                <span>Volební místo</span>
                 <select
-                  data-invalid={showFieldError("districtId") ? "true" : "false"}
-                  name="districtId"
+                  data-invalid={showFieldError("pollingPlaceId") ? "true" : "false"}
+                  name="pollingPlaceId"
                   required
-                  value={form.districtId}
-                  onBlur={() => markTouched("districtId")}
-                  onChange={(event) => selectDistrict(event.currentTarget.value)}
+                  value={form.pollingPlaceId}
+                  onBlur={() => markTouched("pollingPlaceId")}
+                  onChange={(event) => selectPollingPlace(event.currentTarget.value)}
                 >
-                  {districts.map((district) => (
-                    <option key={district.id} value={district.id}>
-                      {district.label}
+                  {pollingPlaces.map((pollingPlace) => (
+                    <option key={pollingPlace.id} value={pollingPlace.id}>
+                      {pollingPlace.label}
                     </option>
                   ))}
                 </select>
-                {showFieldError("districtId") ? (
+                {showFieldError("pollingPlaceId") ? (
                   <p className="field-error" role="alert">
-                    {showFieldError("districtId")}
+                    {showFieldError("pollingPlaceId")}
                   </p>
                 ) : null}
               </label>
 
               <label className="field">
-                <span>Okrsek</span>
+                <span>Volební okrsek</span>
                 <select
                   data-invalid={showFieldError("precinctId") ? "true" : "false"}
                   name="precinctId"
@@ -690,27 +690,23 @@ export function PublicRegistrationForm({
         {selectedPrecinct ? (
           <dl className="summary-list">
             <div>
-              <dt>Obvod</dt>
-              <dd>{selectedDistrict?.label ?? "Bez obvodu"}</dd>
+              <dt>Volební místo</dt>
+              <dd>{selectedPollingPlace?.name ?? "Bez názvu"}</dd>
             </div>
             <div>
-              <dt>Číslo okrsku</dt>
+              <dt>Volební okrsek</dt>
               <dd data-testid="selected-precinct-number">{selectedPrecinct.precinctNumber}</dd>
             </div>
             <div>
-              <dt>Volební místnost</dt>
-              <dd>{selectedPrecinct.pollingPlaceName ?? "Bez názvu"}</dd>
-            </div>
-            <div>
               <dt>Adresa</dt>
-              <dd data-testid="selected-precinct-address">{selectedPrecinct.pollingPlaceAddress}</dd>
+              <dd data-testid="selected-precinct-address">{selectedPollingPlace?.address ?? "—"}</dd>
             </div>
           </dl>
         ) : (
           <p className="meta-note">
-            {districts.length === 0
+            {pollingPlaces.length === 0
               ? "V tuto chvíli jsou všechny okrsky zaplněny. Děkujeme!"
-              : "Vyber obvod, abys viděl/a seznam volných okrsků a jejich adresy."}
+              : "Vyber volební místo, abys viděl/a seznam volných okrsků."}
           </p>
         )}
 
@@ -720,12 +716,12 @@ export function PublicRegistrationForm({
             <span>{electionName}</span>
           </div>
           <div className="summary-chip">
-            <strong>{districts.length}</strong>
-            <span>volných obvodů</span>
+            <strong>{pollingPlaces.length}</strong>
+            <span>volebních míst s volným okrskem</span>
           </div>
           <div className="summary-chip">
             <strong>{precinctOptions.length}</strong>
-            <span>volných okrsků v obvodu</span>
+            <span>volných okrsků ve volebním místě</span>
           </div>
         </div>
 

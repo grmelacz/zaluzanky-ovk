@@ -14,7 +14,7 @@ async function main() {
   });
 
   console.info(
-    `Bootstrap ready: election=${result.electionId} districts=${result.districtCount} precincts=${result.precinctCount}`,
+    `Bootstrap ready: election=${result.electionId} pollingPlaces=${result.pollingPlaceCount} precincts=${result.precinctCount}`,
   );
 }
 

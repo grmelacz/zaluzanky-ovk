@@ -3,7 +3,7 @@ import { z } from "zod";
 import { listAvailablePrecincts } from "@/server/public-registration/availability";
 
 const precinctQuerySchema = z.object({
-  districtId: z.string().trim().min(1),
+  pollingPlaceId: z.string().trim().min(1),
 });
 
 export const dynamic = "force-dynamic";
@@ -12,13 +12,13 @@ export const revalidate = 0;
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const parsed = precinctQuerySchema.safeParse({
-    districtId: url.searchParams.get("districtId"),
+    pollingPlaceId: url.searchParams.get("pollingPlaceId"),
   });
 
   if (!parsed.success) {
     return NextResponse.json(
       {
-        error: "Zadej obvod.",
+        error: "Zadej volební místo.",
       },
       {
         status: 400,
@@ -26,7 +26,11 @@ export async function GET(request: Request) {
     );
   }
 
-  const precincts = await listAvailablePrecincts(undefined, undefined, parsed.data.districtId);
+  const precincts = await listAvailablePrecincts(
+    undefined,
+    undefined,
+    parsed.data.pollingPlaceId,
+  );
 
   return NextResponse.json({
     precincts,

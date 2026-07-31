@@ -88,7 +88,7 @@ function buildBody(overrides: Partial<Record<string, unknown>> = {}) {
     phoneCountryCode: "+420",
     phoneNationalNumber: "777 888 999",
     email: "eva@example.com",
-    districtId: "",
+    pollingPlaceId: "",
     precinctId: "",
     gdprConsent: true,
     recaptchaToken: "override-token",
@@ -98,16 +98,18 @@ function buildBody(overrides: Partial<Record<string, unknown>> = {}) {
 
 async function getFixtureSelection() {
   const readModel = await getPublicRegistrationReadModel(prisma);
-  const district = readModel.districts[0];
-  const precinct = district?.precincts[0];
-  const alternatePrecinct = district?.precincts[1];
+  const pollingPlace = readModel.pollingPlaces[0];
+  const precinct = pollingPlace?.precincts[0];
+  const alternatePrecinct = readModel.pollingPlaces
+    .flatMap((place) => place.precincts)
+    .find((candidate) => candidate.id !== precinct?.id);
 
-  if (!district || !precinct || !alternatePrecinct) {
+  if (!pollingPlace || !precinct || !alternatePrecinct) {
     throw new Error("Missing seeded public registration fixtures.");
   }
 
   return {
-    district,
+    pollingPlace,
     precinct,
     alternatePrecinct,
   };
@@ -129,7 +131,7 @@ afterEach(() => {
 
 describe("POST /api/public/applications", () => {
   it("accepts a valid submission and writes the application, audit log, and outbox rows", async () => {
-    const { district, precinct } = await getFixtureSelection();
+    const { pollingPlace, precinct } = await getFixtureSelection();
 
     const response = await POST(
       new Request("https://dev.example.org/api/public/applications", {
@@ -141,7 +143,7 @@ describe("POST /api/public/applications", () => {
         },
         body: JSON.stringify(
           buildBody({
-            districtId: district.id,
+            pollingPlaceId: pollingPlace.id,
             precinctId: precinct.id,
           }),
         ),
@@ -268,7 +270,7 @@ describe("POST /api/public/applications", () => {
 
     expect(auditLog?.action).toBe("public_registration_created");
     expect(auditLog?.payloadJson).toMatchObject({
-      districtId: district.id,
+      pollingPlaceId: pollingPlace.id,
       precinctId: precinct.id,
       submittedIpHashPresent: true,
       recaptchaAction: PUBLIC_REGISTRATION_RECAPTCHA_ACTION,
@@ -277,7 +279,7 @@ describe("POST /api/public/applications", () => {
   });
 
   it("returns the shared conflict response for duplicate applicant data", async () => {
-    const { district, precinct, alternatePrecinct } = await getFixtureSelection();
+    const { pollingPlace, precinct, alternatePrecinct } = await getFixtureSelection();
     const emailHash = createLookupHash("eva@example.com", testEnv.APPLICANT_LOOKUP_HMAC_KEY);
     const phoneHash = createLookupHash("+420777888999", testEnv.APPLICANT_LOOKUP_HMAC_KEY);
     await prisma.application.create({
@@ -307,7 +309,7 @@ describe("POST /api/public/applications", () => {
         },
         body: JSON.stringify(
           buildBody({
-            districtId: district.id,
+            pollingPlaceId: pollingPlace.id,
             precinctId: precinct.id,
             email: "eva@example.com",
           }),
@@ -323,7 +325,7 @@ describe("POST /api/public/applications", () => {
   });
 
   it("returns the shared conflict response for same-precinct races", async () => {
-    const { district, precinct } = await getFixtureSelection();
+    const { pollingPlace, precinct } = await getFixtureSelection();
     await prisma.application.create({
       data: {
         electionId: (
@@ -351,7 +353,7 @@ describe("POST /api/public/applications", () => {
         },
         body: JSON.stringify(
           buildBody({
-            districtId: district.id,
+            pollingPlaceId: pollingPlace.id,
             precinctId: precinct.id,
             email: "eva@example.com",
             phoneNationalNumber: "777 888 998",
@@ -367,7 +369,7 @@ describe("POST /api/public/applications", () => {
   });
 
   it("returns a distinct reCAPTCHA failure response for low-score assessments", async () => {
-    const { district, precinct } = await getFixtureSelection();
+    const { pollingPlace, precinct } = await getFixtureSelection();
 
     const response = await POST(
       new Request("https://dev.example.org/api/public/applications", {
@@ -378,7 +380,7 @@ describe("POST /api/public/applications", () => {
         },
         body: JSON.stringify(
           buildBody({
-            districtId: district.id,
+            pollingPlaceId: pollingPlace.id,
             precinctId: precinct.id,
           }),
         ),
@@ -393,7 +395,7 @@ describe("POST /api/public/applications", () => {
   });
 
   it("returns a distinct reCAPTCHA failure response for hostname mismatches", async () => {
-    const { district, precinct } = await getFixtureSelection();
+    const { pollingPlace, precinct } = await getFixtureSelection();
 
     const response = await POST(
       new Request("https://dev.example.org/api/public/applications", {
@@ -404,7 +406,7 @@ describe("POST /api/public/applications", () => {
         },
         body: JSON.stringify(
           buildBody({
-            districtId: district.id,
+            pollingPlaceId: pollingPlace.id,
             precinctId: precinct.id,
           }),
         ),
@@ -418,7 +420,7 @@ describe("POST /api/public/applications", () => {
   });
 
   it("returns validation errors without a client-side reCAPTCHA field error", async () => {
-    const { district, precinct } = await getFixtureSelection();
+    const { pollingPlace, precinct } = await getFixtureSelection();
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
 
@@ -431,7 +433,7 @@ describe("POST /api/public/applications", () => {
         },
         body: JSON.stringify(
           buildBody({
-            districtId: district.id,
+            pollingPlaceId: pollingPlace.id,
             precinctId: precinct.id,
             email: "not-an-email",
             recaptchaToken: "",

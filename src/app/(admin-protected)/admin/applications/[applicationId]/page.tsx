@@ -41,9 +41,8 @@ export default async function AdminApplicationDetailPage({
           </span>
           <h1>Okrsek {application.precinct.precinctNumber}</h1>
           <p>
-            {application.precinct.district.name} ·{" "}
-            {application.precinct.pollingPlaceName ??
-              application.precinct.pollingPlaceAddress}
+            {application.precinct.pollingPlace.name} ·{" "}
+            {application.precinct.pollingPlace.address}
           </p>
         </div>
         <Link className="ghost-button" href="/admin/applications">
@@ -88,8 +87,11 @@ export default async function AdminApplicationDetailPage({
               <dd>{formatDate(application.createdAt)}</dd>
             </div>
             <div>
-              <dt>Adresa volební místnosti</dt>
-              <dd>{application.precinct.pollingPlaceAddress}</dd>
+              <dt>Volební místo</dt>
+              <dd>
+                {application.precinct.pollingPlace.name},{" "}
+                {application.precinct.pollingPlace.address}
+              </dd>
             </div>
             <div>
               <dt>Uvolněno</dt>

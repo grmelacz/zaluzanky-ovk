@@ -67,12 +67,10 @@ function confirmationPayload() {
     precinct: {
       id: "cmc0ffeed0000000000000003",
       precinctNumber: "1",
-      pollingPlaceName: null,
-      pollingPlaceAddress: "Park 1",
-      district: {
+      pollingPlace: {
         id: "cmc0ffeed0000000000000004",
-        name: "Brno-střed",
-        slug: "brno-stred",
+        name: "ZŠ",
+        address: "Park 1",
       },
     },
   } as const;

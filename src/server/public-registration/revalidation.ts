@@ -1,6 +1,10 @@
 import { revalidatePath } from "next/cache";
 
-const PUBLIC_REGISTRATION_CACHE_PATHS = ["/", "/api/public/districts", "/api/public/precincts"];
+const PUBLIC_REGISTRATION_CACHE_PATHS = [
+  "/",
+  "/api/public/polling-places",
+  "/api/public/precincts",
+];
 
 export function revalidatePublicRegistrationViews(): void {
   if (process.env.NODE_ENV === "test") {

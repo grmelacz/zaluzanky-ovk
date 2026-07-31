@@ -1,6 +1,6 @@
 import type { Prisma, PrismaClient } from "../../generated/prisma/client";
 
-type BootstrapDbClient = Pick<PrismaClient, "election" | "district" | "precinct">;
+type BootstrapDbClient = Pick<PrismaClient, "election" | "pollingPlace" | "precinct">;
 
 export interface ElectionSeed {
   slug: string;
@@ -33,7 +33,7 @@ export interface BootstrapDatabaseOptions {
 
 export interface BootstrapDatabaseResult {
   electionId: string;
-  districtCount: number;
+  pollingPlaceCount: number;
   precinctCount: number;
 }
 
@@ -183,52 +183,40 @@ export async function seedBootstrapFixtures(
   electionId: string,
   districtSeeds: readonly DistrictSeed[] = LOCAL_BOOTSTRAP_FIXTURES,
 ) {
-  let districtCount = 0;
+  let pollingPlaceCount = 0;
   let precinctCount = 0;
 
   for (const districtSeed of districtSeeds) {
-    const district = await client.district.upsert({
-      where: {
-        electionId_slug: {
-          electionId,
-          slug: districtSeed.slug,
-        },
-      },
-      update: {
-        name: districtSeed.name,
-        externalId: districtSeed.externalId ?? null,
-      },
-      create: {
-        electionId,
-        slug: districtSeed.slug,
-        name: districtSeed.name,
-        externalId: districtSeed.externalId ?? null,
-      },
-      select: {
-        id: true,
-      },
-    });
-
-    districtCount += 1;
-
     for (const precinctSeed of districtSeed.precincts) {
+      const pollingPlace = await client.pollingPlace.upsert({
+        where: {
+          electionId_name_address: {
+            electionId,
+            name: precinctSeed.pollingPlaceName ?? "Volební místo",
+            address: precinctSeed.pollingPlaceAddress,
+          },
+        },
+        update: {},
+        create: {
+          electionId,
+          name: precinctSeed.pollingPlaceName ?? "Volební místo",
+          address: precinctSeed.pollingPlaceAddress,
+        },
+        select: { id: true },
+      });
       const sourcePayload = precinctSeed.sourcePayload;
 
       const updateData = {
-        districtId: district.id,
+        pollingPlaceId: pollingPlace.id,
         precinctNumber: precinctSeed.precinctNumber,
-        pollingPlaceName: precinctSeed.pollingPlaceName,
-        pollingPlaceAddress: precinctSeed.pollingPlaceAddress,
         sourceUpdatedAt: precinctSeed.sourceUpdatedAt ?? null,
         ...(sourcePayload === undefined ? {} : { sourcePayload }),
       };
 
       const createData = {
         electionId,
-        districtId: district.id,
+        pollingPlaceId: pollingPlace.id,
         precinctNumber: precinctSeed.precinctNumber,
-        pollingPlaceName: precinctSeed.pollingPlaceName,
-        pollingPlaceAddress: precinctSeed.pollingPlaceAddress,
         sourceDataset: precinctSeed.sourceDataset,
         sourceFeatureId: precinctSeed.sourceFeatureId,
         sourceUpdatedAt: precinctSeed.sourceUpdatedAt ?? null,
@@ -247,12 +235,13 @@ export async function seedBootstrapFixtures(
         create: createData,
       });
 
+      pollingPlaceCount += 1;
       precinctCount += 1;
     }
   }
 
   return {
-    districtCount,
+    pollingPlaceCount,
     precinctCount,
   };
 }
@@ -265,13 +254,13 @@ export async function bootstrapDatabase(
   const fixtureCounts = options.includeLocalFixtures
     ? await seedBootstrapFixtures(client, election.id)
     : {
-        districtCount: 0,
+        pollingPlaceCount: 0,
         precinctCount: 0,
       };
 
   return {
     electionId: election.id,
-    districtCount: fixtureCounts.districtCount,
+    pollingPlaceCount: fixtureCounts.pollingPlaceCount,
     precinctCount: fixtureCounts.precinctCount,
   };
 }

@@ -30,7 +30,8 @@ const applicantPayloadSchema = z.object({
   phoneNationalNumber: z.string().min(1),
   phoneE164: z.string().min(1),
   email: z.email(),
-  districtId: z.string().cuid(),
+  pollingPlaceId: z.string().min(1).optional(),
+  districtId: z.string().min(1).optional(),
   precinctId: z.string().cuid(),
   gdprConsent: z.literal(true),
 });
@@ -43,10 +44,10 @@ export interface AdminApplicationListItem {
   createdAt: Date;
   releasedAt: Date | null;
   precinctNumber: string;
-  pollingPlaceAddress: string;
-  district: {
+  pollingPlace: {
     id: string;
     name: string;
+    address: string;
   };
 }
 
@@ -56,7 +57,7 @@ export interface AdminApplicationListResult {
     name: string;
     year: number;
   } | null;
-  districts: Array<{ id: string; name: string }>;
+  pollingPlaces: Array<{ id: string; name: string; address: string }>;
   items: AdminApplicationListItem[];
   nextCursor: string | null;
   filters: AdminApplicationListInput;
@@ -72,11 +73,10 @@ export interface AdminApplicationDetail {
   precinct: {
     id: string;
     precinctNumber: string;
-    pollingPlaceName: string | null;
-    pollingPlaceAddress: string;
-    district: {
+    pollingPlace: {
       id: string;
       name: string;
+      address: string;
     };
   };
   applicant: ApplicantPayload;
@@ -86,9 +86,10 @@ export interface AdminApplicationStats {
   election: { id: string; name: string; year: number } | null;
   occupiedPrecincts: number;
   freePrecincts: number;
-  districts: Array<{
+  pollingPlaces: Array<{
     id: string;
     name: string;
+    address: string;
     occupiedPrecincts: number;
     freePrecincts: number;
     totalPrecincts: number;
@@ -127,15 +128,15 @@ export async function listAdminApplications(
     return emptyApplicationList(filters);
   }
 
-  const districts = await prisma.district.findMany({
+  const pollingPlaces = await prisma.pollingPlace.findMany({
     where: { electionId: election.id },
     orderBy: [{ name: "asc" }, { id: "asc" }],
-    select: { id: true, name: true },
+    select: { id: true, name: true, address: true },
   });
-  const districtId = districts.some(
-    (district) => district.id === filters.districtId,
+  const pollingPlaceId = pollingPlaces.some(
+    (pollingPlace) => pollingPlace.id === filters.pollingPlaceId,
   )
-    ? filters.districtId
+    ? filters.pollingPlaceId
     : undefined;
   const lookup = filters.lookup
     ? resolveLookupFilter(filters.lookup, env)
@@ -144,10 +145,10 @@ export async function listAdminApplications(
   if (lookup.error || (!parsed.success && input)) {
     return {
       election: { id: election.id, name: election.name, year: election.year },
-      districts,
+      pollingPlaces,
       items: [],
       nextCursor: null,
-      filters: { ...filters, districtId },
+      filters: { ...filters, pollingPlaceId },
       lookupError: lookup.error ?? "Neplatný filtr aplikací.",
     };
   }
@@ -156,10 +157,10 @@ export async function listAdminApplications(
   if (filters.cursor && !cursorId) {
     return {
       election: { id: election.id, name: election.name, year: election.year },
-      districts,
+      pollingPlaces,
       items: [],
       nextCursor: null,
-      filters: { ...filters, districtId },
+      filters: { ...filters, pollingPlaceId },
       lookupError: "Neplatný kurzor stránky.",
     };
   }
@@ -172,10 +173,10 @@ export async function listAdminApplications(
     if (!cursorApplication) {
       return {
         election: { id: election.id, name: election.name, year: election.year },
-        districts,
+        pollingPlaces,
         items: [],
         nextCursor: null,
-        filters: { ...filters, districtId },
+        filters: { ...filters, pollingPlaceId },
         lookupError: "Neplatný kurzor stránky.",
       };
     }
@@ -184,7 +185,7 @@ export async function listAdminApplications(
   const where: Prisma.ApplicationWhereInput = {
     electionId: election.id,
     ...(filters.status === "ALL" ? {} : { status: filters.status }),
-    ...(districtId ? { precinct: { districtId } } : {}),
+    ...(pollingPlaceId ? { precinct: { pollingPlaceId } } : {}),
     ...(lookup.filter
       ? {
           OR: lookup.filter.emailHash
@@ -206,8 +207,7 @@ export async function listAdminApplications(
       precinct: {
         select: {
           precinctNumber: true,
-          pollingPlaceAddress: true,
-          district: { select: { id: true, name: true } },
+          pollingPlace: { select: { id: true, name: true, address: true } },
         },
       },
     },
@@ -217,18 +217,17 @@ export async function listAdminApplications(
 
   return {
     election: { id: election.id, name: election.name, year: election.year },
-    districts,
+    pollingPlaces,
     items: pageRows.map((row) => ({
       id: row.id,
       status: row.status,
       createdAt: row.createdAt,
       releasedAt: row.releasedAt,
       precinctNumber: row.precinct.precinctNumber,
-      pollingPlaceAddress: row.precinct.pollingPlaceAddress,
-      district: row.precinct.district,
+      pollingPlace: row.precinct.pollingPlace,
     })),
     nextCursor: hasNextPage ? encodeCursor(pageRows.at(-1)!.id) : null,
-    filters: { ...filters, districtId },
+    filters: { ...filters, pollingPlaceId },
     lookupError: null,
   };
 }
@@ -264,9 +263,7 @@ export async function getAdminApplicationDetail(
         select: {
           id: true,
           precinctNumber: true,
-          pollingPlaceName: true,
-          pollingPlaceAddress: true,
-          district: { select: { id: true, name: true } },
+          pollingPlace: { select: { id: true, name: true, address: true } },
         },
       },
     },
@@ -412,16 +409,17 @@ export async function getAdminApplicationStats(
       election: null,
       occupiedPrecincts: 0,
       freePrecincts: 0,
-      districts: [],
+      pollingPlaces: [],
     };
   }
 
-  const districts = await prisma.district.findMany({
+  const pollingPlaces = await prisma.pollingPlace.findMany({
     where: { electionId: election.id },
     orderBy: [{ name: "asc" }, { id: "asc" }],
     select: {
       id: true,
       name: true,
+      address: true,
       precincts: {
         select: {
           applications: {
@@ -433,25 +431,26 @@ export async function getAdminApplicationStats(
       },
     },
   });
-  const districtStats = districts.map((district) => {
-    const occupiedPrecincts = district.precincts.filter(
+  const pollingPlaceStats = pollingPlaces.map((pollingPlace) => {
+    const occupiedPrecincts = pollingPlace.precincts.filter(
       (precinct) => precinct.applications.length > 0,
     ).length;
-    const totalPrecincts = district.precincts.length;
+    const totalPrecincts = pollingPlace.precincts.length;
     return {
-      id: district.id,
-      name: district.name,
+      id: pollingPlace.id,
+      name: pollingPlace.name,
+      address: pollingPlace.address,
       occupiedPrecincts,
       freePrecincts: totalPrecincts - occupiedPrecincts,
       totalPrecincts,
     };
   });
-  const occupiedPrecincts = districtStats.reduce(
-    (sum, district) => sum + district.occupiedPrecincts,
+  const occupiedPrecincts = pollingPlaceStats.reduce(
+    (sum, pollingPlace) => sum + pollingPlace.occupiedPrecincts,
     0,
   );
-  const totalPrecincts = districtStats.reduce(
-    (sum, district) => sum + district.totalPrecincts,
+  const totalPrecincts = pollingPlaceStats.reduce(
+    (sum, pollingPlace) => sum + pollingPlace.totalPrecincts,
     0,
   );
 
@@ -459,7 +458,7 @@ export async function getAdminApplicationStats(
     election: { id: election.id, name: election.name, year: election.year },
     occupiedPrecincts,
     freePrecincts: totalPrecincts - occupiedPrecincts,
-    districts: districtStats,
+    pollingPlaces: pollingPlaceStats,
   };
 }
 
@@ -468,7 +467,7 @@ function emptyApplicationList(
 ): AdminApplicationListResult {
   return {
     election: null,
-    districts: [],
+    pollingPlaces: [],
     items: [],
     nextCursor: null,
     filters,

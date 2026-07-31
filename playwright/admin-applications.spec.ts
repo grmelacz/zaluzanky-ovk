@@ -38,20 +38,19 @@ test.beforeAll(async () => {
       isDefault: true,
     },
   });
-  const district = await prisma.district.create({
+  const pollingPlace = await prisma.pollingPlace.create({
     data: {
       electionId: election.id,
-      name: "Brno-střed",
-      slug: `brno-stred-${runId}`,
+      name: "ZŠ",
+      address: `Park ${runId}`,
     },
   });
   const [occupiedPrecinct, freePrecinct] = await Promise.all([
     prisma.precinct.create({
       data: {
         electionId: election.id,
-        districtId: district.id,
+        pollingPlaceId: pollingPlace.id,
         precinctNumber: "1",
-        pollingPlaceAddress: "Park 1",
         sourceDataset: "playwright",
         sourceFeatureId: `occupied-${runId}`,
       },
@@ -59,9 +58,8 @@ test.beforeAll(async () => {
     prisma.precinct.create({
       data: {
         electionId: election.id,
-        districtId: district.id,
+        pollingPlaceId: pollingPlace.id,
         precinctNumber: "2",
-        pollingPlaceAddress: "Park 2",
         sourceDataset: "playwright",
         sourceFeatureId: `free-${runId}`,
       },
@@ -77,7 +75,7 @@ test.beforeAll(async () => {
       phoneNationalNumber: "777888999",
       phoneE164: "+420777888999",
       email: applicantEmail,
-      districtId: district.id,
+      pollingPlaceId: pollingPlace.id,
       precinctId: occupiedPrecinct.id,
       gdprConsent: true,
     },

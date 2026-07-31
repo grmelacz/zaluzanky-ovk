@@ -29,7 +29,7 @@ export default async function AdminApplicationsPage({
   const params = await searchParams;
   const applications = await listAdminApplications({
     status: firstValue(params.status),
-    districtId: firstValue(params.districtId),
+    pollingPlaceId: firstValue(params.pollingPlaceId),
     lookup: firstValue(params.lookup),
     cursor: firstValue(params.cursor),
   });
@@ -63,12 +63,12 @@ export default async function AdminApplicationsPage({
             </select>
           </label>
           <label>
-            Městská část
-            <select defaultValue={filters.districtId ?? ""} name="districtId">
-              <option value="">Všechny městské části</option>
-              {applications.districts.map((district) => (
-                <option key={district.id} value={district.id}>
-                  {district.name}
+            Volební místo
+            <select defaultValue={filters.pollingPlaceId ?? ""} name="pollingPlaceId">
+              <option value="">Všechna volební místa</option>
+              {applications.pollingPlaces.map((pollingPlace) => (
+                <option key={pollingPlace.id} value={pollingPlace.id}>
+                  {pollingPlace.name} — {pollingPlace.address}
                 </option>
               ))}
             </select>
@@ -96,8 +96,8 @@ export default async function AdminApplicationsPage({
             <thead>
               <tr>
                 <th>Stav</th>
-                <th>Městská část</th>
-                <th>Okrsek</th>
+                <th>Volební místo</th>
+                <th>Volební okrsek</th>
                 <th>Vytvořeno</th>
                 <th>Uvolněno</th>
                 <th>Detail</th>
@@ -113,11 +113,13 @@ export default async function AdminApplicationsPage({
                       {application.status === "ACTIVE" ? "Aktivní" : "Uvolněná"}
                     </span>
                   </td>
-                  <td>{application.district.name}</td>
+                  <td>
+                    {application.pollingPlace.name}
+                    <br />
+                    <small>{application.pollingPlace.address}</small>
+                  </td>
                   <td>
                     {application.precinctNumber}
-                    <br />
-                    <small>{application.pollingPlaceAddress}</small>
                   </td>
                   <td>{formatDate(application.createdAt)}</td>
                   <td>{formatDate(application.releasedAt)}</td>
@@ -145,8 +147,8 @@ export default async function AdminApplicationsPage({
               className="ghost-button"
               href={`/admin/applications?${new URLSearchParams({
                 ...(filters.status !== "ALL" ? { status: filters.status } : {}),
-                ...(filters.districtId
-                  ? { districtId: filters.districtId }
+                ...(filters.pollingPlaceId
+                  ? { pollingPlaceId: filters.pollingPlaceId }
                   : {}),
                 ...(filters.lookup ? { lookup: filters.lookup } : {}),
                 cursor: applications.nextCursor,

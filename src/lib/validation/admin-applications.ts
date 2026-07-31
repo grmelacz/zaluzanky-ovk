@@ -11,9 +11,9 @@ export const adminApplicationStatusSchema = z.enum([
 
 export const adminApplicationListSchema = z.object({
   status: adminApplicationStatusSchema.default("ALL"),
-  districtId: z.preprocess(
+  pollingPlaceId: z.preprocess(
     (value) => (value === "" ? undefined : value),
-    z.string().cuid().optional(),
+    z.string().min(1).optional(),
   ),
   lookup: z.preprocess(
     (value) => (value === "" ? undefined : value),

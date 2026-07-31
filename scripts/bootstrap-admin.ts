@@ -44,7 +44,7 @@ async function main() {
   });
 
   console.info(
-    `Bootstrap ready: election=${bootstrapResult.electionId} districts=${bootstrapResult.districtCount} precincts=${bootstrapResult.precinctCount}`,
+    `Bootstrap ready: election=${bootstrapResult.electionId} pollingPlaces=${bootstrapResult.pollingPlaceCount} precincts=${bootstrapResult.precinctCount}`,
   );
   console.info(`Admin ready: ${admin.email} (${admin.id})`);
 }

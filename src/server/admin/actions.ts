@@ -6,6 +6,7 @@ import { createAdminUser } from "@/server/admin/users";
 import { releaseAdminApplication } from "@/server/admin/applications";
 import { getActiveAdminSession } from "@/server/auth/active-admin";
 import { revalidatePublicRegistrationViews } from "@/server/public-registration/revalidation";
+import { runBrnoPrecinctImport } from "@/server/imports/brno-precinct-import";
 import {
   ADMIN_LOGIN_INVALID_MESSAGE,
   ADMIN_USER_CREATE_SUCCESS_MESSAGE,
@@ -97,4 +98,17 @@ export async function releaseApplicationAction(
     status: "success",
     message: "Aplikace byla uvolněna a okrsek je znovu volný.",
   };
+}
+
+export async function triggerBrnoImportAction(): Promise<{ ok: boolean; message: string }> {
+  const activeAdminSession = await getActiveAdminSession();
+  if (!activeAdminSession) return { ok: false, message: ADMIN_LOGIN_INVALID_MESSAGE };
+  const result = await runBrnoPrecinctImport({ actorAdminId: activeAdminSession.admin.id });
+  if (result.ok) {
+    revalidatePublicRegistrationViews();
+    revalidatePath("/admin"); revalidatePath("/admin/applications"); revalidatePath("/admin/imports");
+    return { ok: true, message: "Import okrsků byl dokončen." };
+  }
+  revalidatePath("/admin/imports");
+  return { ok: false, message: result.code === "import_in_progress" ? "Import už právě běží." : "Import se nepodařilo dokončit. Otevři report běhu." };
 }

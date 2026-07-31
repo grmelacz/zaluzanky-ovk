@@ -18,7 +18,7 @@ export interface PublicApplicationInput {
   phoneCountryCode: PublicPhoneCountryCode;
   phoneNationalNumber: string;
   email: string;
-  districtId: string;
+  pollingPlaceId: string;
   precinctId: string;
   gdprConsent: boolean;
   recaptchaToken: string;
@@ -32,7 +32,7 @@ export interface PublicApplicationClientInput {
   phoneCountryCode: PublicPhoneCountryCode;
   phoneNationalNumber: string;
   email: string;
-  districtId: string;
+  pollingPlaceId: string;
   precinctId: string;
   gdprConsent: boolean;
 }
@@ -45,7 +45,7 @@ const basePublicApplicationSchema = z.object({
   phoneCountryCode: phoneCountryCodeSchema,
   phoneNationalNumber: z.string().trim().min(3, "Zadej telefonní číslo."),
   email: z.string().trim().toLowerCase().email("Zadej platnou e-mailovou adresu."),
-  districtId: z.string().trim().min(1, "Vyber obvod."),
+  pollingPlaceId: z.string().trim().min(1, "Vyber volební místo."),
   precinctId: z.string().trim().min(1, "Vyber okrsek."),
   gdprConsent: z.boolean().refine((value) => value, {
     message: "Potvrď souhlas se zpracováním údajů.",
@@ -97,7 +97,7 @@ export const EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS: PublicApplicationFieldErrors
   phoneCountryCode: undefined,
   phoneNationalNumber: undefined,
   email: undefined,
-  districtId: undefined,
+  pollingPlaceId: undefined,
   precinctId: undefined,
   gdprConsent: undefined,
   recaptchaToken: undefined,

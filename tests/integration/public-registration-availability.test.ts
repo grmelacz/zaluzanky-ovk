@@ -3,7 +3,7 @@ import "dotenv/config";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import {
   getPublicRegistrationReadModel,
-  listAvailableDistricts,
+  listAvailablePollingPlaces,
   listAvailablePrecincts,
 } from "@/server/public-registration/availability";
 import { getPrismaClient } from "@/server/db/client";
@@ -22,19 +22,15 @@ async function cleanup() {
 
 async function seedPrecinct(args: {
   electionId: string;
-  districtId: string;
+  pollingPlaceId: string;
   precinctNumber: string;
-  pollingPlaceName: string | null;
-  pollingPlaceAddress: string;
   sourceFeatureId: string;
 }) {
   return prisma.precinct.create({
     data: {
       electionId: args.electionId,
-      districtId: args.districtId,
+      pollingPlaceId: args.pollingPlaceId,
       precinctNumber: args.precinctNumber,
-      pollingPlaceName: args.pollingPlaceName,
-      pollingPlaceAddress: args.pollingPlaceAddress,
       sourceDataset: "integration-test",
       sourceFeatureId: args.sourceFeatureId,
     },
@@ -78,7 +74,7 @@ afterAll(async () => {
 });
 
 describe("public registration availability", () => {
-  it("filters districts and precincts by active applications only", async () => {
+  it("filters pollingPlaces and precincts by active applications only", async () => {
     const election = await prisma.election.create({
       data: {
         slug: electionSlug,
@@ -91,22 +87,22 @@ describe("public registration availability", () => {
       },
     });
 
-    const availableDistrict = await prisma.district.create({
+    const availablePollingPlace = await prisma.pollingPlace.create({
       data: {
         electionId: election.id,
-        slug: "brno-stred",
-        name: "Brno-střed",
+        name: "Testovací škola",
+        address: "U Testu 1, Brno",
       },
       select: {
         id: true,
       },
     });
 
-    const occupiedDistrict = await prisma.district.create({
+    const occupiedPollingPlace = await prisma.pollingPlace.create({
       data: {
         electionId: election.id,
-        slug: "brno-sever",
-        name: "Brno-sever",
+        name: "Testovací gymnázium",
+        address: "U Testu 3, Brno",
       },
       select: {
         id: true,
@@ -115,26 +111,20 @@ describe("public registration availability", () => {
 
     const precinct1001 = await seedPrecinct({
       electionId: election.id,
-      districtId: availableDistrict.id,
+      pollingPlaceId: availablePollingPlace.id,
       precinctNumber: "1001",
-      pollingPlaceName: "Testovací škola",
-      pollingPlaceAddress: "U Testu 1, Brno",
       sourceFeatureId: "available-1001",
     });
     const precinct1002 = await seedPrecinct({
       electionId: election.id,
-      districtId: availableDistrict.id,
+      pollingPlaceId: availablePollingPlace.id,
       precinctNumber: "1002",
-      pollingPlaceName: null,
-      pollingPlaceAddress: "U Testu 2, Brno",
       sourceFeatureId: "available-1002",
     });
     const precinct2001 = await seedPrecinct({
       electionId: election.id,
-      districtId: occupiedDistrict.id,
+      pollingPlaceId: occupiedPollingPlace.id,
       precinctNumber: "2001",
-      pollingPlaceName: "Testovací gymnázium",
-      pollingPlaceAddress: "U Testu 3, Brno",
       sourceFeatureId: "occupied-2001",
     });
 
@@ -151,19 +141,19 @@ describe("public registration availability", () => {
       phoneHash: "phone-2001",
     });
 
-    const districts = await listAvailableDistricts(prisma, election.id);
-    expect(districts).toHaveLength(1);
-    expect(districts[0]?.id).toBe(availableDistrict.id);
-    expect(districts[0]?.availablePrecinctCount).toBe(1);
+    const pollingPlaces = await listAvailablePollingPlaces(prisma, election.id);
+    expect(pollingPlaces).toHaveLength(1);
+    expect(pollingPlaces[0]?.id).toBe(availablePollingPlace.id);
+    expect(pollingPlaces[0]?.availablePrecinctCount).toBe(1);
 
-    const precincts = await listAvailablePrecincts(prisma, election.id, availableDistrict.id);
+    const precincts = await listAvailablePrecincts(prisma, election.id, availablePollingPlace.id);
     expect(precincts).toHaveLength(1);
     expect(precincts[0]?.id).toBe(precinct1002.id);
-    expect(precincts[0]?.pollingPlaceAddress).toBe("U Testu 2, Brno");
+    expect(precincts[0]?.precinctNumber).toBe("1002");
 
     const readModel = await getPublicRegistrationReadModel(prisma);
     expect(readModel.election?.id).toBe(election.id);
-    expect(readModel.selectedDistrictId).toBe(availableDistrict.id);
+    expect(readModel.selectedPollingPlaceId).toBe(availablePollingPlace.id);
     expect(readModel.selectedPrecinctId).toBe(precinct1002.id);
     expect(readModel.selectedPrecinct?.precinctNumber).toBe("1002");
   });
@@ -181,11 +171,11 @@ describe("public registration availability", () => {
       },
     });
 
-    const district = await prisma.district.create({
+    const pollingPlace = await prisma.pollingPlace.create({
       data: {
         electionId: election.id,
-        slug: "plny-obvod",
-        name: "Plny obvod",
+        name: "Obsazena skola",
+        address: "U Testu 30, Brno",
       },
       select: {
         id: true,
@@ -194,10 +184,8 @@ describe("public registration availability", () => {
 
     const precinct = await seedPrecinct({
       electionId: election.id,
-      districtId: district.id,
+      pollingPlaceId: pollingPlace.id,
       precinctNumber: "3001",
-      pollingPlaceName: "Obsazena skola",
-      pollingPlaceAddress: "U Testu 30, Brno",
       sourceFeatureId: "full-3001",
     });
 
@@ -208,16 +196,16 @@ describe("public registration availability", () => {
       phoneHash: "phone-full-3001",
     });
 
-    const districts = await listAvailableDistricts(prisma, election.id);
-    expect(districts).toEqual([]);
+    const pollingPlaces = await listAvailablePollingPlaces(prisma, election.id);
+    expect(pollingPlaces).toEqual([]);
 
-    const precincts = await listAvailablePrecincts(prisma, election.id, district.id);
+    const precincts = await listAvailablePrecincts(prisma, election.id, pollingPlace.id);
     expect(precincts).toEqual([]);
 
     const readModel = await getPublicRegistrationReadModel(prisma);
     expect(readModel.election?.id).toBe(election.id);
-    expect(readModel.districts).toEqual([]);
-    expect(readModel.selectedDistrictId).toBeNull();
+    expect(readModel.pollingPlaces).toEqual([]);
+    expect(readModel.selectedPollingPlaceId).toBeNull();
     expect(readModel.selectedPrecinctId).toBeNull();
     expect(readModel.selectedPrecinct).toBeNull();
   });

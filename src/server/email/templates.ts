@@ -66,8 +66,8 @@ function confirmationText(
     `Dobrý den, ${payload.applicant.firstName} ${payload.applicant.lastName},`,
     "",
     `potvrzujeme přijetí registrace pro ${payload.election.name} ${payload.election.year}.`,
-    `Okrsek: ${payload.precinct.precinctNumber} (${payload.precinct.district.name})`,
-    `Volební místnost: ${payload.precinct.pollingPlaceAddress}`,
+    `Volební okrsek: ${payload.precinct.precinctNumber}`,
+    `Volební místo: ${payload.precinct.pollingPlace.name}, ${payload.precinct.pollingPlace.address}`,
     "",
     "Hnutí Za Lužánky",
   ].join("\n");
@@ -87,8 +87,8 @@ function adminNotificationText(
     `Adresa: ${payload.applicant.residenceAddress}`,
     `E-mail: ${payload.applicant.email}`,
     `Telefon: ${payload.applicant.phoneE164}`,
-    `Okrsek: ${payload.precinct.precinctNumber} (${payload.precinct.district.name})`,
-    `Volební místnost: ${payload.precinct.pollingPlaceAddress}`,
+    `Volební okrsek: ${payload.precinct.precinctNumber}`,
+    `Volební místo: ${payload.precinct.pollingPlace.name}, ${payload.precinct.pollingPlace.address}`,
   ].join("\n");
 }
 
@@ -98,7 +98,7 @@ function confirmationHtml(
     { kind: typeof PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY }
   >,
 ): string {
-  return `<p>Dobrý den, ${escapeHtml(payload.applicant.firstName)} ${escapeHtml(payload.applicant.lastName)},</p><p>potvrzujeme přijetí registrace pro ${escapeHtml(payload.election.name)} ${payload.election.year}.</p><ul><li>Okrsek: ${escapeHtml(payload.precinct.precinctNumber)} (${escapeHtml(payload.precinct.district.name)})</li><li>Volební místnost: ${escapeHtml(payload.precinct.pollingPlaceAddress)}</li></ul><p>Hnutí Za Lužánky</p>`;
+  return `<p>Dobrý den, ${escapeHtml(payload.applicant.firstName)} ${escapeHtml(payload.applicant.lastName)},</p><p>potvrzujeme přijetí registrace pro ${escapeHtml(payload.election.name)} ${payload.election.year}.</p><ul><li>Volební okrsek: ${escapeHtml(payload.precinct.precinctNumber)}</li><li>Volební místo: ${escapeHtml(payload.precinct.pollingPlace.name)}, ${escapeHtml(payload.precinct.pollingPlace.address)}</li></ul><p>Hnutí Za Lužánky</p>`;
 }
 
 function adminNotificationHtml(
@@ -107,7 +107,7 @@ function adminNotificationHtml(
     { kind: typeof PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY }
   >,
 ): string {
-  return `<p>Nová registrace do okrskové volební komise.</p><dl><dt>Jméno</dt><dd>${escapeHtml(payload.applicant.firstName)} ${escapeHtml(payload.applicant.lastName)}</dd><dt>Datum narození</dt><dd>${escapeHtml(payload.applicant.dateOfBirth)}</dd><dt>Adresa</dt><dd>${escapeHtml(payload.applicant.residenceAddress)}</dd><dt>E-mail</dt><dd>${escapeHtml(payload.applicant.email)}</dd><dt>Telefon</dt><dd>${escapeHtml(payload.applicant.phoneE164)}</dd><dt>Okrsek</dt><dd>${escapeHtml(payload.precinct.precinctNumber)} (${escapeHtml(payload.precinct.district.name)})</dd><dt>Volební místnost</dt><dd>${escapeHtml(payload.precinct.pollingPlaceAddress)}</dd></dl>`;
+  return `<p>Nová registrace do okrskové volební komise.</p><dl><dt>Jméno</dt><dd>${escapeHtml(payload.applicant.firstName)} ${escapeHtml(payload.applicant.lastName)}</dd><dt>Datum narození</dt><dd>${escapeHtml(payload.applicant.dateOfBirth)}</dd><dt>Adresa</dt><dd>${escapeHtml(payload.applicant.residenceAddress)}</dd><dt>E-mail</dt><dd>${escapeHtml(payload.applicant.email)}</dd><dt>Telefon</dt><dd>${escapeHtml(payload.applicant.phoneE164)}</dd><dt>Volební okrsek</dt><dd>${escapeHtml(payload.precinct.precinctNumber)}</dd><dt>Volební místo</dt><dd>${escapeHtml(payload.precinct.pollingPlace.name)}, ${escapeHtml(payload.precinct.pollingPlace.address)}</dd></dl>`;
 }
 
 function senderDomain(address: string): string {

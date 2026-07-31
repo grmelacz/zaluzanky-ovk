@@ -41,7 +41,7 @@ test("public landing page renders the registration form and live availability", 
   await page.goto("/");
 
   await expect(page.getByRole("heading", { name: /vyber si volný obvod/i })).toBeVisible();
-  const districtSelect = page.locator('select[name="districtId"]');
+  const pollingPlaceSelect = page.locator('select[name="pollingPlaceId"]');
   const precinctSelect = page.locator('select[name="precinctId"]');
   const birthDateInput = page.locator('input[name="dateOfBirth"]');
   const phoneCountrySelect = page.locator('select[name="phoneCountryCode"]');
@@ -52,7 +52,7 @@ test("public landing page renders the registration form and live availability", 
   const emailInput = page.locator('input[name="email"]');
   const summaryCard = page.locator(".registration-summary-card");
 
-  await expect(districtSelect).toBeVisible();
+  await expect(pollingPlaceSelect).toBeVisible();
   await expect(precinctSelect).toBeVisible();
   await expect(birthDateInput).toHaveAttribute("type", "text");
   await expect(phoneCountrySelect).toBeVisible();
@@ -75,13 +75,13 @@ test("public landing page renders the registration form and live availability", 
   expect(Math.abs((birthDateFieldBox?.height ?? 0) - (emailFieldBox?.height ?? 0))).toBeLessThanOrEqual(1);
   expect(Math.abs((birthDateInputBox?.y ?? 0) - (emailInputBox?.y ?? 0))).toBeLessThanOrEqual(1);
 
-  const districtOptions = page.locator('select[name="districtId"] option');
-  await expect.poll(async () => await districtOptions.count()).toBeGreaterThan(0);
-  const districtCount = await districtOptions.count();
-  expect(districtCount).toBeGreaterThan(0);
+  const pollingPlaceOptions = page.locator('select[name="pollingPlaceId"] option');
+  await expect.poll(async () => await pollingPlaceOptions.count()).toBeGreaterThan(0);
+  const pollingPlaceCount = await pollingPlaceOptions.count();
+  expect(pollingPlaceCount).toBeGreaterThan(0);
 
-  const districtValue = await districtOptions.nth(0).getAttribute("value");
-  await districtSelect.selectOption(districtValue ?? "");
+  const pollingPlaceValue = await pollingPlaceOptions.nth(0).getAttribute("value");
+  await pollingPlaceSelect.selectOption(pollingPlaceValue ?? "");
 
   const precinctOptions = page.locator('select[name="precinctId"] option');
   await expect.poll(async () => await precinctOptions.count()).toBeGreaterThan(0);

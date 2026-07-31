@@ -46,34 +46,31 @@ model Election {
   isDefault    Boolean       @default(false)
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
-  districts    District[]
+  pollingPlaces PollingPlace[]
   precincts    Precinct[]
   applications Application[]
   importRuns   ImportRun[]
 }
 
-model District {
+model PollingPlace {
   id         String     @id @default(cuid())
   electionId String
   name       String
-  slug       String
-  externalId String?
+  address    String
   createdAt  DateTime   @default(now())
   updatedAt  DateTime   @updatedAt
   election   Election   @relation(fields: [electionId], references: [id], onDelete: Cascade)
   precincts  Precinct[]
 
-  @@unique([electionId, slug])
-  @@unique([electionId, name])
+  @@unique([electionId, name, address])
+  @@index([electionId, name])
 }
 
 model Precinct {
   id                  String        @id @default(cuid())
   electionId          String
-  districtId          String
+  pollingPlaceId      String
   precinctNumber      String
-  pollingPlaceName    String?
-  pollingPlaceAddress String
   sourceDataset       String
   sourceFeatureId     String
   sourceUpdatedAt     DateTime?
@@ -81,13 +78,13 @@ model Precinct {
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
   election            Election      @relation(fields: [electionId], references: [id], onDelete: Cascade)
-  district            District      @relation(fields: [districtId], references: [id], onDelete: Restrict)
+  pollingPlace        PollingPlace  @relation(fields: [pollingPlaceId], references: [id], onDelete: Restrict)
   applications        Application[]
 
   @@unique([electionId, precinctNumber])
   @@unique([electionId, sourceDataset, sourceFeatureId])
-  @@index([districtId, precinctNumber])
-  @@index([electionId, districtId])
+  @@index([pollingPlaceId, precinctNumber])
+  @@index([electionId, pollingPlaceId])
 }
 
 model AdminUser {
@@ -141,6 +138,7 @@ model ImportRun {
   summaryJson       Json?
   conflictReportJson Json?
   errorMessage      String?
+  errorCode         String?
   startedAt         DateTime?
   finishedAt        DateTime?
   createdAt         DateTime        @default(now())

@@ -9,8 +9,8 @@ export const revalidate = 0;
 export default async function HomePage() {
   const env = getServerEnv();
   const readModel = await getPublicRegistrationReadModel();
-  const availablePrecinctCount = readModel.districts.reduce(
-    (sum, district) => sum + district.availablePrecinctCount,
+  const availablePrecinctCount = readModel.pollingPlaces.reduce(
+    (sum, pollingPlace) => sum + pollingPlace.availablePrecinctCount,
     0,
   );
 
@@ -29,9 +29,9 @@ export default async function HomePage() {
       <section className="registration-hero">
         <article className="panel hero-copy">
           <span className="eyebrow">Veřejná registrace</span>
-          <h1>Vyber si volný obvod, dokonči registraci a hned vidíš dostupnost podle aktivních rezervací.</h1>
+          <h1>Vyber si volební místo a volný okrsek, potom dokonči registraci.</h1>
           <p>
-            Tohle je veřejná registrační cesta pro OVK 2026. Nabízí jen volné obvody a okrsky,
+            Tohle je veřejná registrační cesta pro OVK 2026. Nabízí jen volební místa s volnými okrsky,
             počítá dostupnost z aktivních aplikací v databázi, používá reCAPTCHA Enterprise
             checkbox ověření při odeslání a po úspěchu vrací transakční potvrzení.
           </p>
@@ -48,8 +48,8 @@ export default async function HomePage() {
         <aside className="panel hero-side">
           <div className="meta-strip">
             <div className="meta-pill">
-              <strong>{readModel.districts.length}</strong>
-              <span>volných obvodů</span>
+              <strong>{readModel.pollingPlaces.length}</strong>
+              <span>volebních míst</span>
             </div>
             <div className="meta-pill">
               <strong>{availablePrecinctCount}</strong>
@@ -71,11 +71,11 @@ export default async function HomePage() {
       <div id="registrace" />
       {readModel.election ? (
         <PublicRegistrationForm
-          districts={readModel.districts}
+          pollingPlaces={readModel.pollingPlaces}
           electionName={readModel.election.name}
           electionYear={readModel.election.year}
           recaptchaSiteKey={env.RECAPTCHA_SITE_KEY}
-          initialDistrictId={readModel.selectedDistrictId}
+          initialPollingPlaceId={readModel.selectedPollingPlaceId}
           initialPrecincts={readModel.precincts}
           initialSelectedPrecinctId={readModel.selectedPrecinctId}
         />
@@ -84,7 +84,7 @@ export default async function HomePage() {
           <span className="eyebrow">Chybí data</span>
           <h2>Pro veřejnou registraci zatím není založený žádný volební cyklus.</h2>
           <p>
-            Spusť bootstrap databáze a vlož výchozí election s district/precinct fixturey, aby se
+            Spusť bootstrap databáze a vlož výchozí volební místa a okrsky, aby se
             public read model mohl vykreslit.
           </p>
         </section>
@@ -93,13 +93,13 @@ export default async function HomePage() {
       <section className="section" id="dostupnost">
         <h2>Dostupnost okrsků</h2>
         <p>
-          Obvody i okrsky se počítají z aktuálních aplikací. Tady není žádný ruční status flag,
+          Volební místa i okrsky se počítají z aktuálních aplikací. Tady není žádný ruční status flag,
           který by se dal rozjet do bordelu.
         </p>
         <div className="kpi-grid">
           <article className="panel kpi-card">
-            <span>Aktivní obvody</span>
-            <strong>{readModel.districts.length}</strong>
+            <span>Volební místa</span>
+            <strong>{readModel.pollingPlaces.length}</strong>
           </article>
           <article className="panel kpi-card">
             <span>Aktivní okrsky</span>
