@@ -64,7 +64,7 @@ Use [docs/remote-development.md](/home/developer/Documents/codex-projects/zaluza
 6. `ssh ovk-dev`
 7. `cd /srv/ovk-dev/zaluzanky-ovk`
 8. Run remote repo commands through `./scripts/pnpm ...` so Corepack-backed hosts work without a global `pnpm` shim.
-9. Start or reattach the app in `tmux`.
+9. Start the complete remote development stack with `./scripts/pnpm dev:stack`. It starts PostgreSQL, applies committed migrations, and maintains attachable `ovk-web` and `ovk-worker` tmux sessions.
 10. Open `http://dev.example.org:3001`.
 
 ## Common remote commands
@@ -76,6 +76,10 @@ Use [docs/remote-development.md](/home/developer/Documents/codex-projects/zaluza
 ./scripts/run-playwright-container.sh deterministic
 ./scripts/run-playwright-container.sh recaptcha-smoke
 ./scripts/pnpm worker
+./scripts/pnpm dev:stack
+./scripts/pnpm dev:stack status
+./scripts/pnpm dev:stack attach web
+./scripts/pnpm dev:stack attach worker
 ./scripts/pnpm secrets:generate
 ./scripts/pnpm bootstrap:db --fixtures
 ./scripts/pnpm bootstrap:admin --email admin@za-luzanky.cz --password 'replace-me-now'
