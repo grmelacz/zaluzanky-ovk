@@ -91,6 +91,7 @@ describe("public registration availability", () => {
       data: {
         electionId: election.id,
         name: "Testovací škola",
+        cityQuarterId: (await prisma.cityQuarter.create({ data: { electionId: election.id, name: "Test", normalizedKey: "test" } })).id,
         address: "U Testu 1, Brno",
       },
       select: {
@@ -102,6 +103,7 @@ describe("public registration availability", () => {
       data: {
         electionId: election.id,
         name: "Testovací gymnázium",
+        cityQuarterId: (await prisma.cityQuarter.create({ data: { electionId: election.id, name: "Test 2", normalizedKey: "test-2" } })).id,
         address: "U Testu 3, Brno",
       },
       select: {
@@ -175,6 +177,7 @@ describe("public registration availability", () => {
       data: {
         electionId: election.id,
         name: "Obsazena skola",
+        cityQuarterId: (await prisma.cityQuarter.create({ data: { electionId: election.id, name: "Obsazeno", normalizedKey: "obsazeno" } })).id,
         address: "U Testu 30, Brno",
       },
       select: {

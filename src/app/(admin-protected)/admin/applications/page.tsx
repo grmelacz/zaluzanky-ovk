@@ -30,6 +30,7 @@ export default async function AdminApplicationsPage({
   const applications = await listAdminApplications({
     status: firstValue(params.status),
     pollingPlaceId: firstValue(params.pollingPlaceId),
+    cityQuarterId: firstValue(params.cityQuarterId),
     lookup: firstValue(params.lookup),
     cursor: firstValue(params.cursor),
   });
@@ -63,10 +64,19 @@ export default async function AdminApplicationsPage({
             </select>
           </label>
           <label>
+            Městská čtvrť
+            <select defaultValue={filters.cityQuarterId ?? ""} name="cityQuarterId">
+              <option value="">Všechny městské čtvrti</option>
+              {applications.cityQuarters.map((quarter) => (
+                <option key={quarter.id} value={quarter.id}>{quarter.name}</option>
+              ))}
+            </select>
+          </label>
+          <label>
             Volební místo
             <select defaultValue={filters.pollingPlaceId ?? ""} name="pollingPlaceId">
               <option value="">Všechna volební místa</option>
-              {applications.pollingPlaces.map((pollingPlace) => (
+              {applications.pollingPlaces.filter((pollingPlace) => !filters.cityQuarterId || pollingPlace.cityQuarterId === filters.cityQuarterId).map((pollingPlace) => (
                 <option key={pollingPlace.id} value={pollingPlace.id}>
                   {pollingPlace.name} — {pollingPlace.address}
                 </option>
@@ -96,6 +106,7 @@ export default async function AdminApplicationsPage({
             <thead>
               <tr>
                 <th>Stav</th>
+                <th>Městská čtvrť</th>
                 <th>Volební místo</th>
                 <th>Volební okrsek</th>
                 <th>Vytvořeno</th>
@@ -113,6 +124,7 @@ export default async function AdminApplicationsPage({
                       {application.status === "ACTIVE" ? "Aktivní" : "Uvolněná"}
                     </span>
                   </td>
+                  <td>{application.pollingPlace.cityQuarter.name}</td>
                   <td>
                     {application.pollingPlace.name}
                     <br />
@@ -135,7 +147,7 @@ export default async function AdminApplicationsPage({
               ))}
               {applications.items.length === 0 ? (
                 <tr>
-                  <td colSpan={6}>Tomuto filtru neodpovídá žádná aplikace.</td>
+                  <td colSpan={7}>Tomuto filtru neodpovídá žádná aplikace.</td>
                 </tr>
               ) : null}
             </tbody>
@@ -150,6 +162,7 @@ export default async function AdminApplicationsPage({
                 ...(filters.pollingPlaceId
                   ? { pollingPlaceId: filters.pollingPlaceId }
                   : {}),
+                ...(filters.cityQuarterId ? { cityQuarterId: filters.cityQuarterId } : {}),
                 ...(filters.lookup ? { lookup: filters.lookup } : {}),
                 cursor: applications.nextCursor,
               }).toString()}`}

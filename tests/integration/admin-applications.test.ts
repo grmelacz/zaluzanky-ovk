@@ -135,8 +135,9 @@ beforeEach(async () => {
   });
   electionId = election.id;
   otherElectionId = otherElection.id;
+  const cityQuarterId = (await prisma.cityQuarter.create({ data: { electionId, name: "Test", normalizedKey: "test" } })).id;
   const pollingPlace = await prisma.pollingPlace.create({
-    data: { electionId, name: "ZŠ", address: "Park 1" },
+    data: { electionId, name: "ZŠ", address: "Park 1", cityQuarterId },
   });
   pollingPlaceId = pollingPlace.id;
   const [precinct, otherPrecinct] = await Promise.all([
@@ -190,7 +191,7 @@ describe("admin applications workflow", () => {
       precinctId: otherPrecinctId,
     });
     const otherPollingPlace = await prisma.pollingPlace.create({
-      data: { electionId: otherElectionId, name: "Other", address: "Other" },
+      data: { electionId: otherElectionId, name: "Other", address: "Other", cityQuarterId: (await prisma.cityQuarter.create({ data: { electionId: otherElectionId, name: "Other", normalizedKey: "other" } })).id },
     });
     const otherPrecinct = await prisma.precinct.create({
       data: {

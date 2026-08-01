@@ -10,8 +10,8 @@ const adminEmail = "phase7-import-admin@example.com";
 let electionId: string;
 let adminId: string;
 const snapshot = (address = "Křenová 1"): BrnoSourcePrecinct[] => [
-  { sourceFeatureId: "100", precinctNumber: "3005", pollingPlaceName: "ZŠ", pollingPlaceAddress: address, sourceUpdatedAt: new Date("2026-07-01T00:00:00Z"), sourcePayload: { objectid: "100", vok: "7", voc: "3005", nazev: "ZŠ", adr: address, datum_aktualizace: "2026-07-01T00:00:00.000Z" } },
-  { sourceFeatureId: "101", precinctNumber: "3006", pollingPlaceName: "ZŠ", pollingPlaceAddress: address, sourceUpdatedAt: new Date("2026-07-01T00:00:00Z"), sourcePayload: { objectid: "101", vok: "8", voc: "3006", nazev: "ZŠ", adr: address, datum_aktualizace: "2026-07-01T00:00:00.000Z" } },
+  { sourceFeatureId: "100", precinctNumber: "3005", pollingPlaceName: "ZŠ", pollingPlaceAddress: address, cityQuarterName: "Trnitá", cityQuarterNormalizedKey: "trnitá", sourceUpdatedAt: new Date("2026-07-01T00:00:00Z"), sourcePayload: { objectid: "100", vok: "7", voc: "3005", nazev: "ZŠ", adr: address, datum_aktualizace: "2026-07-01T00:00:00.000Z" } },
+  { sourceFeatureId: "101", precinctNumber: "3006", pollingPlaceName: "ZŠ", pollingPlaceAddress: address, cityQuarterName: "Trnitá", cityQuarterNormalizedKey: "trnitá", sourceUpdatedAt: new Date("2026-07-01T00:00:00Z"), sourcePayload: { objectid: "101", vok: "8", voc: "3006", nazev: "ZŠ", adr: address, datum_aktualizace: "2026-07-01T00:00:00.000Z" } },
 ];
 
 async function cleanup() { await prisma.election.deleteMany({ where: { slug: { in: [electionSlug, "phase7-import-other"] } } }); await prisma.adminUser.deleteMany({ where: { email: adminEmail } }); }
@@ -44,7 +44,7 @@ describe("Brno precinct import", () => {
     const unchanged = await prisma.precinct.findUniqueOrThrow({ where: { id: precinct.id }, include: { pollingPlace: true } });
     expect(unchanged.pollingPlace.address).toBe("Křenová 1");
     const report = await prisma.importRun.findUniqueOrThrow({ where: { id: (result as Extract<BrnoImportResult, { ok: false }>).runId! } });
-    expect(report.conflictReportJson).toMatchObject({ version: 1, conflicts: [{ kind: "ACTIVE_PRECINCT_CHANGED", changedFields: ["pollingPlaceAddress"] }] });
+    expect(report.conflictReportJson).toMatchObject({ version: 1, conflicts: [{ kind: "ACTIVE_PRECINCT_CHANGED", changedFields: ["pollingPlaceAddress", "cityQuarterName"] }] });
     const audit = await prisma.auditLog.findFirstOrThrow({
       where: { entityId: report.id, action: "admin_import_conflicted" },
       select: { payloadJson: true },
@@ -80,13 +80,13 @@ describe("Brno precinct import", () => {
     const changed = await run(renamed);
     expect(changed).toMatchObject({ ok: false, status: "CONFLICT" });
     const report = await prisma.importRun.findUniqueOrThrow({ where: { id: (changed as Extract<BrnoImportResult, { ok: false }>).runId! } });
-    expect(report.conflictReportJson).toMatchObject({ conflicts: [{ kind: "ACTIVE_PRECINCT_CHANGED", changedFields: ["precinctNumber", "pollingPlaceName"] }] });
+    expect(report.conflictReportJson).toMatchObject({ conflicts: [{ kind: "ACTIVE_PRECINCT_CHANGED", changedFields: ["precinctNumber", "pollingPlaceName", "cityQuarterName"] }] });
     expect(await prisma.precinct.findUniqueOrThrow({ where: { id: precinct.id } })).toMatchObject({ precinctNumber: "3005" });
   });
 
   it("reports an identity collision without writing a partial snapshot", async () => {
     const pollingPlace = await prisma.pollingPlace.create({
-      data: { electionId, name: "Jiné místo", address: "Jiná 1" },
+      data: { electionId, name: "Jiné místo", address: "Jiná 1", cityQuarterId: (await prisma.cityQuarter.create({ data: { electionId, name: "Jiná", normalizedKey: "jina" } })).id },
     });
     await prisma.precinct.create({
       data: {
@@ -109,7 +109,7 @@ describe("Brno precinct import", () => {
       data: { slug: "phase7-import-other", name: "Other election", year: 3000, isDefault: false },
     });
     const otherPollingPlace = await prisma.pollingPlace.create({
-      data: { electionId: otherElection.id, name: "Jiné místo", address: "Jiná 1" },
+      data: { electionId: otherElection.id, name: "Jiné místo", address: "Jiná 1", cityQuarterId: (await prisma.cityQuarter.create({ data: { electionId: otherElection.id, name: "Jiná", normalizedKey: "jina" } })).id },
     });
     await prisma.precinct.create({
       data: {

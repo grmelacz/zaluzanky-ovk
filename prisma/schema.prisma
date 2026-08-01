@@ -47,23 +47,42 @@ model Election {
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   pollingPlaces PollingPlace[]
+  cityQuarters  CityQuarter[]
   precincts    Precinct[]
   applications Application[]
   importRuns   ImportRun[]
 }
 
+model CityQuarter {
+  id            String         @id @default(cuid())
+  electionId    String
+  name          String
+  normalizedKey String
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  election      Election       @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  pollingPlaces PollingPlace[]
+
+  @@unique([electionId, normalizedKey])
+  @@index([electionId, name, id])
+}
+
 model PollingPlace {
   id         String     @id @default(cuid())
   electionId String
+  cityQuarterId String
   name       String
   address    String
   createdAt  DateTime   @default(now())
   updatedAt  DateTime   @updatedAt
   election   Election   @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  cityQuarter CityQuarter @relation(fields: [cityQuarterId], references: [id], onDelete: Restrict)
   precincts  Precinct[]
 
   @@unique([electionId, name, address])
   @@index([electionId, name])
+  @@index([electionId, cityQuarterId])
+  @@index([cityQuarterId, name, address, id])
 }
 
 model Precinct {

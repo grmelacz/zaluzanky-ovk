@@ -41,6 +41,7 @@ test.beforeAll(async () => {
   const pollingPlace = await prisma.pollingPlace.create({
     data: {
       electionId: election.id,
+      cityQuarterId: (await prisma.cityQuarter.create({ data: { electionId: election.id, name: "Test", normalizedKey: "test" } })).id,
       name: "ZŠ",
       address: `Park ${runId}`,
     },

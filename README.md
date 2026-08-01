@@ -98,7 +98,7 @@ Deploy production from the laptop with:
 ./scripts/deploy-prod.sh
 ```
 
-That copies the current working tree to `ovk-prod`, builds the Docker images on the server, runs Prisma migrations, and restarts `web` and `worker`.
+That copies the current working tree to `ovk-prod`, builds the Docker images on the server, runs the guarded CityQuarter expand/backfill/contract migration sequence, and restarts `web` and `worker`.
 
 ## Deliberate assumptions
 

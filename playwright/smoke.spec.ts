@@ -41,6 +41,7 @@ test("public landing page renders the registration form and live availability", 
   await page.goto("/");
 
   await expect(page.getByRole("heading", { name: /vyber si volební místo/i })).toBeVisible();
+  const cityQuarterSelect = page.locator('select[name="cityQuarterId"]');
   const pollingPlaceSelect = page.locator('select[name="pollingPlaceId"]');
   const precinctSelect = page.locator('select[name="precinctId"]');
   const birthDateInput = page.locator('input[name="dateOfBirth"]');
@@ -52,8 +53,10 @@ test("public landing page renders the registration form and live availability", 
   const emailInput = page.locator('input[name="email"]');
   const summaryCard = page.locator(".registration-summary-card");
 
-  await expect(pollingPlaceSelect).toBeVisible();
-  await expect(precinctSelect).toBeVisible();
+  await expect(cityQuarterSelect).toBeVisible();
+  await expect(cityQuarterSelect).toHaveValue("");
+  await expect(pollingPlaceSelect).toBeDisabled();
+  await expect(precinctSelect).toBeDisabled();
   await expect(birthDateInput).toHaveAttribute("type", "text");
   await expect(phoneCountrySelect).toBeVisible();
   await expect(phoneNationalInput).toBeVisible();
@@ -75,23 +78,35 @@ test("public landing page renders the registration form and live availability", 
   expect(Math.abs((birthDateFieldBox?.height ?? 0) - (emailFieldBox?.height ?? 0))).toBeLessThanOrEqual(1);
   expect(Math.abs((birthDateInputBox?.y ?? 0) - (emailInputBox?.y ?? 0))).toBeLessThanOrEqual(1);
 
+  const cityQuarterOptions = page.locator('select[name="cityQuarterId"] option');
+  await expect.poll(async () => await cityQuarterOptions.count()).toBeGreaterThan(1);
+  await cityQuarterSelect.selectOption({ index: 1 });
+  await expect(pollingPlaceSelect).toBeEnabled();
   const pollingPlaceOptions = page.locator('select[name="pollingPlaceId"] option');
-  await expect.poll(async () => await pollingPlaceOptions.count()).toBeGreaterThan(0);
+  await expect.poll(async () => await pollingPlaceOptions.count()).toBeGreaterThan(1);
   const pollingPlaceCount = await pollingPlaceOptions.count();
   expect(pollingPlaceCount).toBeGreaterThan(0);
 
-  const pollingPlaceValue = await pollingPlaceOptions.nth(0).getAttribute("value");
+  const pollingPlaceValue = await pollingPlaceOptions.nth(1).getAttribute("value");
   await pollingPlaceSelect.selectOption(pollingPlaceValue ?? "");
+  await expect(precinctSelect).toBeEnabled();
 
   const precinctOptions = page.locator('select[name="precinctId"] option');
   await expect.poll(async () => await precinctOptions.count()).toBeGreaterThan(0);
 
   const precinctCount = await precinctOptions.count();
-  const precinctValue = await precinctOptions.nth(precinctCount > 1 ? 1 : 0).getAttribute("value");
+  const precinctValue = await precinctOptions.nth(precinctCount > 2 ? 2 : 1).getAttribute("value");
   await precinctSelect.selectOption(precinctValue ?? "");
 
   await expect(page.getByTestId("selected-precinct-number")).not.toHaveText("");
   await expect(page.getByTestId("selected-precinct-address")).not.toHaveText("");
+
+  await cityQuarterSelect.selectOption({ index: 0 });
+  await expect(pollingPlaceSelect).toHaveValue("");
+  await expect(pollingPlaceSelect).toBeDisabled();
+  await expect(precinctSelect).toHaveValue("");
+  await expect(precinctSelect).toBeDisabled();
+  await expect(page.getByTestId("selected-precinct-number")).toHaveCount(0);
 
   await addressInput.fill("Stránského 14");
   await expect(page.locator(".input-spinner")).toBeVisible();

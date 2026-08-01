@@ -51,6 +51,9 @@ async function cleanupTestElection() {
 }
 
 async function fillPublicRegistrationForm(page: Page, email: string) {
+  await page.locator('select[name="cityQuarterId"]').selectOption({ index: 1 });
+  await page.locator('select[name="pollingPlaceId"]').selectOption({ index: 1 });
+  await page.locator('select[name="precinctId"]').selectOption({ index: 1 });
   await page.getByLabel("Jméno").fill("Eva");
   await page.getByLabel("Příjmení").fill("Nováková");
   await page.getByLabel("Datum narození").fill("9. 10. 2008");
@@ -129,9 +132,9 @@ test.describe("reCAPTCHA Enterprise smoke", () => {
     await expect(
       page.getByRole("heading", { name: /vyber si volební místo/i }),
     ).toBeVisible();
-    await expect(page.getByTestId("selected-precinct-number")).not.toHaveText(
-      "",
-    );
+    await expect(page.locator('select[name="cityQuarterId"]')).toHaveValue("");
+    await expect(page.locator('select[name="pollingPlaceId"]')).toBeDisabled();
+    await expect(page.locator('select[name="precinctId"]')).toBeDisabled();
     await page.waitForFunction(() => {
       return typeof window.grecaptcha?.enterprise?.execute === "function";
     });

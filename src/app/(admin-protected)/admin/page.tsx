@@ -7,6 +7,12 @@ export const revalidate = 0;
 
 export default async function AdminDashboardPage() {
   const stats = await getAdminApplicationStats();
+  const groups = [...stats.pollingPlaces.reduce((result, place) => {
+    const group = result.get(place.cityQuarter.id) ?? { id: place.cityQuarter.id, name: place.cityQuarter.name, places: [] as typeof stats.pollingPlaces };
+    group.places.push(place);
+    result.set(group.id, group);
+    return result;
+  }, new Map<string, { id: string; name: string; places: typeof stats.pollingPlaces }>()).values()].sort((a, b) => new Intl.Collator("cs-CZ", { usage: "sort", sensitivity: "variant" }).compare(a.name, b.name));
 
   return (
     <main className="dashboard-shell">
@@ -51,7 +57,9 @@ export default async function AdminDashboardPage() {
         </article>
       </section>
 
-      <section className="panel dashboard-card section">
+      {groups.map((group) => (
+      <section className="panel dashboard-card section" key={group.id}>
+        <h2>{group.name}</h2>
         <span className="dashboard-label">Obsazenost podle volebního místa</span>
         <div className="table-wrap">
           <table>
@@ -64,7 +72,7 @@ export default async function AdminDashboardPage() {
               </tr>
             </thead>
             <tbody>
-              {stats.pollingPlaces.map((pollingPlace) => (
+              {group.places.map((pollingPlace) => (
                 <tr key={pollingPlace.id}>
                   <td>
                     {pollingPlace.name}
@@ -76,7 +84,7 @@ export default async function AdminDashboardPage() {
                   <td>{pollingPlace.totalPrecincts}</td>
                 </tr>
               ))}
-              {stats.pollingPlaces.length === 0 ? (
+              {group.places.length === 0 ? (
                 <tr>
                   <td colSpan={4}>Zatím nejsou k dispozici žádné okrsky.</td>
                 </tr>
@@ -85,6 +93,8 @@ export default async function AdminDashboardPage() {
           </table>
         </div>
       </section>
+      ))}
+      {groups.length === 0 ? <section className="panel dashboard-card section"><p>Zatím nejsou k dispozici žádné okrsky.</p></section> : null}
     </main>
   );
 }

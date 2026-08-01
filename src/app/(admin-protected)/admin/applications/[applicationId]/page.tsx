@@ -87,6 +87,10 @@ export default async function AdminApplicationDetailPage({
               <dd>{formatDate(application.createdAt)}</dd>
             </div>
             <div>
+              <dt>Městská čtvrť</dt>
+              <dd>{application.precinct.pollingPlace.cityQuarter.name}</dd>
+            </div>
+            <div>
               <dt>Volební místo</dt>
               <dd>
                 {application.precinct.pollingPlace.name},{" "}

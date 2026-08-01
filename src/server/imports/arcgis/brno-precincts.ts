@@ -22,8 +22,33 @@ export interface BrnoSourcePrecinct {
   precinctNumber: string;
   pollingPlaceName: string;
   pollingPlaceAddress: string;
+  cityQuarterName: string;
+  cityQuarterNormalizedKey: string;
   sourceUpdatedAt: Date | null;
   sourcePayload: Record<string, string | number | null>;
+}
+
+export interface CityQuarterSourceValue {
+  name: string;
+  normalizedKey: string;
+}
+
+export function normalizeCityQuarterKey(name: string): string {
+  return name.normalize("NFC").trim().replace(/\s+/gu, " ").toLowerCase();
+}
+
+/** Parses the only supported locality metadata from the final address suffix. */
+export function parseCityQuarterFromAddress(address: string): CityQuarterSourceValue {
+  const normalizedAddress = address.normalize("NFC").trim();
+  const match = /\(([^()]*)\)\s*$/u.exec(normalizedAddress);
+  if (!match) {
+    throw new ArcGisImportError("source_validation_failed", "Adresa zdroje nemá platnou městskou čtvrť.");
+  }
+  const name = match[1]!.normalize("NFC").trim().replace(/\s+/gu, " ");
+  if (!name) {
+    throw new ArcGisImportError("source_validation_failed", "Adresa zdroje nemá platnou městskou čtvrť.");
+  }
+  return { name, normalizedKey: normalizeCityQuarterKey(name) };
 }
 
 export class ArcGisImportError extends Error {
@@ -101,10 +126,15 @@ export function mapBrnoPrecinctFeature(feature: unknown): BrnoSourcePrecinct {
   const sourceAuxiliaryId = asIntegralIdentifier(row[fields.sourceAuxiliaryId], fields.sourceAuxiliaryId);
   const precinctNumber = asIntegralIdentifier(row[fields.precinctNumber], fields.precinctNumber);
   const pollingPlaceName = asRequiredText(row[fields.pollingPlaceName], fields.pollingPlaceName);
-  const pollingPlaceAddress = asRequiredText(row[fields.pollingPlaceAddress], fields.pollingPlaceAddress);
+  const rawPollingPlaceAddress = asRequiredText(row[fields.pollingPlaceAddress], fields.pollingPlaceAddress);
+  const pollingPlaceAddress = rawPollingPlaceAddress.normalize("NFC").trim();
+  const cityQuarter = parseCityQuarterFromAddress(pollingPlaceAddress);
   const sourceUpdatedAt = asDate(row[fields.sourceUpdatedAt]);
   return {
-    sourceFeatureId, precinctNumber, pollingPlaceName, pollingPlaceAddress, sourceUpdatedAt,
+    sourceFeatureId, precinctNumber, pollingPlaceName, pollingPlaceAddress,
+    cityQuarterName: cityQuarter.name,
+    cityQuarterNormalizedKey: cityQuarter.normalizedKey,
+    sourceUpdatedAt,
     sourcePayload: {
       [fields.sourceFeatureId]: sourceFeatureId,
       [fields.sourceAuxiliaryId]: sourceAuxiliaryId,

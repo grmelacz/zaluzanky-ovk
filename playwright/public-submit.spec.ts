@@ -133,6 +133,10 @@ async function fillPublicRegistrationForm(
   email: string,
   phoneNationalNumber: string,
 ) {
+  const cityQuarter = page.getByLabel("Městská čtvrť");
+  await cityQuarter.selectOption({ index: 1 });
+  await page.locator('select[name="pollingPlaceId"]').selectOption({ index: 1 });
+  await page.locator('select[name="precinctId"]').selectOption({ index: 1 });
   await page.getByLabel("Jméno").fill("Eva");
   await page.getByLabel("Příjmení").fill("Nováková");
   await page.getByLabel("Datum narození").fill("9. 10. 2008");
@@ -212,13 +216,9 @@ test("public registration succeeds, then handles conflict and precinct loss with
 
   await setRecaptchaOverride(page, "ok");
   await page.goto("/");
-  await expect(page.getByTestId("selected-precinct-number")).not.toHaveText("");
-  await expect
-    .poll(
-      async () =>
-        await page.locator('select[name="precinctId"] option').count(),
-    )
-    .toBeGreaterThan(0);
+  await expect(page.locator('select[name="cityQuarterId"]')).toHaveValue("");
+  await expect(page.locator('select[name="pollingPlaceId"]')).toBeDisabled();
+  await expect(page.locator('select[name="precinctId"]')).toBeDisabled();
 
   await fillPublicRegistrationForm(
     page,

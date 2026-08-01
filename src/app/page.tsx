@@ -9,10 +9,8 @@ export const revalidate = 0;
 export default async function HomePage() {
   const env = getServerEnv();
   const readModel = await getPublicRegistrationReadModel();
-  const availablePrecinctCount = readModel.pollingPlaces.reduce(
-    (sum, pollingPlace) => sum + pollingPlace.availablePrecinctCount,
-    0,
-  );
+  const availablePrecinctCount = readModel.cityQuarters.reduce((sum, quarter) => sum + quarter.pollingPlaces.reduce((placeSum, place) => placeSum + place.availablePrecinctCount, 0), 0);
+  const availablePollingPlaceCount = readModel.cityQuarters.reduce((sum, quarter) => sum + quarter.pollingPlaces.length, 0);
 
   return (
     <main className="registration-shell">
@@ -48,7 +46,7 @@ export default async function HomePage() {
         <aside className="panel hero-side">
           <div className="meta-strip">
             <div className="meta-pill">
-              <strong>{readModel.pollingPlaces.length}</strong>
+              <strong>{availablePollingPlaceCount}</strong>
               <span>volebních míst</span>
             </div>
             <div className="meta-pill">
@@ -71,13 +69,10 @@ export default async function HomePage() {
       <div id="registrace" />
       {readModel.election ? (
         <PublicRegistrationForm
-          pollingPlaces={readModel.pollingPlaces}
+          cityQuarters={readModel.cityQuarters}
           electionName={readModel.election.name}
           electionYear={readModel.election.year}
           recaptchaSiteKey={env.RECAPTCHA_SITE_KEY}
-          initialPollingPlaceId={readModel.selectedPollingPlaceId}
-          initialPrecincts={readModel.precincts}
-          initialSelectedPrecinctId={readModel.selectedPrecinctId}
         />
       ) : (
         <section className="panel empty-state">
@@ -99,7 +94,7 @@ export default async function HomePage() {
         <div className="kpi-grid">
           <article className="panel kpi-card">
             <span>Volební místa</span>
-            <strong>{readModel.pollingPlaces.length}</strong>
+            <strong>{availablePollingPlaceCount}</strong>
           </article>
           <article className="panel kpi-card">
             <span>Aktivní okrsky</span>
@@ -107,7 +102,7 @@ export default async function HomePage() {
           </article>
           <article className="panel kpi-card">
             <span>Vybraný okrsek</span>
-            <strong>{readModel.selectedPrecinct?.precinctNumber ?? "—"}</strong>
+            <strong>—</strong>
           </article>
         </div>
       </section>

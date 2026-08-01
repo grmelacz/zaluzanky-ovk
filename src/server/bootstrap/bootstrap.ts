@@ -1,6 +1,6 @@
 import type { Prisma, PrismaClient } from "../../generated/prisma/client";
 
-type BootstrapDbClient = Pick<PrismaClient, "election" | "pollingPlace" | "precinct">;
+type BootstrapDbClient = Pick<PrismaClient, "election" | "cityQuarter" | "pollingPlace" | "precinct">;
 
 export interface ElectionSeed {
   slug: string;
@@ -187,6 +187,12 @@ export async function seedBootstrapFixtures(
   let precinctCount = 0;
 
   for (const districtSeed of districtSeeds) {
+    const cityQuarter = await client.cityQuarter.upsert({
+      where: { electionId_normalizedKey: { electionId, normalizedKey: districtSeed.slug } },
+      update: { name: districtSeed.name },
+      create: { electionId, normalizedKey: districtSeed.slug, name: districtSeed.name },
+      select: { id: true },
+    });
     for (const precinctSeed of districtSeed.precincts) {
       const pollingPlace = await client.pollingPlace.upsert({
         where: {
@@ -196,9 +202,10 @@ export async function seedBootstrapFixtures(
             address: precinctSeed.pollingPlaceAddress,
           },
         },
-        update: {},
+        update: { cityQuarterId: cityQuarter.id },
         create: {
           electionId,
+          cityQuarterId: cityQuarter.id,
           name: precinctSeed.pollingPlaceName ?? "Volební místo",
           address: precinctSeed.pollingPlaceAddress,
         },

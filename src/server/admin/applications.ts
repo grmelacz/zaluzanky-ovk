@@ -48,6 +48,7 @@ export interface AdminApplicationListItem {
     id: string;
     name: string;
     address: string;
+    cityQuarter: { id: string; name: string };
   };
 }
 
@@ -57,7 +58,8 @@ export interface AdminApplicationListResult {
     name: string;
     year: number;
   } | null;
-  pollingPlaces: Array<{ id: string; name: string; address: string }>;
+  cityQuarters: Array<{ id: string; name: string }>;
+  pollingPlaces: Array<{ id: string; name: string; address: string; cityQuarterId: string }>;
   items: AdminApplicationListItem[];
   nextCursor: string | null;
   filters: AdminApplicationListInput;
@@ -77,6 +79,7 @@ export interface AdminApplicationDetail {
       id: string;
       name: string;
       address: string;
+      cityQuarter: { id: string; name: string };
     };
   };
   applicant: ApplicantPayload;
@@ -90,6 +93,7 @@ export interface AdminApplicationStats {
     id: string;
     name: string;
     address: string;
+    cityQuarter: { id: string; name: string };
     occupiedPrecincts: number;
     freePrecincts: number;
     totalPrecincts: number;
@@ -128,24 +132,21 @@ export async function listAdminApplications(
     return emptyApplicationList(filters);
   }
 
-  const pollingPlaces = await prisma.pollingPlace.findMany({
-    where: { electionId: election.id },
-    orderBy: [{ name: "asc" }, { id: "asc" }],
-    select: { id: true, name: true, address: true },
-  });
-  const pollingPlaceId = pollingPlaces.some(
-    (pollingPlace) => pollingPlace.id === filters.pollingPlaceId,
-  )
-    ? filters.pollingPlaceId
-    : undefined;
+  const [cityQuarters, pollingPlaces] = await Promise.all([
+    prisma.cityQuarter.findMany({ where: { electionId: election.id }, orderBy: [{ name: "asc" }, { id: "asc" }], select: { id: true, name: true } }),
+    prisma.pollingPlace.findMany({ where: { electionId: election.id }, orderBy: [{ name: "asc" }, { id: "asc" }], select: { id: true, name: true, address: true, cityQuarterId: true } }),
+  ]);
+  const pollingPlace = filters.pollingPlaceId ? pollingPlaces.find((place) => place.id === filters.pollingPlaceId) : undefined;
+  const pollingPlaceId = pollingPlace?.id;
+  const filterInvalid = (!!filters.cityQuarterId && !cityQuarters.some((quarter) => quarter.id === filters.cityQuarterId)) || (!!filters.pollingPlaceId && (!pollingPlace || (!!filters.cityQuarterId && pollingPlace.cityQuarterId !== filters.cityQuarterId)));
   const lookup = filters.lookup
     ? resolveLookupFilter(filters.lookup, env)
     : { filter: null, error: null };
 
-  if (lookup.error || (!parsed.success && input)) {
+  if (lookup.error || (!parsed.success && input) || filterInvalid) {
     return {
       election: { id: election.id, name: election.name, year: election.year },
-      pollingPlaces,
+      cityQuarters, pollingPlaces,
       items: [],
       nextCursor: null,
       filters: { ...filters, pollingPlaceId },
@@ -157,7 +158,7 @@ export async function listAdminApplications(
   if (filters.cursor && !cursorId) {
     return {
       election: { id: election.id, name: election.name, year: election.year },
-      pollingPlaces,
+      cityQuarters, pollingPlaces,
       items: [],
       nextCursor: null,
       filters: { ...filters, pollingPlaceId },
@@ -172,6 +173,7 @@ export async function listAdminApplications(
     });
     if (!cursorApplication) {
       return {
+        cityQuarters,
         election: { id: election.id, name: election.name, year: election.year },
         pollingPlaces,
         items: [],
@@ -185,7 +187,7 @@ export async function listAdminApplications(
   const where: Prisma.ApplicationWhereInput = {
     electionId: election.id,
     ...(filters.status === "ALL" ? {} : { status: filters.status }),
-    ...(pollingPlaceId ? { precinct: { pollingPlaceId } } : {}),
+    ...(filters.cityQuarterId || pollingPlaceId ? { precinct: { pollingPlace: { ...(filters.cityQuarterId ? { cityQuarterId: filters.cityQuarterId } : {}), ...(pollingPlaceId ? { id: pollingPlaceId } : {}) } } } : {}),
     ...(lookup.filter
       ? {
           OR: lookup.filter.emailHash
@@ -207,7 +209,7 @@ export async function listAdminApplications(
       precinct: {
         select: {
           precinctNumber: true,
-          pollingPlace: { select: { id: true, name: true, address: true } },
+          pollingPlace: { select: { id: true, name: true, address: true, cityQuarter: { select: { id: true, name: true } } } },
         },
       },
     },
@@ -217,7 +219,7 @@ export async function listAdminApplications(
 
   return {
     election: { id: election.id, name: election.name, year: election.year },
-    pollingPlaces,
+    cityQuarters, pollingPlaces,
     items: pageRows.map((row) => ({
       id: row.id,
       status: row.status,
@@ -263,7 +265,7 @@ export async function getAdminApplicationDetail(
         select: {
           id: true,
           precinctNumber: true,
-          pollingPlace: { select: { id: true, name: true, address: true } },
+          pollingPlace: { select: { id: true, name: true, address: true, cityQuarter: { select: { id: true, name: true } } } },
         },
       },
     },
@@ -420,6 +422,7 @@ export async function getAdminApplicationStats(
       id: true,
       name: true,
       address: true,
+      cityQuarter: { select: { id: true, name: true } },
       precincts: {
         select: {
           applications: {
@@ -440,6 +443,7 @@ export async function getAdminApplicationStats(
       id: pollingPlace.id,
       name: pollingPlace.name,
       address: pollingPlace.address,
+      cityQuarter: pollingPlace.cityQuarter,
       occupiedPrecincts,
       freePrecincts: totalPrecincts - occupiedPrecincts,
       totalPrecincts,
@@ -468,6 +472,7 @@ function emptyApplicationList(
   return {
     election: null,
     pollingPlaces: [],
+    cityQuarters: [],
     items: [],
     nextCursor: null,
     filters,

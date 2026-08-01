@@ -15,6 +15,10 @@ export const adminApplicationListSchema = z.object({
     (value) => (value === "" ? undefined : value),
     z.string().min(1).optional(),
   ),
+  cityQuarterId: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().min(1).optional(),
+  ),
   lookup: z.preprocess(
     (value) => (value === "" ? undefined : value),
     z.string().trim().min(1).max(254).optional(),
