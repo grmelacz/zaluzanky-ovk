@@ -40,7 +40,7 @@ test.afterAll(async () => {
 test("public landing page renders the registration form and live availability", async ({ page }) => {
   await page.goto("/");
 
-  await expect(page.getByRole("heading", { name: /vyber si volný obvod/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /vyber si volební místo/i })).toBeVisible();
   const pollingPlaceSelect = page.locator('select[name="pollingPlaceId"]');
   const precinctSelect = page.locator('select[name="precinctId"]');
   const birthDateInput = page.locator('input[name="dateOfBirth"]');
@@ -140,5 +140,5 @@ test("public landing page fits a 375px wide viewport", async ({ page }) => {
   expect(addressInputBox ? addressInputBox.x + addressInputBox.width : 0).toBeLessThanOrEqual(
     overflow.clientWidth,
   );
-  await expect(page.getByRole("heading", { name: /vyber si volný obvod/i })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /vyber si volební místo/i })).toBeVisible();
 });

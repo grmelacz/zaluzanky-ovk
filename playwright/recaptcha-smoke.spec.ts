@@ -127,7 +127,7 @@ test.describe("reCAPTCHA Enterprise smoke", () => {
     await page.goto("/");
     await enterpriseScriptResponsePromise;
     await expect(
-      page.getByRole("heading", { name: /vyber si volný obvod/i }),
+      page.getByRole("heading", { name: /vyber si volební místo/i }),
     ).toBeVisible();
     await expect(page.getByTestId("selected-precinct-number")).not.toHaveText(
       "",

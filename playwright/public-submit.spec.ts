@@ -180,7 +180,7 @@ test("public registration succeeds, then handles conflict and precinct loss with
 
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: /vyber si volný obvod/i }),
+    page.getByRole("heading", { name: /vyber si volební místo/i }),
   ).toBeVisible();
   await expect(page.locator('iframe[title*="reCAPTCHA"]')).toHaveCount(0);
 

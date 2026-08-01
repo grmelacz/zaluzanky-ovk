@@ -20,7 +20,7 @@ describe("buildBrnoPrecinctQueryUrl", () => {
 
   it("paginates, retries transient failures, and rejects ArcGIS error payloads", async () => {
     let calls = 0;
-    const snapshot = await fetchBrnoPrecinctSnapshot({ fetchFn: async () => { calls += 1; if (calls === 1) return new Response("", { status: 503 }); return Response.json({ features: [{ attributes: { objectid: 1, vok: 1, voc: 1, nazev: null, adr: "A", datum_aktualizace: null } }] }); }, sleep: async () => undefined });
+    const snapshot = await fetchBrnoPrecinctSnapshot({ fetchFn: async () => { calls += 1; if (calls === 1) return new Response("", { status: 503 }); return Response.json({ features: [{ attributes: { objectid: 1, vok: 1, voc: 1, nazev: "ZŠ", adr: "A", datum_aktualizace: null } }] }); }, sleep: async () => undefined });
     expect(snapshot).toHaveLength(1);
     await expect(fetchBrnoPrecinctSnapshot({ fetchFn: async () => Response.json({ error: { message: "no" } }) })).rejects.toMatchObject({ code: "arcgis_invalid_response" });
   });
