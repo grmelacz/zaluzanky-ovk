@@ -16,6 +16,12 @@ describe("buildBrnoPrecinctQueryUrl", () => {
   it("canonicalizes the explicit allow-listed fields and rejects malformed source identifiers", () => {
     expect(mapBrnoPrecinctFeature({ attributes: { objectid: 3, vok: "12", voc: "3005", nazev: " Škola ", adr: " Adresa 1 ", datum_aktualizace: 1_700_000_000_000 } })).toMatchObject({ sourceFeatureId: "3", precinctNumber: "3005", pollingPlaceName: "Škola", pollingPlaceAddress: "Adresa 1" });
     expect(() => mapBrnoPrecinctFeature({ attributes: { objectid: "x", vok: "12", voc: "4", adr: "A" } })).toThrow(ArcGisImportError);
+    try {
+      mapBrnoPrecinctFeature({ attributes: { objectid: 3, vok: 12, voc: "4", nazev: "ZŠ", adr: "A", datum_aktualizace: "not-a-date" } });
+      throw new Error("Expected malformed source date to fail.");
+    } catch (error) {
+      expect(error).toMatchObject({ code: "source_validation_failed" });
+    }
   });
 
   it("paginates, retries transient failures, and rejects ArcGIS error payloads", async () => {
@@ -29,5 +35,45 @@ describe("buildBrnoPrecinctQueryUrl", () => {
     let calls = 0;
     await expect(fetchBrnoPrecinctSnapshot({ fetchFn: async () => { calls += 1; throw new Error("network timeout"); }, sleep: async () => undefined })).rejects.toMatchObject({ code: "arcgis_unavailable" });
     expect(calls).toBe(3);
+  });
+
+  it("paginates through a full page and rejects a repeated source page", async () => {
+    const fullPage = Array.from({ length: 1_000 }, (_, index) => ({
+      attributes: {
+        objectid: index + 1,
+        vok: index + 1,
+        voc: index + 10_000,
+        nazev: "ZŠ",
+        adr: "Adresa",
+        datum_aktualizace: null,
+      },
+    }));
+    const offsets: string[] = [];
+    const snapshot = await fetchBrnoPrecinctSnapshot({
+      fetchFn: async (input) => {
+        const url = new URL(String(input));
+        offsets.push(url.searchParams.get("resultOffset") ?? "");
+        return Response.json({ features: offsets.length === 1 ? fullPage : [] });
+      },
+      sleep: async () => undefined,
+    });
+    expect(snapshot).toHaveLength(1_000);
+    expect(offsets).toEqual(["0", "1000"]);
+
+    await expect(
+      fetchBrnoPrecinctSnapshot({
+        fetchFn: async () => Response.json({ features: fullPage }),
+        sleep: async () => undefined,
+      }),
+    ).rejects.toMatchObject({ code: "source_validation_failed" });
+  });
+
+  it("classifies exhausted transient HTTP failures as unavailable", async () => {
+    await expect(
+      fetchBrnoPrecinctSnapshot({
+        fetchFn: async () => new Response("busy", { status: 503 }),
+        sleep: async () => undefined,
+      }),
+    ).rejects.toMatchObject({ code: "arcgis_unavailable" });
   });
 });

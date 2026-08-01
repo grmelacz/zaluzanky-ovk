@@ -138,7 +138,12 @@ export async function fetchBrnoPrecinctSnapshot(options: ArcGisFetchOptions = {}
       } finally { clearTimeout(timeout); }
       if (response?.ok) break;
       if (!response || !isRetryableStatus(response.status) || attempt === 2) {
-        throw new ArcGisImportError(response ? "arcgis_invalid_response" : "arcgis_unavailable", "Zdroj ArcGIS vrátil neplatnou odpověď.");
+        throw new ArcGisImportError(
+          response && isRetryableStatus(response.status)
+            ? "arcgis_unavailable"
+            : "arcgis_invalid_response",
+          "Zdroj ArcGIS vrátil neplatnou odpověď.",
+        );
       }
       await sleep(100 * 2 ** attempt);
     }
