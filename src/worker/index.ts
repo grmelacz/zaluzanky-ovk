@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { processAvailableEmailOutbox } from "@/server/email/outbox";
+import { checkWorkerDatabaseHealth } from "@/worker/health";
 
 const POLL_INTERVAL_MS = 5_000;
 
@@ -41,9 +42,26 @@ function waitForPoll(
   });
 }
 
+export function isWorkerHealthCheckCommand(args: readonly string[]): boolean {
+  return args.includes("--healthcheck");
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const controller = new AbortController();
-  process.once("SIGINT", () => controller.abort());
-  process.once("SIGTERM", () => controller.abort());
-  void runWorker({ signal: controller.signal });
+  void (async () => {
+    if (isWorkerHealthCheckCommand(process.argv.slice(2))) {
+      if (!(await checkWorkerDatabaseHealth())) {
+        console.error("OVK worker health check failed.");
+        process.exitCode = 1;
+      }
+      return;
+    }
+
+    const controller = new AbortController();
+    process.once("SIGINT", () => controller.abort());
+    process.once("SIGTERM", () => controller.abort());
+    await runWorker({ signal: controller.signal });
+  })().catch(() => {
+    console.error("OVK email worker stopped unexpectedly.");
+    process.exitCode = 1;
+  });
 }

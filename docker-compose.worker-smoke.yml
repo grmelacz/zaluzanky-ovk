@@ -1,0 +1,4 @@
+services:
+  worker:
+    environment:
+      DATABASE_URL: postgresql://ovk:ovk@postgres:5432/ovk_2026
