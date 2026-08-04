@@ -3,6 +3,7 @@ import "dotenv/config";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createLookupHash } from "@/lib/crypto/lookups";
 import { sealApplicantPayload } from "@/server/crypto/applicant-payload";
+import { openJsonPayload } from "@/server/crypto/envelope";
 import {
   getAdminApplicationDetail,
   getAdminApplicationStats,
@@ -11,6 +12,10 @@ import {
 } from "@/server/admin/applications";
 import { getPrismaClient } from "@/server/db/client";
 import type { ServerEnv } from "@/server/config/env";
+import {
+  ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
+  emailOutboxPayloadSchema,
+} from "@/server/email/outbox-payload";
 
 const prisma = getPrismaClient();
 const electionSlug = "phase6-admin-applications";
@@ -135,7 +140,11 @@ beforeEach(async () => {
   });
   electionId = election.id;
   otherElectionId = otherElection.id;
-  const cityQuarterId = (await prisma.cityQuarter.create({ data: { electionId, name: "Test", normalizedKey: "test" } })).id;
+  const cityQuarterId = (
+    await prisma.cityQuarter.create({
+      data: { electionId, name: "Test", normalizedKey: "test" },
+    })
+  ).id;
   const pollingPlace = await prisma.pollingPlace.create({
     data: { electionId, name: "ZŠ", address: "Park 1", cityQuarterId },
   });
@@ -191,7 +200,20 @@ describe("admin applications workflow", () => {
       precinctId: otherPrecinctId,
     });
     const otherPollingPlace = await prisma.pollingPlace.create({
-      data: { electionId: otherElectionId, name: "Other", address: "Other", cityQuarterId: (await prisma.cityQuarter.create({ data: { electionId: otherElectionId, name: "Other", normalizedKey: "other" } })).id },
+      data: {
+        electionId: otherElectionId,
+        name: "Other",
+        address: "Other",
+        cityQuarterId: (
+          await prisma.cityQuarter.create({
+            data: {
+              electionId: otherElectionId,
+              name: "Other",
+              normalizedKey: "other",
+            },
+          })
+        ).id,
+      },
     });
     const otherPrecinct = await prisma.precinct.create({
       data: {
@@ -282,14 +304,47 @@ describe("admin applications workflow", () => {
           applicationId: application.id,
           releaseReason: "Vyřešeno po domluvě.",
         },
-        { prisma, actorAdminId },
+        { prisma, actorAdminId, env },
       ),
       releaseAdminApplication(
         { applicationId: application.id, releaseReason: "Druhý pokus." },
-        { prisma, actorAdminId },
+        { prisma, actorAdminId, env },
       ),
     ]);
     expect(results.filter((result) => result.ok)).toHaveLength(1);
+    const releaseOutboxRows = await prisma.emailOutbox.findMany({
+      where: { applicationId: application.id },
+    });
+    expect(releaseOutboxRows).toHaveLength(1);
+    expect(releaseOutboxRows[0]).toMatchObject({
+      templateKey: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
+      status: "PENDING",
+      encryptionKeyId: env.APPLICANT_ENCRYPTION_KEY_ID,
+    });
+    const releasePayload = emailOutboxPayloadSchema.parse(
+      openJsonPayload<unknown>(
+        {
+          ciphertext: releaseOutboxRows[0]!.payloadCiphertext,
+          version: releaseOutboxRows[0]!.encryptionVersion,
+          keyId: releaseOutboxRows[0]!.encryptionKeyId,
+        },
+        {
+          keyHex: env.APPLICANT_ENCRYPTION_KEY_HEX,
+          keyId: env.APPLICANT_ENCRYPTION_KEY_ID,
+          version: 1,
+        },
+      ),
+    );
+    expect(releasePayload).toEqual({
+      kind: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
+      applicationId: application.id,
+      electionId,
+      precinctId,
+      releasedAt: expect.any(String),
+      releasedByAdminId: actorAdminId,
+    });
+    expect(JSON.stringify(releasePayload)).not.toContain("Vyřešeno po domluvě.");
+    expect(JSON.stringify(releasePayload)).not.toContain("release@example.com");
     expect(
       await prisma.auditLog.count({
         where: {
@@ -322,5 +377,58 @@ describe("admin applications workflow", () => {
         { prisma, actorAdminId: "cmnotarealadmin000000000000" },
       ),
     ).toMatchObject({ ok: false, reason: "unauthorized" });
+  });
+
+  it("rolls back the lifecycle and audit record if release notification enqueueing fails", async () => {
+    const application = await createApplication({
+      email: "release-rollback@example.com",
+      phone: "+420777123456",
+      precinctId: otherPrecinctId,
+    });
+    await prisma.$executeRawUnsafe(`
+      CREATE OR REPLACE FUNCTION phase8_fail_release_outbox_insert()
+      RETURNS trigger AS $$
+      BEGIN
+        RAISE EXCEPTION 'phase8 forced outbox failure';
+      END;
+      $$ LANGUAGE plpgsql;
+    `);
+    await prisma.$executeRawUnsafe(`
+      CREATE TRIGGER phase8_fail_release_outbox_insert
+      BEFORE INSERT ON "EmailOutbox"
+      FOR EACH ROW EXECUTE FUNCTION phase8_fail_release_outbox_insert();
+    `);
+    try {
+      await expect(
+        releaseAdminApplication(
+          {
+            applicationId: application.id,
+            releaseReason: "Tento důvod nesmí být mimo Application.",
+          },
+          { prisma, actorAdminId, env },
+        ),
+      ).rejects.toThrow("phase8 forced outbox failure");
+    } finally {
+      await prisma.$executeRawUnsafe(
+        'DROP TRIGGER IF EXISTS phase8_fail_release_outbox_insert ON "EmailOutbox";',
+      );
+      await prisma.$executeRawUnsafe(
+        "DROP FUNCTION IF EXISTS phase8_fail_release_outbox_insert();",
+      );
+    }
+    await expect(prisma.application.findUnique({ where: { id: application.id } })).resolves.toMatchObject({
+      status: "ACTIVE",
+      releasedAt: null,
+      releasedByAdminId: null,
+      releaseReason: null,
+    });
+    await expect(
+      prisma.auditLog.count({
+        where: { action: "admin_application_released", entityId: application.id },
+      }),
+    ).resolves.toBe(0);
+    await expect(
+      prisma.emailOutbox.count({ where: { applicationId: application.id } }),
+    ).resolves.toBe(0);
   });
 });

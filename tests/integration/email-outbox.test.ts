@@ -2,6 +2,7 @@ import "dotenv/config";
 
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
   sealEmailOutboxPayload,
   PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
 } from "@/server/email/outbox-payload";
@@ -10,6 +11,7 @@ import {
   processAvailableEmailOutbox,
   processOneEmailOutbox,
 } from "@/server/email/outbox";
+import { requeueDeadLetterOutbox } from "@/server/email/operations";
 import { getPrismaClient } from "@/server/db/client";
 import type { ServerEnv } from "@/server/config/env";
 
@@ -94,10 +96,12 @@ async function enqueue(now = new Date("2026-07-30T12:00:00Z")) {
 }
 
 beforeEach(async () => {
+  await prisma.auditLog.deleteMany({ where: { entityType: "EmailOutbox" } });
   await prisma.emailOutbox.deleteMany({ where: { applicationId: null } });
 });
 
 afterAll(async () => {
+  await prisma.auditLog.deleteMany({ where: { entityType: "EmailOutbox" } });
   await prisma.emailOutbox.deleteMany({ where: { applicationId: null } });
   await prisma.$disconnect();
 });
@@ -120,6 +124,7 @@ describe("email outbox worker", () => {
     const now = new Date("2026-07-30T12:00:00Z");
     const sent = await enqueue(now);
     const transport = { sendMail: vi.fn().mockResolvedValue(undefined) };
+    const log = vi.fn();
     expect(
       await processOneEmailOutbox({
         prisma,
@@ -127,12 +132,21 @@ describe("email outbox worker", () => {
         transporter: transport,
         workerId: "sender",
         now,
+        log,
       }),
     ).toBe("sent");
     expect(
       (await prisma.emailOutbox.findUnique({ where: { id: sent.id } }))?.status,
     ).toBe("SENT");
     expect(transport.sendMail).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalledWith({
+      event: "email_outbox_delivery",
+      workerId: "sender",
+      outboxId: sent.id,
+      templateKey: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
+      attempt: 1,
+      outcome: "sent",
+    });
 
     const retry = await enqueue(now);
     const transientTransport = {
@@ -175,6 +189,7 @@ describe("email outbox worker", () => {
         availableAt: now,
       },
     });
+    const callsBeforeMalformedPayload = transport.sendMail.mock.calls.length;
     expect(
       await processOneEmailOutbox({
         prisma,
@@ -184,6 +199,7 @@ describe("email outbox worker", () => {
         now,
       }),
     ).toBe("dead_letter");
+    expect(transport.sendMail).toHaveBeenCalledTimes(callsBeforeMalformedPayload);
     expect(
       (await prisma.emailOutbox.findUnique({ where: { id: malformed.id } }))
         ?.status,
@@ -231,5 +247,123 @@ describe("email outbox worker", () => {
     expect(
       await prisma.emailOutbox.findUnique({ where: { id: exhausted.id } }),
     ).toMatchObject({ status: "DEAD_LETTER", attempts: 5 });
+  });
+
+  it.each([
+    ["throttling", { message: "SMTP throttled" }, "retried", "UNKNOWN"],
+    ["SMTP 429", { responseCode: 429 }, "retried", "SMTP_429"],
+    ["authentication", { code: "EAUTH" }, "dead_letter", "EAUTH"],
+    ["invalid sender", { code: "EENVELOPE" }, "dead_letter", "EENVELOPE"],
+    ["recipient rejection", { responseCode: 550 }, "dead_letter", "SMTP_550"],
+  ])(
+    "processes %s through a fake transporter without exposing recipient data",
+    async (_name, error, outcome, failureCode) => {
+      const now = new Date("2026-07-30T12:00:00Z");
+      const row = await enqueue(now);
+      const transport = { sendMail: vi.fn().mockRejectedValue(error) };
+
+      await expect(
+        processOneEmailOutbox({
+          prisma,
+          env,
+          transporter: transport,
+          workerId: "failure-classification",
+          now,
+        }),
+      ).resolves.toBe(outcome);
+      await expect(prisma.emailOutbox.findUnique({ where: { id: row.id } })).resolves.toMatchObject({
+        status: outcome === "retried" ? "PENDING" : "DEAD_LETTER",
+        lastError: failureCode,
+      });
+    },
+  );
+
+  it("never reclaims sent or dead-letter rows and rejects payload/template mismatches before SMTP", async () => {
+    const now = new Date("2026-07-30T12:00:00Z");
+    const sent = await enqueue(now);
+    const deadLetter = await enqueue(now);
+    await prisma.emailOutbox.updateMany({
+      where: { id: { in: [sent.id, deadLetter.id] } },
+      data: { status: "SENT", sentAt: now },
+    });
+    await prisma.emailOutbox.update({
+      where: { id: deadLetter.id },
+      data: { status: "DEAD_LETTER", sentAt: null },
+    });
+    expect(await claimNextEmailOutbox("not-a-reclaimer", prisma, now)).toBeNull();
+
+    const envelope = sealEmailOutboxPayload(confirmationPayload(), {
+      keyHex: env.APPLICANT_ENCRYPTION_KEY_HEX,
+      keyId: env.APPLICANT_ENCRYPTION_KEY_ID,
+      version: 1,
+    });
+    const mismatched = await prisma.emailOutbox.create({
+      data: {
+        templateKey: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
+        payloadCiphertext: envelope.ciphertext,
+        encryptionVersion: envelope.version,
+        encryptionKeyId: envelope.keyId,
+        availableAt: now,
+      },
+    });
+    const transport = { sendMail: vi.fn().mockResolvedValue(undefined) };
+    await expect(
+      processOneEmailOutbox({
+        prisma,
+        env,
+        transporter: transport,
+        workerId: "mismatch",
+        now,
+      }),
+    ).resolves.toBe("dead_letter");
+    expect(transport.sendMail).not.toHaveBeenCalled();
+    await expect(prisma.emailOutbox.findUnique({ where: { id: mismatched.id } })).resolves.toMatchObject({
+      status: "DEAD_LETTER",
+      lastError: "MALFORMED_PAYLOAD",
+    });
+  });
+
+  it("requeues exactly one dead letter and records only metadata audit history", async () => {
+    const now = new Date("2026-07-30T12:00:00Z");
+    const row = await enqueue(now);
+    await prisma.emailOutbox.update({
+      where: { id: row.id },
+      data: {
+        status: "DEAD_LETTER",
+        attempts: 5,
+        claimedAt: now,
+        claimedBy: "failed-worker",
+        sentAt: now,
+        lastError: "SMTP_550",
+      },
+    });
+    expect(await requeueDeadLetterOutbox(row.id, prisma, now)).toBe(true);
+    await expect(prisma.emailOutbox.findUnique({ where: { id: row.id } })).resolves.toMatchObject({
+      status: "PENDING",
+      availableAt: now,
+      attempts: 0,
+      claimedAt: null,
+      claimedBy: null,
+      sentAt: null,
+      lastError: null,
+    });
+    await expect(
+      prisma.auditLog.findFirst({
+        where: { entityType: "EmailOutbox", entityId: row.id },
+      }),
+    ).resolves.toMatchObject({
+      actorType: "SYSTEM",
+      action: "email_outbox_dead_letter_requeued",
+      payloadJson: {
+        priorStatus: "DEAD_LETTER",
+        priorAttempts: 5,
+        priorFailureCode: "SMTP_550",
+      },
+    });
+    expect(await requeueDeadLetterOutbox(row.id, prisma, now)).toBe(false);
+    expect(await requeueDeadLetterOutbox("cmmissing0000000000000000", prisma, now)).toBe(false);
+    expect(
+      await prisma.auditLog.count({ where: { entityType: "EmailOutbox" } }),
+    ).toBe(1);
   });
 });

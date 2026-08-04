@@ -14,7 +14,7 @@ describe("worker database health check", () => {
       $disconnect: vi.fn().mockResolvedValue(undefined),
     };
 
-    await expect(checkWorkerDatabaseHealth(prisma)).resolves.toBe(true);
+    await expect(checkWorkerDatabaseHealth(prisma, () => undefined)).resolves.toBe(true);
     expect(prisma.$queryRawUnsafe).toHaveBeenCalledWith("SELECT 1");
     expect(prisma.$disconnect).toHaveBeenCalledOnce();
   });
@@ -25,7 +25,22 @@ describe("worker database health check", () => {
       $disconnect: vi.fn().mockResolvedValue(undefined),
     };
 
-    await expect(checkWorkerDatabaseHealth(prisma)).resolves.toBe(false);
+    await expect(checkWorkerDatabaseHealth(prisma, () => undefined)).resolves.toBe(false);
+    expect(prisma.$disconnect).toHaveBeenCalledOnce();
+  });
+
+  it("fails health when worker runtime configuration is invalid without probing SMTP", async () => {
+    const prisma = {
+      $queryRawUnsafe: vi.fn(),
+      $disconnect: vi.fn().mockResolvedValue(undefined),
+    };
+
+    await expect(
+      checkWorkerDatabaseHealth(prisma, () => {
+        throw new Error("missing OCI_EMAIL_ADMIN_RECIPIENT");
+      }),
+    ).resolves.toBe(false);
+    expect(prisma.$queryRawUnsafe).not.toHaveBeenCalled();
     expect(prisma.$disconnect).toHaveBeenCalledOnce();
   });
 });

@@ -26,7 +26,6 @@ enum EmailOutboxStatus {
   PENDING
   PROCESSING
   SENT
-  FAILED
   DEAD_LETTER
 }
 

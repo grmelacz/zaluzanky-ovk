@@ -7,7 +7,7 @@ allowBuilds:
   unrs-resolver: true
 
 overrides:
-  "ajv>fast-uri": 3.1.4
+  "ajv>fast-uri": 3.1.5
   "minimatch@3.1.5>brace-expansion": 1.1.18
   "minimatch@10.2.5>brace-expansion": 5.0.9
   "next>postcss": 8.5.19

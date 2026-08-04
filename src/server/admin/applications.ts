@@ -18,6 +18,10 @@ import { openApplicantPayload } from "@/server/crypto/applicant-payload";
 import { getPrismaClient } from "@/server/db/client";
 import { getServerEnv, type ServerEnv } from "@/server/config/env";
 import { getCurrentPublicElection } from "@/server/public-registration/availability";
+import {
+  ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
+  sealEmailOutboxPayload,
+} from "@/server/email/outbox-payload";
 
 type AdminApplicationPrisma = PrismaClient;
 
@@ -59,7 +63,12 @@ export interface AdminApplicationListResult {
     year: number;
   } | null;
   cityQuarters: Array<{ id: string; name: string }>;
-  pollingPlaces: Array<{ id: string; name: string; address: string; cityQuarterId: string }>;
+  pollingPlaces: Array<{
+    id: string;
+    name: string;
+    address: string;
+    cityQuarterId: string;
+  }>;
   items: AdminApplicationListItem[];
   nextCursor: string | null;
   filters: AdminApplicationListInput;
@@ -133,12 +142,28 @@ export async function listAdminApplications(
   }
 
   const [cityQuarters, pollingPlaces] = await Promise.all([
-    prisma.cityQuarter.findMany({ where: { electionId: election.id }, orderBy: [{ name: "asc" }, { id: "asc" }], select: { id: true, name: true } }),
-    prisma.pollingPlace.findMany({ where: { electionId: election.id }, orderBy: [{ name: "asc" }, { id: "asc" }], select: { id: true, name: true, address: true, cityQuarterId: true } }),
+    prisma.cityQuarter.findMany({
+      where: { electionId: election.id },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      select: { id: true, name: true },
+    }),
+    prisma.pollingPlace.findMany({
+      where: { electionId: election.id },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      select: { id: true, name: true, address: true, cityQuarterId: true },
+    }),
   ]);
-  const pollingPlace = filters.pollingPlaceId ? pollingPlaces.find((place) => place.id === filters.pollingPlaceId) : undefined;
+  const pollingPlace = filters.pollingPlaceId
+    ? pollingPlaces.find((place) => place.id === filters.pollingPlaceId)
+    : undefined;
   const pollingPlaceId = pollingPlace?.id;
-  const filterInvalid = (!!filters.cityQuarterId && !cityQuarters.some((quarter) => quarter.id === filters.cityQuarterId)) || (!!filters.pollingPlaceId && (!pollingPlace || (!!filters.cityQuarterId && pollingPlace.cityQuarterId !== filters.cityQuarterId)));
+  const filterInvalid =
+    (!!filters.cityQuarterId &&
+      !cityQuarters.some((quarter) => quarter.id === filters.cityQuarterId)) ||
+    (!!filters.pollingPlaceId &&
+      (!pollingPlace ||
+        (!!filters.cityQuarterId &&
+          pollingPlace.cityQuarterId !== filters.cityQuarterId)));
   const lookup = filters.lookup
     ? resolveLookupFilter(filters.lookup, env)
     : { filter: null, error: null };
@@ -146,7 +171,8 @@ export async function listAdminApplications(
   if (lookup.error || (!parsed.success && input) || filterInvalid) {
     return {
       election: { id: election.id, name: election.name, year: election.year },
-      cityQuarters, pollingPlaces,
+      cityQuarters,
+      pollingPlaces,
       items: [],
       nextCursor: null,
       filters: { ...filters, pollingPlaceId },
@@ -158,7 +184,8 @@ export async function listAdminApplications(
   if (filters.cursor && !cursorId) {
     return {
       election: { id: election.id, name: election.name, year: election.year },
-      cityQuarters, pollingPlaces,
+      cityQuarters,
+      pollingPlaces,
       items: [],
       nextCursor: null,
       filters: { ...filters, pollingPlaceId },
@@ -187,7 +214,18 @@ export async function listAdminApplications(
   const where: Prisma.ApplicationWhereInput = {
     electionId: election.id,
     ...(filters.status === "ALL" ? {} : { status: filters.status }),
-    ...(filters.cityQuarterId || pollingPlaceId ? { precinct: { pollingPlace: { ...(filters.cityQuarterId ? { cityQuarterId: filters.cityQuarterId } : {}), ...(pollingPlaceId ? { id: pollingPlaceId } : {}) } } } : {}),
+    ...(filters.cityQuarterId || pollingPlaceId
+      ? {
+          precinct: {
+            pollingPlace: {
+              ...(filters.cityQuarterId
+                ? { cityQuarterId: filters.cityQuarterId }
+                : {}),
+              ...(pollingPlaceId ? { id: pollingPlaceId } : {}),
+            },
+          },
+        }
+      : {}),
     ...(lookup.filter
       ? {
           OR: lookup.filter.emailHash
@@ -209,7 +247,14 @@ export async function listAdminApplications(
       precinct: {
         select: {
           precinctNumber: true,
-          pollingPlace: { select: { id: true, name: true, address: true, cityQuarter: { select: { id: true, name: true } } } },
+          pollingPlace: {
+            select: {
+              id: true,
+              name: true,
+              address: true,
+              cityQuarter: { select: { id: true, name: true } },
+            },
+          },
         },
       },
     },
@@ -219,7 +264,8 @@ export async function listAdminApplications(
 
   return {
     election: { id: election.id, name: election.name, year: election.year },
-    cityQuarters, pollingPlaces,
+    cityQuarters,
+    pollingPlaces,
     items: pageRows.map((row) => ({
       id: row.id,
       status: row.status,
@@ -265,7 +311,14 @@ export async function getAdminApplicationDetail(
         select: {
           id: true,
           precinctNumber: true,
-          pollingPlace: { select: { id: true, name: true, address: true, cityQuarter: { select: { id: true, name: true } } } },
+          pollingPlace: {
+            select: {
+              id: true,
+              name: true,
+              address: true,
+              cityQuarter: { select: { id: true, name: true } },
+            },
+          },
         },
       },
     },
@@ -323,6 +376,7 @@ export async function releaseAdminApplication(
     prisma?: AdminApplicationPrisma;
     actorAdminId: string;
     now?: Date;
+    env?: ServerEnv;
   },
 ): Promise<ReleaseAdminApplicationResult> {
   const parsed = releaseApplicationSchema.safeParse(input);
@@ -336,6 +390,7 @@ export async function releaseAdminApplication(
 
   const prisma = options.prisma ?? getPrismaClient();
   const now = options.now ?? new Date();
+  const env = options.env ?? getServerEnv();
   const result = await prisma.$transaction(async (tx) => {
     const [election, actor] = await Promise.all([
       getCurrentPublicElection(tx),
@@ -396,6 +451,33 @@ export async function releaseAdminApplication(
       },
     });
 
+    const releasedApplication = await tx.application.findUniqueOrThrow({
+      where: { id: parsed.data.applicationId },
+      select: { precinctId: true },
+    });
+    await tx.emailOutbox.create({
+      data: {
+        applicationId: parsed.data.applicationId,
+        templateKey: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
+        payloadCiphertext: sealEmailOutboxPayload(
+          {
+            kind: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
+            applicationId: parsed.data.applicationId,
+            electionId: election.id,
+            precinctId: releasedApplication.precinctId,
+            releasedAt: now.toISOString(),
+            releasedByAdminId: actor.id,
+          },
+          {
+            keyHex: env.APPLICANT_ENCRYPTION_KEY_HEX,
+            keyId: env.APPLICANT_ENCRYPTION_KEY_ID,
+            version: 1,
+          },
+        ).ciphertext as Uint8Array<ArrayBuffer>,
+        encryptionVersion: 1,
+        encryptionKeyId: env.APPLICANT_ENCRYPTION_KEY_ID,
+      },
+    });
     return { ok: true as const };
   });
 
