@@ -41,7 +41,15 @@ test.beforeAll(async () => {
   const pollingPlace = await prisma.pollingPlace.create({
     data: {
       electionId: election.id,
-      cityQuarterId: (await prisma.cityQuarter.create({ data: { electionId: election.id, name: "Test", normalizedKey: "test" } })).id,
+      cityQuarterId: (
+        await prisma.cityQuarter.create({
+          data: {
+            electionId: election.id,
+            name: "Test",
+            normalizedKey: "test",
+          },
+        })
+      ).id,
       name: "ZŠ",
       address: `Park ${runId}`,
     },
@@ -138,7 +146,10 @@ test("lists, exactly looks up, opens, and releases an application", async ({
   await expect(page.getByRole("link", { name: "Otevřít" })).toBeVisible();
   await page.getByRole("link", { name: "Otevřít" }).click();
 
-  await expect(page.getByText(applicantEmail)).toBeVisible();
+  // The remote dev server may compile this dynamic route on its first request.
+  // This asserts the user-visible contract without treating that cold compile as
+  // a five-second product-performance requirement.
+  await expect(page.getByText(applicantEmail)).toBeVisible({ timeout: 15_000 });
   await page.getByLabel("Důvod uvolnění").fill("Uchazečka se omluvila.");
   await page.getByRole("button", { name: "Uvolnit rezervaci" }).click();
   await expect(page.getByText("Aplikace · uvolněná")).toBeVisible();
