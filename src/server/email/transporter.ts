@@ -1,10 +1,10 @@
 import nodemailer from "nodemailer";
 import type { Transporter } from "nodemailer";
-import { getServerEnv } from "@/server/config/env";
+import { getEmailDeliveryEnv } from "@/server/config/env";
 
 let transporter: Transporter | null = null;
 
-type OciEmailTransportOptions = Parameters<typeof nodemailer.createTransport>[0] & {
+type GmailSmtpTransportOptions = Parameters<typeof nodemailer.createTransport>[0] & {
   requireTLS?: boolean;
 };
 
@@ -13,16 +13,16 @@ export function getEmailTransporter(): Transporter {
     return transporter;
   }
 
-  const env = getServerEnv();
+  const env = getEmailDeliveryEnv();
 
-  const transportOptions: OciEmailTransportOptions = {
-    host: env.OCI_EMAIL_SMTP_HOST,
-    port: env.OCI_EMAIL_SMTP_PORT,
-    secure: env.OCI_EMAIL_SMTP_PORT === 465,
-    requireTLS: env.OCI_EMAIL_SMTP_PORT === 587,
+  const transportOptions: GmailSmtpTransportOptions = {
+    host: env.GMAIL_SMTP_HOST,
+    port: env.GMAIL_SMTP_PORT,
+    secure: false,
+    requireTLS: true,
     auth: {
-      user: env.OCI_EMAIL_SMTP_USERNAME,
-      pass: env.OCI_EMAIL_SMTP_PASSWORD,
+      user: env.GMAIL_SMTP_USERNAME,
+      pass: env.GMAIL_SMTP_APP_PASSWORD,
     },
     pool: true,
     maxConnections: 3,

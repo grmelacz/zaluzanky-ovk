@@ -1,5 +1,6 @@
 import "dotenv/config";
 
+import ExcelJS from "exceljs";
 import { expect, test } from "@playwright/test";
 import { bootstrapAdminUser } from "@/server/bootstrap/admin";
 import { sealApplicantPayload } from "@/server/crypto/applicant-payload";
@@ -128,7 +129,17 @@ test.afterAll(async () => {
   await prisma.$disconnect();
 });
 
-test("lists, exactly looks up, opens, and releases an application", async ({
+test("refuses an anonymous export request without returning applicant data", async ({
+  page,
+}) => {
+  const response = await page.request.post("/api/admin/applications/export", {
+    form: { format: "csv" },
+  });
+  expect(response.status()).toBe(403);
+  expect(await response.body()).toHaveLength(0);
+});
+
+test("lists, opens, and releases an application", async ({
   page,
 }) => {
   await page.goto("/admin/login");
@@ -141,7 +152,6 @@ test("lists, exactly looks up, opens, and releases an application", async ({
   await expect(
     page.getByRole("heading", { name: "Správa aplikací" }),
   ).toBeVisible();
-  await page.getByLabel("Přesný e-mail nebo telefon").fill(applicantEmail);
   await page.getByRole("button", { name: "Filtrovat" }).click();
   await expect(page.getByRole("link", { name: "Otevřít" })).toBeVisible();
   await page.getByRole("link", { name: "Otevřít" }).click();
@@ -161,3 +171,70 @@ test("lists, exactly looks up, opens, and releases an application", async ({
   const freeCard = page.getByText("Volné okrsky").locator("..");
   await expect(freeCard.getByText("2", { exact: true })).toBeVisible();
 });
+
+test("downloads authenticated CSV and XLSX exports without putting lookup PII in the URL", async ({
+  page,
+}) => {
+  await page.goto("/admin/login");
+  await page.getByLabel("E-mail").fill(adminEmail);
+  await page.getByLabel("Heslo").fill(adminPassword);
+  await page.getByRole("button", { name: "Přihlásit" }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+
+  await page.goto("/admin/applications?status=RELEASED");
+  const exportSection = page.getByRole("heading", { name: "Export aplikací" }).locator("..");
+  await expect(page).not.toHaveURL(new RegExp(encodeURIComponent(applicantEmail)));
+
+  const [csv] = await Promise.all([
+    page.waitForEvent("download"),
+    exportSection.getByRole("button", { name: "Stáhnout export" }).click(),
+  ]);
+  expect(csv.suggestedFilename()).toMatch(/^ovk-aplikace-\d{4}-\d{2}-\d{2}\.csv$/);
+  expect((await csv.createReadStream())?.readable).toBe(true);
+  const csvText = await readDownloadText(csv);
+  expect(csvText).toContain(applicantEmail);
+  expect(csvText).not.toContain("emailHash");
+
+  await exportSection.getByLabel("Formát").selectOption("xlsx");
+  const [xlsx] = await Promise.all([
+    page.waitForEvent("download"),
+    exportSection.getByRole("button", { name: "Stáhnout export" }).click(),
+  ]);
+  expect(xlsx.suggestedFilename()).toMatch(/\.xlsx$/);
+  const workbook = new ExcelJS.Workbook();
+  const xlsxBytes = await xlsx.createReadStream().then(readStreamToBuffer);
+  await workbook.xlsx.load(xlsxBytes.buffer as ArrayBuffer);
+  expect(workbook.worksheets[0]?.getCell("T2").value).toBe(applicantEmail);
+});
+
+test("keeps export controls usable at the supported viewport widths", async ({ page }) => {
+  await page.goto("/admin/login");
+  await page.getByLabel("E-mail").fill(adminEmail);
+  await page.getByLabel("Heslo").fill(adminPassword);
+  await page.getByRole("button", { name: "Přihlásit" }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+
+  for (const width of [320, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/admin/applications?status=RELEASED");
+    const exportSection = page
+      .getByRole("heading", { name: "Export aplikací" })
+      .locator("..");
+    await expect(exportSection.getByLabel("Přesný e-mail nebo telefon (nepovinné)")).toBeVisible();
+    await expect(exportSection.getByLabel("Formát")).toBeVisible();
+    await expect(exportSection.getByRole("button", { name: "Stáhnout export" })).toBeVisible();
+    expect(await page.locator("body").evaluate((body) => body.scrollWidth <= body.clientWidth)).toBe(true);
+  }
+});
+
+async function readDownloadText(download: import("@playwright/test").Download): Promise<string> {
+  const stream = await download.createReadStream();
+  return (await readStreamToBuffer(stream)).toString("utf8");
+}
+
+async function readStreamToBuffer(stream: NodeJS.ReadableStream | null): Promise<Buffer> {
+  if (!stream) throw new Error("Download stream is unavailable.");
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
+  return Buffer.concat(chunks);
+}

@@ -513,6 +513,16 @@ textarea {
   margin-top: 1rem;
 }
 
+.dashboard-card,
+.table-wrap {
+  min-width: 0;
+}
+
+.table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
 .dashboard-card th,
 .dashboard-card td {
   padding: 0.85rem 0;

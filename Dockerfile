@@ -1,7 +1,10 @@
 FROM node:24-bookworm-slim AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
-RUN corepack enable
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends openssl \
+  && rm -rf /var/lib/apt/lists/* \
+  && corepack enable
 
 FROM base AS deps
 WORKDIR /app
@@ -12,9 +15,20 @@ RUN pnpm install --frozen-lockfile
 
 FROM base AS builder
 WORKDIR /app
+ENV NODE_ENV=production \
+    DATABASE_URL=postgresql://build:build@localhost:5432/build \
+    AUTH_SECRET=build-only-auth-secret-with-at-least-32-characters \
+    OVK_BASE_URL=https://build.invalid \
+    APPLICANT_LOOKUP_HMAC_KEY=build-only-lookup-hmac-key-with-at-least-32-characters \
+    APPLICANT_ENCRYPTION_KEY_HEX=0000000000000000000000000000000000000000000000000000000000000000 \
+    APPLICANT_ENCRYPTION_KEY_ID=build-only \
+    RECAPTCHA_SITE_KEY=build-only-site-key \
+    RECAPTCHA_API_KEY=build-only-api-key \
+    MAPY_API_KEY=build-only-mapy-key
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN corepack prepare pnpm@11.11.0 --activate
+RUN pnpm prisma:generate
 RUN pnpm build
 RUN pnpm build:worker
 
@@ -35,6 +49,7 @@ COPY --from=builder /app/scripts ./scripts
 COPY --from=builder /app/src ./src
 COPY --from=builder /app/tsconfig.json ./tsconfig.json
 COPY --from=builder /app/dist/worker.mjs ./worker.mjs
+RUN rm -f .env .env.*
 
 USER nextjs
 

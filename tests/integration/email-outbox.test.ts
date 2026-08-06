@@ -33,13 +33,12 @@ const env = {
   RECAPTCHA_TEST_OVERRIDE_ENABLED: true,
   RECAPTCHA_TEST_OVERRIDE_SECRET: "test-override-secret",
   MAPY_API_KEY: "test-mapy-key",
-  OCI_EMAIL_REGION: "eu-stockholm-1",
-  OCI_EMAIL_SMTP_HOST: "smtp.example.test",
-  OCI_EMAIL_SMTP_PORT: 587,
-  OCI_EMAIL_SMTP_USERNAME: "smtp-user",
-  OCI_EMAIL_SMTP_PASSWORD: "smtp-password",
-  OCI_EMAIL_FROM: "ovk-dev@z-l.cz",
-  OCI_EMAIL_ADMIN_RECIPIENT: "admin@example.com",
+  GMAIL_SMTP_HOST: "smtp.gmail.com",
+  GMAIL_SMTP_PORT: 587,
+  GMAIL_SMTP_USERNAME: "sender@example.com",
+  GMAIL_SMTP_APP_PASSWORD: "abcdefghijklmnop",
+  GMAIL_EMAIL_FROM: "sender@example.com",
+  GMAIL_EMAIL_ADMIN_RECIPIENT: "admin@example.com",
 } as const satisfies ServerEnv;
 
 vi.mock("@/server/config/env", () => ({

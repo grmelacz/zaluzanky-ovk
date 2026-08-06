@@ -7,9 +7,9 @@ import {
 import { renderOutboxEmail } from "@/server/email/templates";
 
 const env = {
-  OCI_EMAIL_FROM: "ovk-dev@z-l.cz",
-  OCI_EMAIL_ADMIN_RECIPIENT: "admin@example.com",
-};
+  GMAIL_EMAIL_FROM: "sender@example.com",
+  GMAIL_EMAIL_ADMIN_RECIPIENT: "admin@example.com",
+} as const;
 
 const base = {
   applicationId: "cmexample0000000000000001",
@@ -50,7 +50,7 @@ describe("new-application email templates", () => {
     expect(message.headers).toEqual({
       "X-OVK-Outbox-Id": "cmexample0000000000000005",
     });
-    expect(message.messageId).toBe("<cmexample0000000000000005@z-l.cz>");
+    expect(message.messageId).toBe("<cmexample0000000000000005@gmail.com>");
     expect(message.text).toContain("Volební okrsek: 12");
     expect(message.html).toContain("Eva Nováková");
   });
@@ -74,7 +74,7 @@ describe("new-application email templates", () => {
     );
 
     expect(message.to).toBe("admin@example.com");
-    expect(message.to).not.toBe(env.OCI_EMAIL_FROM);
+    expect(message.to).not.toBe(env.GMAIL_EMAIL_FROM);
     expect(message.html).toContain("Eva &lt;script&gt;");
     expect(message.html).not.toContain("<script>");
   });
@@ -94,10 +94,10 @@ describe("new-application email templates", () => {
     );
 
     expect(message).toMatchObject({
-      to: env.OCI_EMAIL_ADMIN_RECIPIENT,
-      from: env.OCI_EMAIL_FROM,
+      to: env.GMAIL_EMAIL_ADMIN_RECIPIENT,
+      from: env.GMAIL_EMAIL_FROM,
       subject: "Uvolněná registrace do okrskové volební komise",
-      messageId: "<cmexample0000000000000007@z-l.cz>",
+      messageId: "<cmexample0000000000000007@gmail.com>",
       headers: { "X-OVK-Outbox-Id": "cmexample0000000000000007" },
     });
     expect(message.text).toContain("Aplikace: cmexample0000000000000001");

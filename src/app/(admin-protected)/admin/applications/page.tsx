@@ -31,7 +31,6 @@ export default async function AdminApplicationsPage({
     status: firstValue(params.status),
     pollingPlaceId: firstValue(params.pollingPlaceId),
     cityQuarterId: firstValue(params.cityQuarterId),
-    lookup: firstValue(params.lookup),
     cursor: firstValue(params.cursor),
   });
   const { filters } = applications;
@@ -44,7 +43,7 @@ export default async function AdminApplicationsPage({
           <h1>Správa aplikací</h1>
           <p>
             {applications.election
-              ? `${applications.election.name} ${applications.election.year}. Vyhledání pracuje jen s přesným e-mailem nebo telefonem.`
+              ? `${applications.election.name} ${applications.election.year}. Export pracuje jen s přesným e-mailem nebo telefonem.`
               : "Aktuální volby zatím nejsou připravené."}
           </p>
         </div>
@@ -83,14 +82,6 @@ export default async function AdminApplicationsPage({
               ))}
             </select>
           </label>
-          <label>
-            Přesný e-mail nebo telefon
-            <input
-              defaultValue={filters.lookup ?? ""}
-              name="lookup"
-              type="search"
-            />
-          </label>
           <button className="cta" type="submit">
             Filtrovat
           </button>
@@ -98,6 +89,31 @@ export default async function AdminApplicationsPage({
         {applications.lookupError ? (
           <p className="status-error">{applications.lookupError}</p>
         ) : null}
+      </section>
+
+      <section className="panel dashboard-card section">
+        <h2>Export aplikací</h2>
+        <p>
+          Export obsahuje všechny záznamy odpovídající filtru, ne pouze aktuální stránku.
+          Přesný e-mail nebo telefon se posílá pouze v těle zabezpečeného požadavku.
+        </p>
+        <form action="/api/admin/applications/export" className="admin-filter-grid" method="post">
+          <input name="status" type="hidden" value={filters.status === "ALL" ? "ACTIVE" : filters.status} />
+          {filters.cityQuarterId ? <input name="cityQuarterId" type="hidden" value={filters.cityQuarterId} /> : null}
+          {filters.pollingPlaceId ? <input name="pollingPlaceId" type="hidden" value={filters.pollingPlaceId} /> : null}
+          <label>
+            Přesný e-mail nebo telefon (nepovinné)
+            <input name="lookup" type="search" autoComplete="off" />
+          </label>
+          <label>
+            Formát
+            <select defaultValue="csv" name="format">
+              <option value="csv">CSV</option>
+              <option value="xlsx">XLSX</option>
+            </select>
+          </label>
+          <button className="cta" type="submit">Stáhnout export</button>
+        </form>
       </section>
 
       <section className="panel dashboard-card section">
@@ -163,7 +179,6 @@ export default async function AdminApplicationsPage({
                   ? { pollingPlaceId: filters.pollingPlaceId }
                   : {}),
                 ...(filters.cityQuarterId ? { cityQuarterId: filters.cityQuarterId } : {}),
-                ...(filters.lookup ? { lookup: filters.lookup } : {}),
                 cursor: applications.nextCursor,
               }).toString()}`}
             >

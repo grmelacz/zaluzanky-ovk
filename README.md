@@ -6,8 +6,8 @@ Self-hosted registration and admin app for okrskove volebni komise (OVK) 2026, b
 
 - Public registration is built around an explicitly rendered reCAPTCHA Enterprise checkbox widget plus a backend `projects/*/assessments` REST verification call, and now has a transactional submit path
 - Dev and prod use separate Enterprise site keys; dev uses the Google Console testing key and prod uses the production key
-- OCI Email Delivery uses the shared Stockholm SMTP endpoint, port 587 with TLS, and one shared SMTP credential set for both environments
-- Dev mail sends from `ovk-dev@z-l.cz`; prod mail sends from `ovk@z-l.cz`
+- Gmail SMTP uses `smtp.gmail.com:587` with required STARTTLS. The approved production operating assumption is at most 50 recipients/day; see the explicit capacity risk and monitoring gate in the outbox runbook.
+- Mail sends from `sender@example.com`
 - One active reservation per email, phone, and precinct at a time is the intended contract
 - Released applications remain in history and do not block future registration
 - Admins can create and list other admins in v1, but cannot deactivate/reactivate them yet
@@ -50,7 +50,7 @@ The scaffold keeps the v1 security and ops contract explicit, but these pieces a
 - Rate limiting is enforced at the shared Traefik layer for sensitive routes; the app does not own that throttling, and the remote dev app on `:3001` bypasses Traefik so Vitest and Playwright do not prove those limits.
 - Availability reads will get explicit cache/revalidation behavior so precinct state does not stay stale after registration, release, or import changes.
 - Public registration uses an explicitly rendered reCAPTCHA Enterprise checkbox widget and backend REST assessment verification; there is no alternative invisible or score-only variant in v1.
-- The shared OCI SMTP credentials are kept in `.local/oci-email-delivery.md` on the workspace and are not committed.
+- Gmail app passwords are kept in `.local/gmail-email-delivery.md` on the workspace and are not committed.
 
 Use [docs/remote-development.md](/home/developer/Documents/codex-projects/zaluzanky-ovk/docs/remote-development.md) for the full host bootstrap and daily workflow, and [docs/deploy.md](/home/developer/Documents/codex-projects/zaluzanky-ovk/docs/deploy.md) for the production contract.
 

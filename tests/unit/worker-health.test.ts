@@ -37,7 +37,7 @@ describe("worker database health check", () => {
 
     await expect(
       checkWorkerDatabaseHealth(prisma, () => {
-        throw new Error("missing OCI_EMAIL_ADMIN_RECIPIENT");
+        throw new Error("missing GMAIL_EMAIL_ADMIN_RECIPIENT");
       }),
     ).resolves.toBe(false);
     expect(prisma.$queryRawUnsafe).not.toHaveBeenCalled();

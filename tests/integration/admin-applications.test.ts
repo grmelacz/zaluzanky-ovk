@@ -10,6 +10,7 @@ import {
   listAdminApplications,
   releaseAdminApplication,
 } from "@/server/admin/applications";
+import { buildAdminApplicationsExport } from "@/server/admin/exports";
 import { getPrismaClient } from "@/server/db/client";
 import type { ServerEnv } from "@/server/config/env";
 import {
@@ -37,13 +38,12 @@ const env = {
   RECAPTCHA_TEST_OVERRIDE_ENABLED: true,
   RECAPTCHA_TEST_OVERRIDE_SECRET: "test-override-secret",
   MAPY_API_KEY: "test-mapy-key",
-  OCI_EMAIL_REGION: "eu-stockholm-1",
-  OCI_EMAIL_SMTP_HOST: "smtp.example.test",
-  OCI_EMAIL_SMTP_PORT: 587,
-  OCI_EMAIL_SMTP_USERNAME: "smtp-user",
-  OCI_EMAIL_SMTP_PASSWORD: "smtp-password",
-  OCI_EMAIL_FROM: "ovk-dev@z-l.cz",
-  OCI_EMAIL_ADMIN_RECIPIENT: "admin@example.com",
+  GMAIL_SMTP_HOST: "smtp.gmail.com",
+  GMAIL_SMTP_PORT: 587,
+  GMAIL_SMTP_USERNAME: "sender@example.com",
+  GMAIL_SMTP_APP_PASSWORD: "abcdefghijklmnop",
+  GMAIL_EMAIL_FROM: "sender@example.com",
+  GMAIL_EMAIL_ADMIN_RECIPIENT: "admin@example.com",
 } as const satisfies ServerEnv;
 
 vi.mock("@/server/config/env", () => ({
@@ -430,5 +430,51 @@ describe("admin applications workflow", () => {
     await expect(
       prisma.emailOutbox.count({ where: { applicationId: application.id } }),
     ).resolves.toBe(0);
+  });
+
+  it("exports complete decrypted records from only the default election and omits persistence secrets", async () => {
+    const active = await createApplication({
+      email: "export-active@example.com",
+      phone: "+420777121212",
+    });
+    const released = await createApplication({
+      email: "export-released@example.com",
+      phone: "+420777131313",
+      precinctId: otherPrecinctId,
+      status: "RELEASED",
+    });
+    const result = await buildAdminApplicationsExport({ format: "csv" }, { prisma, env });
+    expect(result.dataset.rows).toHaveLength(1);
+    expect(result.dataset.rows[0]).toContain("export-active@example.com");
+    expect(result.dataset.rows[0]).toContain(active.id);
+    expect(JSON.stringify(result.dataset)).not.toContain("emailHash");
+    expect(JSON.stringify(result.dataset)).not.toContain("encryptedPayload");
+
+    const all = await buildAdminApplicationsExport({ format: "xlsx", status: "ALL" }, { prisma, env });
+    expect(all.dataset.rows.flat()).toContain("export-released@example.com");
+    expect(all.dataset.rows.flat()).toContain(released.id);
+
+    const cityQuarterId = (await prisma.pollingPlace.findUniqueOrThrow({
+      where: { id: pollingPlaceId },
+      select: { cityQuarterId: true },
+    })).cityQuarterId;
+    const filtered = await buildAdminApplicationsExport(
+      {
+        format: "csv",
+        status: "ACTIVE",
+        cityQuarterId,
+        pollingPlaceId,
+        lookup: " EXPORT-ACTIVE@example.com ",
+      },
+      { prisma, env },
+    );
+    expect(filtered.dataset.rows).toHaveLength(1);
+    expect(filtered.dataset.rows[0]).toContain(active.id);
+    await expect(
+      buildAdminApplicationsExport(
+        { format: "csv", cityQuarterId: "not-a-current-election-quarter" },
+        { prisma, env },
+      ),
+    ).rejects.toThrow("Neplatný filtr exportu.");
   });
 });

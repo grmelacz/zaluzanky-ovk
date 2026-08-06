@@ -23,11 +23,11 @@ export class EmailTemplateError extends Error {
 export function renderOutboxEmail(
   outboxId: string,
   payload: EmailOutboxPayload,
-  env: Pick<EmailDeliveryEnv, "OCI_EMAIL_FROM" | "OCI_EMAIL_ADMIN_RECIPIENT">,
+  env: Pick<EmailDeliveryEnv, "GMAIL_EMAIL_FROM" | "GMAIL_EMAIL_ADMIN_RECIPIENT">,
 ): RenderedEmail {
   const base = {
-    from: env.OCI_EMAIL_FROM,
-    messageId: `<${outboxId}@${senderDomain(env.OCI_EMAIL_FROM)}>`,
+    from: env.GMAIL_EMAIL_FROM,
+    messageId: `<${outboxId}@${senderDomain(env.GMAIL_EMAIL_FROM)}>`,
     headers: { "X-OVK-Outbox-Id": outboxId },
   };
   switch (payload.kind) {
@@ -50,7 +50,7 @@ export function renderOutboxEmail(
     case PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY:
       return {
         ...base,
-        to: env.OCI_EMAIL_ADMIN_RECIPIENT,
+        to: env.GMAIL_EMAIL_ADMIN_RECIPIENT,
         subject: "Nová registrace do okrskové volební komise",
         text: [
           "Nová registrace do okrskové volební komise.",
@@ -68,7 +68,7 @@ export function renderOutboxEmail(
     case ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY:
       return {
         ...base,
-        to: env.OCI_EMAIL_ADMIN_RECIPIENT,
+        to: env.GMAIL_EMAIL_ADMIN_RECIPIENT,
         subject: "Uvolněná registrace do okrskové volební komise",
         text: [
           "Registrace byla uvolněna.",

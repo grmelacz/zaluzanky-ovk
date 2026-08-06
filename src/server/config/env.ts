@@ -28,18 +28,24 @@ const serverEnvSchema = z.object({
     .min(1)
     .default(DEFAULT_RECAPTCHA_TEST_OVERRIDE_SECRET),
   MAPY_API_KEY: z.string().min(1),
-  OCI_EMAIL_REGION: z.string().min(1),
-  OCI_EMAIL_SMTP_HOST: z.string().min(1),
-  OCI_EMAIL_SMTP_PORT: z.coerce.number().int().positive().default(587),
-  OCI_EMAIL_SMTP_USERNAME: z.string().min(1),
-  OCI_EMAIL_SMTP_PASSWORD: z.string().min(1),
-  OCI_EMAIL_FROM: z.email(),
-  OCI_EMAIL_ADMIN_RECIPIENT: z.email().optional(),
+  GMAIL_SMTP_HOST: z.literal("smtp.gmail.com").optional(),
+  GMAIL_SMTP_PORT: z.coerce.number().int().refine((value) => value === 587, {
+    message: "GMAIL_SMTP_PORT must be 587.",
+  }).optional(),
+  GMAIL_SMTP_USERNAME: z.literal("sender@example.com").optional(),
+  GMAIL_SMTP_APP_PASSWORD: z.string().length(16).optional(),
+  GMAIL_EMAIL_FROM: z.literal("sender@example.com").optional(),
+  GMAIL_EMAIL_ADMIN_RECIPIENT: z.email().optional(),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 export type EmailDeliveryEnv = ServerEnv & {
-  OCI_EMAIL_ADMIN_RECIPIENT: string;
+  GMAIL_SMTP_HOST: "smtp.gmail.com";
+  GMAIL_SMTP_PORT: 587;
+  GMAIL_SMTP_USERNAME: "sender@example.com";
+  GMAIL_SMTP_APP_PASSWORD: string;
+  GMAIL_EMAIL_FROM: "sender@example.com";
+  GMAIL_EMAIL_ADMIN_RECIPIENT: string;
 };
 
 let cachedEnv: ServerEnv | null = null;
@@ -74,9 +80,16 @@ export function getServerEnv(
 export function getEmailDeliveryEnv(
   env: ServerEnv = getServerEnv(),
 ): EmailDeliveryEnv {
-  if (!env.OCI_EMAIL_ADMIN_RECIPIENT) {
+  if (
+    !env.GMAIL_SMTP_HOST ||
+    !env.GMAIL_SMTP_PORT ||
+    !env.GMAIL_SMTP_USERNAME ||
+    !env.GMAIL_SMTP_APP_PASSWORD ||
+    !env.GMAIL_EMAIL_FROM ||
+    !env.GMAIL_EMAIL_ADMIN_RECIPIENT
+  ) {
     throw new Error(
-      "Invalid email delivery environment: OCI_EMAIL_ADMIN_RECIPIENT is required for the worker.",
+      "Invalid email delivery environment: GMAIL_EMAIL_ADMIN_RECIPIENT is required for the worker.",
     );
   }
 

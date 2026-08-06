@@ -12,7 +12,7 @@ readonly COMPOSE_FILES=(
 )
 
 compose() {
-  docker compose -p "${PROJECT_NAME}" "${COMPOSE_FILES[@]}" "$@"
+  POSTGRES_PASSWORD=ovk docker compose -p "${PROJECT_NAME}" "${COMPOSE_FILES[@]}" "$@"
 }
 
 cleanup() {

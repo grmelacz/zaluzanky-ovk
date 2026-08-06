@@ -3,6 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+    user: root
     command: ["node_modules/.bin/prisma", "migrate", "deploy"]
     depends_on:
       postgres:
@@ -18,3 +19,9 @@ services:
         condition: service_completed_successfully
     environment:
       DATABASE_URL: postgresql://ovk:ovk@postgres:5432/ovk_2026
+      GMAIL_SMTP_HOST: smtp.gmail.com
+      GMAIL_SMTP_PORT: "587"
+      GMAIL_SMTP_USERNAME: sender@example.com
+      GMAIL_SMTP_APP_PASSWORD: abcdefghijklmnop
+      GMAIL_EMAIL_FROM: sender@example.com
+      GMAIL_EMAIL_ADMIN_RECIPIENT: worker-smoke@example.com

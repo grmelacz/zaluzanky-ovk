@@ -28,12 +28,11 @@ const { testEnv } = vi.hoisted(() => ({
     RECAPTCHA_TEST_OVERRIDE_ENABLED: true,
     RECAPTCHA_TEST_OVERRIDE_SECRET: "integration-recaptcha-secret",
     MAPY_API_KEY: "integration-mapy-key",
-    OCI_EMAIL_REGION: "eu-stockholm-1",
-    OCI_EMAIL_SMTP_HOST: "smtp.example.test",
-    OCI_EMAIL_SMTP_PORT: 587,
-    OCI_EMAIL_SMTP_USERNAME: "smtp-user",
-    OCI_EMAIL_SMTP_PASSWORD: "smtp-pass",
-    OCI_EMAIL_FROM: "ovk-dev@z-l.cz",
+    GMAIL_SMTP_HOST: "smtp.gmail.com",
+    GMAIL_SMTP_PORT: 587,
+    GMAIL_SMTP_USERNAME: "sender@example.com",
+    GMAIL_SMTP_APP_PASSWORD: "abcdefghijklmnop",
+    GMAIL_EMAIL_FROM: "sender@example.com",
   } as const,
 }));
 

@@ -1,0 +1,57 @@
+services:
+  web:
+    networks:
+      - default
+      - traefik-public
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: traefik-public
+      traefik.http.services.ovk-prod.loadbalancer.server.port: "3000"
+      traefik.http.routers.ovk-prod.rule: Host(`ovk.z-l.cz`)
+      traefik.http.routers.ovk-prod.entrypoints: websecure
+      traefik.http.routers.ovk-prod.tls: "true"
+      traefik.http.routers.ovk-prod.tls.certresolver: letsencrypt
+      traefik.http.middlewares.ovk-admin-login-ratelimit.ratelimit.average: "5"
+      traefik.http.middlewares.ovk-admin-login-ratelimit.ratelimit.burst: "5"
+      traefik.http.middlewares.ovk-admin-login-ratelimit.ratelimit.period: 5m
+      traefik.http.middlewares.ovk-admin-create-ratelimit.ratelimit.average: "3"
+      traefik.http.middlewares.ovk-admin-create-ratelimit.ratelimit.burst: "3"
+      traefik.http.middlewares.ovk-admin-create-ratelimit.ratelimit.period: 10m
+      traefik.http.middlewares.ovk-export-ratelimit.ratelimit.average: "5"
+      traefik.http.middlewares.ovk-export-ratelimit.ratelimit.burst: "5"
+      traefik.http.middlewares.ovk-export-ratelimit.ratelimit.period: 10m
+      traefik.http.middlewares.ovk-public-registration-ratelimit.ratelimit.average: "10"
+      traefik.http.middlewares.ovk-public-registration-ratelimit.ratelimit.burst: "10"
+      traefik.http.middlewares.ovk-public-registration-ratelimit.ratelimit.period: 10m
+      traefik.http.middlewares.ovk-import-ratelimit.ratelimit.average: "3"
+      traefik.http.middlewares.ovk-import-ratelimit.ratelimit.burst: "3"
+      traefik.http.middlewares.ovk-import-ratelimit.ratelimit.period: 10m
+      traefik.http.routers.ovk-prod-admin-login.rule: Host(`ovk.z-l.cz`) && Path(`/api/auth/callback/credentials`) && Method(`POST`)
+      traefik.http.routers.ovk-prod-admin-login.entrypoints: websecure
+      traefik.http.routers.ovk-prod-admin-login.tls.certresolver: letsencrypt
+      traefik.http.routers.ovk-prod-admin-login.middlewares: ovk-admin-login-ratelimit
+      traefik.http.routers.ovk-prod-admin-login.service: ovk-prod
+      traefik.http.routers.ovk-prod-admin-create.rule: Host(`ovk.z-l.cz`) && Path(`/admin/users`) && Method(`POST`)
+      traefik.http.routers.ovk-prod-admin-create.entrypoints: websecure
+      traefik.http.routers.ovk-prod-admin-create.tls.certresolver: letsencrypt
+      traefik.http.routers.ovk-prod-admin-create.middlewares: ovk-admin-create-ratelimit
+      traefik.http.routers.ovk-prod-admin-create.service: ovk-prod
+      traefik.http.routers.ovk-prod-export.rule: Host(`ovk.z-l.cz`) && Path(`/api/admin/applications/export`) && Method(`POST`)
+      traefik.http.routers.ovk-prod-export.entrypoints: websecure
+      traefik.http.routers.ovk-prod-export.tls.certresolver: letsencrypt
+      traefik.http.routers.ovk-prod-export.middlewares: ovk-export-ratelimit
+      traefik.http.routers.ovk-prod-export.service: ovk-prod
+      traefik.http.routers.ovk-prod-public-registration.rule: Host(`ovk.z-l.cz`) && Path(`/api/public/applications`) && Method(`POST`)
+      traefik.http.routers.ovk-prod-public-registration.entrypoints: websecure
+      traefik.http.routers.ovk-prod-public-registration.tls.certresolver: letsencrypt
+      traefik.http.routers.ovk-prod-public-registration.middlewares: ovk-public-registration-ratelimit
+      traefik.http.routers.ovk-prod-public-registration.service: ovk-prod
+      traefik.http.routers.ovk-prod-import.rule: Host(`ovk.z-l.cz`) && Path(`/admin/imports`) && Method(`POST`)
+      traefik.http.routers.ovk-prod-import.entrypoints: websecure
+      traefik.http.routers.ovk-prod-import.tls.certresolver: letsencrypt
+      traefik.http.routers.ovk-prod-import.middlewares: ovk-import-ratelimit
+      traefik.http.routers.ovk-prod-import.service: ovk-prod
+
+networks:
+  traefik-public:
+    external: true
