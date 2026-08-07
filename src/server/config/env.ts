@@ -93,5 +93,14 @@ export function getEmailDeliveryEnv(
     );
   }
 
+  if (
+    env.GMAIL_EMAIL_ADMIN_RECIPIENT.toLowerCase() === env.GMAIL_EMAIL_FROM.toLowerCase()
+    || env.GMAIL_EMAIL_ADMIN_RECIPIENT.toLowerCase() === env.GMAIL_SMTP_USERNAME.toLowerCase()
+  ) {
+    throw new Error(
+      "Invalid email delivery environment: GMAIL_EMAIL_ADMIN_RECIPIENT must differ from the Gmail sender.",
+    );
+  }
+
   return env as EmailDeliveryEnv;
 }

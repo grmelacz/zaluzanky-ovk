@@ -1,7 +1,8 @@
 import "dotenv/config";
 
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createLookupHash } from "@/lib/crypto/lookups";
+import { createLookupV2Hash } from "@/server/crypto/lookup-hash";
+import { createLookupDigest } from "@/lib/crypto/lookup-digest";
 import { sealApplicantPayload } from "@/server/crypto/applicant-payload";
 import { openJsonPayload } from "@/server/crypto/envelope";
 import {
@@ -10,7 +11,7 @@ import {
   listAdminApplications,
   releaseAdminApplication,
 } from "@/server/admin/applications";
-import { buildAdminApplicationsExport } from "@/server/admin/exports";
+import { buildAdminApplicationsExport, createCsvExportStream } from "@/server/admin/exports";
 import { getPrismaClient } from "@/server/db/client";
 import type { ServerEnv } from "@/server/config/env";
 import {
@@ -106,8 +107,9 @@ async function createApplication(options: {
       encryptedPayload: payload.ciphertext,
       encryptionVersion: payload.version,
       encryptionKeyId: payload.keyId,
-      emailHash: createLookupHash(options.email, env.APPLICANT_LOOKUP_HMAC_KEY),
-      phoneHash: createLookupHash(options.phone, env.APPLICANT_LOOKUP_HMAC_KEY),
+      emailHash: createLookupV2Hash("email", options.email, env.APPLICANT_LOOKUP_HMAC_KEY),
+      phoneHash: createLookupV2Hash("phone", options.phone, env.APPLICANT_LOOKUP_HMAC_KEY),
+      lookupHashVersion: 2,
       ...(status === "RELEASED"
         ? {
             releasedAt: new Date("2026-07-30T12:00:00Z"),
@@ -232,7 +234,7 @@ describe("admin applications workflow", () => {
     });
 
     const lookup = await listAdminApplications(
-      { lookup: " SHARED@example.com " },
+      { lookupKind: "email", lookupDigest: await createLookupDigest("email", "shared@example.com") },
       { prisma, env },
     );
     expect(lookup.items).toHaveLength(2);
@@ -444,15 +446,16 @@ describe("admin applications workflow", () => {
       status: "RELEASED",
     });
     const result = await buildAdminApplicationsExport({ format: "csv" }, { prisma, env });
-    expect(result.dataset.rows).toHaveLength(1);
-    expect(result.dataset.rows[0]).toContain("export-active@example.com");
-    expect(result.dataset.rows[0]).toContain(active.id);
-    expect(JSON.stringify(result.dataset)).not.toContain("emailHash");
-    expect(JSON.stringify(result.dataset)).not.toContain("encryptedPayload");
+    expect(result.records).toHaveLength(1);
+    const csv = await new Response(createCsvExportStream(result.records, result.env)).text();
+    expect(csv).toContain("export-active@example.com");
+    expect(csv).toContain(active.id);
+    expect(JSON.stringify(result.records)).not.toContain("emailHash");
+    expect(JSON.stringify(result.records)).toContain("encryptedPayload");
 
     const all = await buildAdminApplicationsExport({ format: "xlsx", status: "ALL" }, { prisma, env });
-    expect(all.dataset.rows.flat()).toContain("export-released@example.com");
-    expect(all.dataset.rows.flat()).toContain(released.id);
+    expect(all.records).toHaveLength(2);
+    expect(all.records.map((record) => record.id)).toContain(released.id);
 
     const cityQuarterId = (await prisma.pollingPlace.findUniqueOrThrow({
       where: { id: pollingPlaceId },
@@ -464,12 +467,13 @@ describe("admin applications workflow", () => {
         status: "ACTIVE",
         cityQuarterId,
         pollingPlaceId,
-        lookup: " EXPORT-ACTIVE@example.com ",
+        lookupKind: "email",
+        lookupDigest: await createLookupDigest("email", "export-active@example.com"),
       },
       { prisma, env },
     );
-    expect(filtered.dataset.rows).toHaveLength(1);
-    expect(filtered.dataset.rows[0]).toContain(active.id);
+    expect(filtered.records).toHaveLength(1);
+    expect(filtered.records[0]?.id).toBe(active.id);
     await expect(
       buildAdminApplicationsExport(
         { format: "csv", cityQuarterId: "not-a-current-election-quarter" },

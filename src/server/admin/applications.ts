@@ -1,12 +1,5 @@
-import {
-  isValidPhoneNumber,
-  parsePhoneNumberFromString,
-} from "libphonenumber-js/max";
 import { z } from "zod";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
-import { createLookupHash } from "@/lib/crypto/lookups";
-import { normalizeEmail } from "@/lib/normalization/email";
-import { normalizePhone } from "@/lib/normalization/phone";
 import {
   ADMIN_APPLICATION_PAGE_SIZE,
   adminApplicationListSchema,
@@ -14,6 +7,7 @@ import {
   type AdminApplicationListInput,
   type AdminApplicationStatusFilter,
 } from "@/lib/validation/admin-applications";
+import { createLookupV2HashFromDigest } from "@/server/crypto/lookup-hash";
 import { openApplicantPayload } from "@/server/crypto/applicant-payload";
 import { getPrismaClient } from "@/server/db/client";
 import { getServerEnv, type ServerEnv } from "@/server/config/env";
@@ -128,11 +122,8 @@ export async function listAdminApplications(
 ): Promise<AdminApplicationListResult> {
   const parsed = adminApplicationListSchema.safeParse(input);
   const filters = parsed.success
-    ? parsed.data
-    : {
-        status: "ALL" as const,
-        pageSize: ADMIN_APPLICATION_PAGE_SIZE,
-      };
+    ? { ...parsed.data, status: parsed.data.status ?? "ALL" }
+    : { status: "ALL" as const, pageSize: ADMIN_APPLICATION_PAGE_SIZE };
   const prisma = options.prisma ?? getPrismaClient();
   const env = options.env ?? getServerEnv();
   const election = await getCurrentPublicElection(prisma);
@@ -164,8 +155,8 @@ export async function listAdminApplications(
       (!pollingPlace ||
         (!!filters.cityQuarterId &&
           pollingPlace.cityQuarterId !== filters.cityQuarterId)));
-  const lookup = filters.lookup
-    ? resolveLookupFilter(filters.lookup, env)
+  const lookup = filters.lookupKind && filters.lookupDigest
+    ? resolveLookupFilter(filters.lookupKind, filters.lookupDigest, env)
     : { filter: null, error: null };
 
   if (lookup.error || (!parsed.success && input) || filterInvalid) {
@@ -213,6 +204,7 @@ export async function listAdminApplications(
 
   const where: Prisma.ApplicationWhereInput = {
     electionId: election.id,
+    lookupHashVersion: 2,
     ...(filters.status === "ALL" ? {} : { status: filters.status }),
     ...(filters.cityQuarterId || pollingPlaceId
       ? {
@@ -563,39 +555,14 @@ function emptyApplicationList(
 }
 
 function resolveLookupFilter(
-  value: string,
+  kind: "email" | "phone",
+  digest: string,
   env: ServerEnv,
 ): { filter: LookupFilter | null; error: string | null } {
-  if (value.includes("@")) {
-    if (!z.email().safeParse(value).success) {
-      return {
-        filter: null,
-        error: "Zadej platný e-mail nebo telefonní číslo.",
-      };
-    }
-    return {
-      filter: {
-        emailHash: createLookupHash(
-          normalizeEmail(value),
-          env.APPLICANT_LOOKUP_HMAC_KEY,
-        ),
-      },
-      error: null,
-    };
-  }
-
-  const normalizedPhone = normalizePhone(value);
-  const parsedPhone = parsePhoneNumberFromString(normalizedPhone);
-  if (!parsedPhone || !isValidPhoneNumber(normalizedPhone)) {
-    return { filter: null, error: "Zadej platný e-mail nebo telefonní číslo." };
-  }
   return {
-    filter: {
-      phoneHash: createLookupHash(
-        parsedPhone.number,
-        env.APPLICANT_LOOKUP_HMAC_KEY,
-      ),
-    },
+    filter: kind === "email"
+      ? { emailHash: createLookupV2HashFromDigest(kind, digest, env.APPLICANT_LOOKUP_HMAC_KEY) }
+      : { phoneHash: createLookupV2HashFromDigest(kind, digest, env.APPLICANT_LOOKUP_HMAC_KEY) },
     error: null,
   };
 }

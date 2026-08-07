@@ -1,18 +1,13 @@
 import ExcelJS from "exceljs";
-import {
-  isValidPhoneNumber,
-  parsePhoneNumberFromString,
-} from "libphonenumber-js/max";
+import { PassThrough, Readable } from "node:stream";
 import { z } from "zod";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
-import { createLookupHash } from "@/lib/crypto/lookups";
 import {
   ADMIN_EXPORT_MAX_ROWS,
   adminApplicationExportSchema,
   type AdminApplicationExportInput,
 } from "@/lib/validation/admin-exports";
-import { normalizeEmail } from "@/lib/normalization/email";
-import { normalizePhone } from "@/lib/normalization/phone";
+import { createLookupV2HashFromDigest } from "@/server/crypto/lookup-hash";
 import { openApplicantPayload } from "@/server/crypto/applicant-payload";
 import { getPrismaClient } from "@/server/db/client";
 import { getServerEnv, type ServerEnv } from "@/server/config/env";
@@ -59,6 +54,24 @@ export interface ExportDataset {
   rows: string[][];
 }
 
+const exportApplicationSelect = {
+  id: true, status: true, encryptedPayload: true, encryptionVersion: true, encryptionKeyId: true,
+  createdAt: true, updatedAt: true, releasedAt: true, releaseReason: true, releasedByAdminId: true,
+  election: { select: { id: true, name: true, year: true } },
+  precinct: { select: { id: true, precinctNumber: true, pollingPlace: { select: {
+    id: true, name: true, address: true, cityQuarter: { select: { id: true, name: true } },
+  } } } },
+} satisfies Prisma.ApplicationSelect;
+
+type ExportApplication = Prisma.ApplicationGetPayload<{ select: typeof exportApplicationSelect }>;
+
+export interface PreparedAdminApplicationsExport {
+  input: AdminApplicationExportInput;
+  electionId: string | null;
+  records: ExportApplication[];
+  env: ServerEnv;
+}
+
 export function parseAdminApplicationExport(input: unknown): AdminApplicationExportInput {
   const parsed = adminApplicationExportSchema.safeParse(input);
   if (!parsed.success) {
@@ -86,31 +99,32 @@ export function parseAdminApplicationExportFormData(formData: FormData): AdminAp
 export async function buildAdminApplicationsExport(
   input: unknown,
   options: { prisma?: PrismaClient; env?: ServerEnv } = {},
-): Promise<{ input: AdminApplicationExportInput; electionId: string | null; dataset: ExportDataset }> {
+): Promise<PreparedAdminApplicationsExport> {
   const filters = parseAdminApplicationExport(input);
   const prisma = options.prisma ?? getPrismaClient();
   const env = options.env ?? getServerEnv();
   const election = await getCurrentPublicElection(prisma);
-  if (!election) return { input: filters, electionId: null, dataset: { columns: EXPORT_COLUMNS, rows: [] } };
+  if (!election) return { input: filters, electionId: null, records: [], env };
 
   const where = await buildWhere(filters, election.id, prisma, env);
   const records = await prisma.application.findMany({
     where,
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: ADMIN_EXPORT_MAX_ROWS + 1,
-    select: {
-      id: true, status: true, encryptedPayload: true, encryptionVersion: true, encryptionKeyId: true,
-      createdAt: true, updatedAt: true, releasedAt: true, releaseReason: true, releasedByAdminId: true,
-      election: { select: { id: true, name: true, year: true } },
-      precinct: { select: { id: true, precinctNumber: true, pollingPlace: { select: {
-        id: true, name: true, address: true, cityQuarter: { select: { id: true, name: true } },
-      } } } },
-    },
+    select: exportApplicationSelect,
   });
   if (records.length > ADMIN_EXPORT_MAX_ROWS) {
     throw new AdminExportError("too_many_rows", "Export může obsahovat nejvýše 10 000 aplikací.");
   }
-  const rows = records.map((record) => {
+  // Validate every envelope before sending any bytes. This makes corrupt data an
+  // all-or-nothing failure while the later stream only keeps one plaintext row.
+  for (const record of records) {
+    toExportRow(record, env);
+  }
+  return { input: filters, electionId: election.id, records, env };
+}
+
+function toExportRow(record: ExportApplication, env: ServerEnv): string[] {
     try {
       const applicant = applicantPayloadSchema.parse(openApplicantPayload({
         ciphertext: record.encryptedPayload as Uint8Array<ArrayBuffer>,
@@ -135,8 +149,6 @@ export async function buildAdminApplicationsExport(
         record.precinct.id,
       );
     }
-  });
-  return { input: filters, electionId: election.id, dataset: { columns: EXPORT_COLUMNS, rows } };
 }
 
 async function buildWhere(
@@ -161,9 +173,12 @@ async function buildWhere(
   if (cityQuarter && pollingPlace && pollingPlace.cityQuarterId !== cityQuarter.id) {
     throw new AdminExportError("invalid_filter", "Neplatný filtr exportu.");
   }
-  const lookup = input.lookup ? resolveLookup(input.lookup, env) : null;
+  const lookup = input.lookupKind && input.lookupDigest
+    ? resolveLookup(input.lookupKind, input.lookupDigest, env)
+    : null;
   return {
     electionId,
+    lookupHashVersion: 2,
     ...(input.status === "ALL" ? {} : { status: input.status }),
     ...(input.cityQuarterId || pollingPlace ? { precinct: { pollingPlace: {
       ...(cityQuarter ? { cityQuarterId: cityQuarter.id } : {}),
@@ -173,19 +188,17 @@ async function buildWhere(
   };
 }
 
-function resolveLookup(value: string, env: ServerEnv): { emailHash?: string; phoneHash?: string } {
-  if (value.includes("@")) {
-    if (!z.email().safeParse(value).success) throw new AdminExportError("invalid_filter", "Neplatný filtr exportu.");
-    return { emailHash: createLookupHash(normalizeEmail(value), env.APPLICANT_LOOKUP_HMAC_KEY) };
-  }
-  const normalized = normalizePhone(value);
-  const phone = parsePhoneNumberFromString(normalized);
-  if (!phone || !isValidPhoneNumber(normalized)) throw new AdminExportError("invalid_filter", "Neplatný filtr exportu.");
-  return { phoneHash: createLookupHash(phone.number, env.APPLICANT_LOOKUP_HMAC_KEY) };
+function resolveLookup(
+  kind: "email" | "phone",
+  digest: string,
+  env: ServerEnv,
+): { emailHash?: string; phoneHash?: string } {
+  const hash = createLookupV2HashFromDigest(kind, digest, env.APPLICANT_LOOKUP_HMAC_KEY);
+  return kind === "email" ? { emailHash: hash } : { phoneHash: hash };
 }
 
 export function neutralizeSpreadsheetCell(value: string): string {
-  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  return /^[=+\-@\t\r\n]/.test(value) ? `'${value}` : value;
 }
 
 export function formatCzechDate(value: Date | string | null): string {
@@ -210,6 +223,45 @@ export async function createXlsxExport(dataset: ExportDataset): Promise<Uint8Arr
   sheet.getRow(1).font = { bold: true };
   sheet.columns.forEach((column) => { column.width = 22; });
   return new Uint8Array(await workbook.xlsx.writeBuffer());
+}
+
+export function createCsvExportStream(records: readonly ExportApplication[], env: ServerEnv): ReadableStream<Uint8Array> {
+  const encoder = new TextEncoder();
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      try {
+        controller.enqueue(encoder.encode(`\uFEFF${toCsvLine(EXPORT_COLUMNS)}\r\n`));
+        for (const record of records) {
+          controller.enqueue(encoder.encode(`${toCsvLine(toExportRow(record, env))}\r\n`));
+        }
+        controller.close();
+      } catch (error) {
+        controller.error(error);
+      }
+    },
+  });
+}
+
+export function createXlsxExportStream(records: readonly ExportApplication[], env: ServerEnv): ReadableStream<Uint8Array> {
+  const output = new PassThrough();
+  void (async () => {
+    try {
+      const workbook = new ExcelJS.stream.xlsx.WorkbookWriter({ stream: output, useStyles: false, useSharedStrings: false });
+      const sheet = workbook.addWorksheet("Aplikace");
+      const header = sheet.addRow([...EXPORT_COLUMNS]);
+      header.font = { bold: true };
+      header.commit();
+      for (const record of records) sheet.addRow(toExportRow(record, env)).commit();
+      await workbook.commit();
+    } catch (error) {
+      output.destroy(error instanceof Error ? error : new Error("XLSX export se nepodařilo vytvořit."));
+    }
+  })();
+  return Readable.toWeb(output) as unknown as ReadableStream<Uint8Array>;
+}
+
+function toCsvLine(row: readonly string[]): string {
+  return row.map((value) => `"${value.replaceAll('"', '""')}"`).join(";");
 }
 
 export function exportFilename(format: "csv" | "xlsx", now = new Date()): string {

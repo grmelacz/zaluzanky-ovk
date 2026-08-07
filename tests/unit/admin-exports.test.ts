@@ -30,7 +30,7 @@ describe("admin export formatting", () => {
     expect(() => parseAdminApplicationExportFormData(binary)).toThrow("Neplatný filtr exportu.");
   });
 
-  it.each(["=1+1", "+SUM(A1)", "-1", "@cmd", "\tformula", "\rformula"])(
+  it.each(["=1+1", "+SUM(A1)", "-1", "@cmd", "\tformula", "\rformula", "\nformula"])(
     "neutralizes dangerous spreadsheet text %s",
     (value) => expect(neutralizeSpreadsheetCell(value)).toBe(`'${value}`),
   );

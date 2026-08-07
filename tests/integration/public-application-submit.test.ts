@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vites
 import { POST } from "@/app/api/public/applications/route";
 import { bootstrapDatabase } from "@/server/bootstrap/bootstrap";
 import { createLookupHash } from "@/lib/crypto/lookups";
+import { createLookupV2Hash } from "@/server/crypto/lookup-hash";
 import { openApplicantPayload } from "@/server/crypto/applicant-payload";
 import { openJsonPayload } from "@/server/crypto/envelope";
 import { getPrismaClient } from "@/server/db/client";
@@ -184,10 +185,10 @@ describe("POST /api/public/applications", () => {
       createLookupHash("203.0.113.10", testEnv.APPLICANT_LOOKUP_HMAC_KEY),
     );
     expect(application.emailHash).toBe(
-      createLookupHash("eva@example.com", testEnv.APPLICANT_LOOKUP_HMAC_KEY),
+      createLookupV2Hash("email", "eva@example.com", testEnv.APPLICANT_LOOKUP_HMAC_KEY),
     );
     expect(application.phoneHash).toBe(
-      createLookupHash("+420777888999", testEnv.APPLICANT_LOOKUP_HMAC_KEY),
+      createLookupV2Hash("phone", "+420777888999", testEnv.APPLICANT_LOOKUP_HMAC_KEY),
     );
     expect(application.encryptionVersion).toBe(1);
     expect(application.encryptionKeyId).toBe(testEnv.APPLICANT_ENCRYPTION_KEY_ID);
@@ -279,8 +280,8 @@ describe("POST /api/public/applications", () => {
 
   it("returns the shared conflict response for duplicate applicant data", async () => {
     const { pollingPlace, precinct, alternatePrecinct } = await getFixtureSelection();
-    const emailHash = createLookupHash("eva@example.com", testEnv.APPLICANT_LOOKUP_HMAC_KEY);
-    const phoneHash = createLookupHash("+420777888999", testEnv.APPLICANT_LOOKUP_HMAC_KEY);
+    const emailHash = createLookupV2Hash("email", "eva@example.com", testEnv.APPLICANT_LOOKUP_HMAC_KEY);
+    const phoneHash = createLookupV2Hash("phone", "+420777888999", testEnv.APPLICANT_LOOKUP_HMAC_KEY);
     await prisma.application.create({
       data: {
         electionId: (
@@ -296,6 +297,7 @@ describe("POST /api/public/applications", () => {
         encryptionKeyId: testEnv.APPLICANT_ENCRYPTION_KEY_ID,
         emailHash,
         phoneHash,
+        lookupHashVersion: 2,
       },
     });
 

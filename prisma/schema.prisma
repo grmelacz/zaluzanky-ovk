@@ -131,6 +131,7 @@ model Application {
   encryptionKeyId   String
   emailHash         String
   phoneHash         String
+  lookupHashVersion Int               @default(1)
   submittedIpHash   String?
   releasedAt        DateTime?
   releaseReason     String?

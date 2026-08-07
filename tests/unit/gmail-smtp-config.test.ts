@@ -34,6 +34,10 @@ describe("Gmail SMTP environment", () => {
 
   it("requires a distinct internal recipient for worker delivery", () => {
     expect(() => getEmailDeliveryEnv(getServerEnv({ ...base, GMAIL_EMAIL_ADMIN_RECIPIENT: undefined }))).toThrow("GMAIL_EMAIL_ADMIN_RECIPIENT");
+    expect(() => getEmailDeliveryEnv(getServerEnv({
+      ...base,
+      GMAIL_EMAIL_ADMIN_RECIPIENT: "ZALUZANKY.OVK@GMAIL.COM",
+    }))).toThrow("must differ");
   });
 
   it("requires an explicit opt-in and a controlled recipient for a live smoke", () => {

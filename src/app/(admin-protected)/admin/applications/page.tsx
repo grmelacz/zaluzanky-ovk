@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Route } from "next";
+import { ApplicationLookupExport } from "@/components/admin/application-lookup-export";
 import { listAdminApplications } from "@/server/admin/applications";
 
 export const dynamic = "force-dynamic";
@@ -91,30 +92,7 @@ export default async function AdminApplicationsPage({
         ) : null}
       </section>
 
-      <section className="panel dashboard-card section">
-        <h2>Export aplikací</h2>
-        <p>
-          Export obsahuje všechny záznamy odpovídající filtru, ne pouze aktuální stránku.
-          Přesný e-mail nebo telefon se posílá pouze v těle zabezpečeného požadavku.
-        </p>
-        <form action="/api/admin/applications/export" className="admin-filter-grid" method="post">
-          <input name="status" type="hidden" value={filters.status === "ALL" ? "ACTIVE" : filters.status} />
-          {filters.cityQuarterId ? <input name="cityQuarterId" type="hidden" value={filters.cityQuarterId} /> : null}
-          {filters.pollingPlaceId ? <input name="pollingPlaceId" type="hidden" value={filters.pollingPlaceId} /> : null}
-          <label>
-            Přesný e-mail nebo telefon (nepovinné)
-            <input name="lookup" type="search" autoComplete="off" />
-          </label>
-          <label>
-            Formát
-            <select defaultValue="csv" name="format">
-              <option value="csv">CSV</option>
-              <option value="xlsx">XLSX</option>
-            </select>
-          </label>
-          <button className="cta" type="submit">Stáhnout export</button>
-        </form>
-      </section>
+      <ApplicationLookupExport status={filters.status ?? "ALL"} cityQuarterId={filters.cityQuarterId ?? null} pollingPlaceId={filters.pollingPlaceId ?? null} />
 
       <section className="panel dashboard-card section">
         <div className="table-wrap">
@@ -174,7 +152,7 @@ export default async function AdminApplicationsPage({
             <Link
               className="ghost-button"
               href={`/admin/applications?${new URLSearchParams({
-                ...(filters.status !== "ALL" ? { status: filters.status } : {}),
+                ...(filters.status && filters.status !== "ALL" ? { status: filters.status } : {}),
                 ...(filters.pollingPlaceId
                   ? { pollingPlaceId: filters.pollingPlaceId }
                   : {}),

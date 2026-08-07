@@ -5,8 +5,8 @@ import { getPrismaClient } from "@/server/db/client";
 import {
   AdminExportError,
   buildAdminApplicationsExport,
-  createCsvExport,
-  createXlsxExport,
+  createCsvExportStream,
+  createXlsxExportStream,
   exportFilename,
   parseAdminApplicationExportFormData,
 } from "@/server/admin/exports";
@@ -21,16 +21,18 @@ export async function POST(request: Request) {
   try {
     const input = parseAdminApplicationExportFormData(await request.formData());
     const result = await buildAdminApplicationsExport(input);
-    const body = result.input.format === "csv" ? createCsvExport(result.dataset) : await createXlsxExport(result.dataset);
+    const body = result.input.format === "csv"
+      ? createCsvExportStream(result.records, result.env)
+      : createXlsxExportStream(result.records, result.env);
     await getPrismaClient().auditLog.create({ data: {
       actorType: "ADMIN", actorAdminId: activeAdmin.admin.id, entityType: "ApplicationExport",
       entityId: result.electionId ?? "no-default-election", action: "admin_applications_exported",
       payloadJson: { electionId: result.electionId, format: result.input.format, status: result.input.status,
         cityQuarterId: result.input.cityQuarterId, pollingPlaceId: result.input.pollingPlaceId,
-        hasExactLookup: Boolean(result.input.lookup), rowCount: result.dataset.rows.length },
+        hasExactLookup: Boolean(result.input.lookupDigest), rowCount: result.records.length },
     } });
     const contentType = result.input.format === "csv" ? "text/csv; charset=utf-8" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-    return new Response(body as unknown as BodyInit, { headers: downloadHeaders(contentType, exportFilename(result.input.format)) });
+    return new Response(body, { headers: downloadHeaders(contentType, exportFilename(result.input.format)) });
   } catch (error) {
     const code = error instanceof AdminExportError ? error.code : "export_failed";
     await getPrismaClient().auditLog.create({ data: { actorType: "ADMIN", actorAdminId: activeAdmin.admin.id, entityType: "ApplicationExport", entityId: "failed", action: "admin_applications_export_failed", payloadJson: { code, ...(error instanceof AdminExportError && error.applicationId ? { applicationId: error.applicationId } : {}) } } });

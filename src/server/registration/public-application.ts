@@ -6,6 +6,7 @@ import {
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getServerEnv, type ServerEnv } from "@/server/config/env";
 import { createLookupHash } from "@/lib/crypto/lookups";
+import { createLookupV2Hash } from "@/server/crypto/lookup-hash";
 import { normalizeEmail } from "@/lib/normalization/email";
 import { normalizePhone } from "@/lib/normalization/phone";
 import {
@@ -155,11 +156,13 @@ export async function submitPublicApplication(
     parsed.data.phoneCountryCode,
     parsed.data.phoneNationalNumber,
   );
-  const emailHash = createLookupHash(
+  const emailHash = createLookupV2Hash(
+    "email",
     normalizedEmail,
     env.APPLICANT_LOOKUP_HMAC_KEY,
   );
-  const phoneHash = createLookupHash(
+  const phoneHash = createLookupV2Hash(
+    "phone",
     normalizedPhone,
     env.APPLICANT_LOOKUP_HMAC_KEY,
   );
@@ -258,6 +261,7 @@ export async function submitPublicApplication(
           encryptionKeyId: encryptedPayload.keyId,
           emailHash,
           phoneHash,
+          lookupHashVersion: 2,
           submittedIpHash,
         },
         select: {

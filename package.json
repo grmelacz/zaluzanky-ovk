@@ -34,6 +34,7 @@
     "secrets:generate": "tsx scripts/generate-secrets.ts",
     "worker": "tsx --env-file=.env src/worker/index.ts",
     "outbox:requeue": "tsx --env-file=.env scripts/requeue-email-outbox.ts",
+    "lookups:rehash": "tsx --env-file=.env scripts/rehash-application-lookups.ts",
     "email:smoke:gmail": "tsx --env-file=.env scripts/smoke-gmail-smtp.ts"
   },
   "dependencies": {

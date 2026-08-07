@@ -6,7 +6,7 @@ import { bootstrapAdminUser } from "@/server/bootstrap/admin";
 import { sealApplicantPayload } from "@/server/crypto/applicant-payload";
 import { getPrismaClient } from "@/server/db/client";
 import { getServerEnv } from "@/server/config/env";
-import { createLookupHash } from "@/lib/crypto/lookups";
+import { createLookupV2Hash } from "@/server/crypto/lookup-hash";
 
 const prisma = getPrismaClient();
 const env = getServerEnv();
@@ -102,14 +102,17 @@ test.beforeAll(async () => {
       encryptedPayload: envelope.ciphertext,
       encryptionVersion: envelope.version,
       encryptionKeyId: envelope.keyId,
-      emailHash: createLookupHash(
+      emailHash: createLookupV2Hash(
+        "email",
         applicantEmail,
         env.APPLICANT_LOOKUP_HMAC_KEY,
       ),
-      phoneHash: createLookupHash(
+      phoneHash: createLookupV2Hash(
+        "phone",
         "+420777888999",
         env.APPLICANT_LOOKUP_HMAC_KEY,
       ),
+      lookupHashVersion: 2,
     },
   });
   await bootstrapAdminUser({
@@ -220,7 +223,7 @@ test("keeps export controls usable at the supported viewport widths", async ({ p
     const exportSection = page
       .getByRole("heading", { name: "Export aplikací" })
       .locator("..");
-    await expect(exportSection.getByLabel("Přesný e-mail nebo telefon (nepovinné)")).toBeVisible();
+    await expect(exportSection.getByLabel("E-mail nebo telefon pro přesný export (nepovinné)")).toBeVisible();
     await expect(exportSection.getByLabel("Formát")).toBeVisible();
     await expect(exportSection.getByRole("button", { name: "Stáhnout export" })).toBeVisible();
     expect(await page.locator("body").evaluate((body) => body.scrollWidth <= body.clientWidth)).toBe(true);

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { lookupDigestSchema, lookupKindSchema } from "@/lib/crypto/lookup-digest";
 
 export const ADMIN_APPLICATION_PAGE_SIZE = 25;
 export const ADMIN_APPLICATION_MAX_PAGE_SIZE = 50;
@@ -9,8 +10,8 @@ export const adminApplicationStatusSchema = z.enum([
   "RELEASED",
 ]);
 
-export const adminApplicationListSchema = z.object({
-  status: adminApplicationStatusSchema.default("ALL"),
+export const adminApplicationFilterShape = {
+  status: adminApplicationStatusSchema.optional(),
   pollingPlaceId: z.preprocess(
     (value) => (value === "" ? undefined : value),
     z.string().min(1).optional(),
@@ -19,10 +20,29 @@ export const adminApplicationListSchema = z.object({
     (value) => (value === "" ? undefined : value),
     z.string().min(1).optional(),
   ),
-  lookup: z.preprocess(
+  lookupKind: z.preprocess(
     (value) => (value === "" ? undefined : value),
-    z.string().trim().min(1).max(254).optional(),
+    lookupKindSchema.optional(),
   ),
+  lookupDigest: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    lookupDigestSchema.optional(),
+  ),
+};
+
+function withLookupPairValidation<T extends z.ZodType>(schema: T): T {
+  return schema.superRefine((value, context) => {
+    const candidate = value as { lookupKind?: unknown; lookupDigest?: unknown };
+    if (Boolean(candidate.lookupKind) !== Boolean(candidate.lookupDigest)) {
+      context.addIssue({ code: "custom", message: "Lookup kind and digest must be provided together." });
+    }
+  }) as T;
+}
+
+export const adminApplicationFilterSchema = withLookupPairValidation(z.object(adminApplicationFilterShape).strict());
+
+export const adminApplicationListSchema = withLookupPairValidation(z.object({
+  ...adminApplicationFilterShape,
   cursor: z.preprocess(
     (value) => (value === "" ? undefined : value),
     z.string().min(1).max(512).optional(),
@@ -33,7 +53,9 @@ export const adminApplicationListSchema = z.object({
     .min(1)
     .max(ADMIN_APPLICATION_MAX_PAGE_SIZE)
     .default(ADMIN_APPLICATION_PAGE_SIZE),
-});
+}).strict());
+
+// The list schema accepts a cursor but the export schema deliberately does not.
 
 export const releaseApplicationSchema = z.object({
   applicationId: z.string().cuid(),
