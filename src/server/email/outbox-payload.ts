@@ -11,51 +11,30 @@ export const PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY =
   "public-registration-admin-notification";
 export const ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY =
   "admin-application-released";
+export const EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION = 2 as const;
 
-export interface PublicRegistrationApplicantSnapshot {
-  firstName: string;
-  lastName: string;
-  email: string;
-  phoneE164: string;
-  dateOfBirth: string;
-  residenceAddress: string;
-}
-export interface PublicRegistrationPrecinctSnapshot {
-  id: string;
+export interface EmailLocationSnapshot {
+  cityQuarterName: string;
   precinctNumber: string;
-  pollingPlace: { id: string; name: string; address: string };
-}
-export interface PublicRegistrationElectionSnapshot {
-  id: string;
-  name: string;
-  year: number;
-  slug: string;
+  pollingPlaceName: string;
+  pollingPlaceAddress: string;
 }
 
 export interface PublicRegistrationConfirmationEmailPayload {
+  schemaVersion: typeof EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION;
   kind: typeof PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY;
-  applicationId: string;
-  election: PublicRegistrationElectionSnapshot;
-  applicant: Pick<
-    PublicRegistrationApplicantSnapshot,
-    "firstName" | "lastName" | "email"
-  >;
-  precinct: PublicRegistrationPrecinctSnapshot;
+  to: string;
+  location: EmailLocationSnapshot;
 }
 export interface PublicRegistrationAdminNotificationEmailPayload {
+  schemaVersion: typeof EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION;
   kind: typeof PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY;
-  applicationId: string;
-  election: PublicRegistrationElectionSnapshot;
-  applicant: PublicRegistrationApplicantSnapshot;
-  precinct: PublicRegistrationPrecinctSnapshot;
+  location: EmailLocationSnapshot;
 }
 export interface AdminApplicationReleasedEmailPayload {
+  schemaVersion: typeof EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION;
   kind: typeof ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY;
-  applicationId: string;
-  electionId: string;
-  precinctId: string;
-  releasedAt: string;
-  releasedByAdminId: string;
+  location: EmailLocationSnapshot;
 }
 export type EmailOutboxPayload =
   | PublicRegistrationConfirmationEmailPayload
@@ -70,84 +49,58 @@ export type PublicRegistrationOutboxPayload = Extract<
   }
 >;
 
-const electionSnapshotSchema = z.object({
-  id: z.string().cuid(),
-  name: z.string().min(1),
-  year: z.number().int(),
-  slug: z.string().min(1),
-});
-const precinctSnapshotSchema = z.object({
-  id: z.string().min(1),
-  precinctNumber: z.string().min(1),
-  pollingPlace: z.object({
-    id: z.string().min(1),
-    name: z.string().min(1),
-    address: z.string().min(1),
-  }),
-});
+const locationSchema = z
+  .object({
+    cityQuarterName: z.string().trim().min(1),
+    precinctNumber: z.string().trim().min(1),
+    pollingPlaceName: z.string().trim().min(1),
+    pollingPlaceAddress: z.string().trim().min(1),
+  })
+  .strict();
+
 export const emailOutboxPayloadSchema = z.discriminatedUnion("kind", [
-  z.object({
-    kind: z.literal(PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY),
-    applicationId: z.string().cuid(),
-    election: electionSnapshotSchema,
-    applicant: z.object({
-      firstName: z.string().min(1),
-      lastName: z.string().min(1),
-      email: z.email(),
-    }),
-    precinct: precinctSnapshotSchema,
-  }).strict(),
-  z.object({
-    kind: z.literal(PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY),
-    applicationId: z.string().cuid(),
-    election: electionSnapshotSchema,
-    applicant: z.object({
-      firstName: z.string().min(1),
-      lastName: z.string().min(1),
-      email: z.email(),
-      phoneE164: z.string().min(1),
-      dateOfBirth: z.string().date(),
-      residenceAddress: z.string().min(1),
-    }),
-    precinct: precinctSnapshotSchema,
-  }).strict(),
-  z.object({
-    kind: z.literal(ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY),
-    applicationId: z.string().cuid(),
-    electionId: z.string().cuid(),
-    precinctId: z.string().cuid(),
-    releasedAt: z.string().datetime({ offset: true }),
-    releasedByAdminId: z.string().cuid(),
-  }).strict(),
+  z
+    .object({
+      schemaVersion: z.literal(EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION),
+      kind: z.literal(PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY),
+      to: z.email(),
+      location: locationSchema,
+    })
+    .strict(),
+  z
+    .object({
+      schemaVersion: z.literal(EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION),
+      kind: z.literal(PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY),
+      location: locationSchema,
+    })
+    .strict(),
+  z
+    .object({
+      schemaVersion: z.literal(EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION),
+      kind: z.literal(ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY),
+      location: locationSchema,
+    })
+    .strict(),
 ]);
+
 export const publicRegistrationOutboxPayloadSchema = z.discriminatedUnion(
   "kind",
   [
-    z.object({
-      kind: z.literal(PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY),
-      applicationId: z.string().cuid(),
-      election: electionSnapshotSchema,
-      applicant: z.object({
-        firstName: z.string().min(1),
-        lastName: z.string().min(1),
-        email: z.email(),
-      }),
-      precinct: precinctSnapshotSchema,
-    }).strict(),
-    z.object({
-      kind: z.literal(PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY),
-      applicationId: z.string().cuid(),
-      election: electionSnapshotSchema,
-      applicant: z.object({
-        firstName: z.string().min(1),
-        lastName: z.string().min(1),
-        email: z.email(),
-        phoneE164: z.string().min(1),
-        dateOfBirth: z.string().date(),
-        residenceAddress: z.string().min(1),
-      }),
-      precinct: precinctSnapshotSchema,
-    }).strict(),
+    z
+      .object({
+        schemaVersion: z.literal(EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION),
+        kind: z.literal(PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY),
+        to: z.email(),
+        location: locationSchema,
+      })
+      .strict(),
+    z
+      .object({
+        schemaVersion: z.literal(EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION),
+        kind: z.literal(PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY),
+        location: locationSchema,
+      })
+      .strict(),
   ],
 );
 
@@ -155,5 +108,5 @@ export function sealEmailOutboxPayload(
   payload: EmailOutboxPayload,
   context: EncryptionContext,
 ): EncryptedEnvelope {
-  return sealJsonPayload(payload, context);
+  return sealJsonPayload(emailOutboxPayloadSchema.parse(payload), context);
 }

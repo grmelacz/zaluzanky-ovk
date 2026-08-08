@@ -326,7 +326,7 @@ describe("admin applications workflow", () => {
     const releasePayload = emailOutboxPayloadSchema.parse(
       openJsonPayload<unknown>(
         {
-          ciphertext: releaseOutboxRows[0]!.payloadCiphertext,
+          ciphertext: releaseOutboxRows[0]!.payloadCiphertext!,
           version: releaseOutboxRows[0]!.encryptionVersion,
           keyId: releaseOutboxRows[0]!.encryptionKeyId,
         },
@@ -338,12 +338,9 @@ describe("admin applications workflow", () => {
       ),
     );
     expect(releasePayload).toEqual({
+      schemaVersion: 2,
       kind: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
-      applicationId: application.id,
-      electionId,
-      precinctId,
-      releasedAt: expect.any(String),
-      releasedByAdminId: actorAdminId,
+      location: { cityQuarterName: "Test", precinctNumber: "1", pollingPlaceName: "ZŠ", pollingPlaceAddress: "Park 1" },
     });
     expect(JSON.stringify(releasePayload)).not.toContain("Vyřešeno po domluvě.");
     expect(JSON.stringify(releasePayload)).not.toContain("release@example.com");

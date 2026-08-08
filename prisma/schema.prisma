@@ -174,7 +174,7 @@ model EmailOutbox {
   applicationId     String?
   templateKey       String
   status            EmailOutboxStatus @default(PENDING)
-  payloadCiphertext Bytes
+  payloadCiphertext Bytes?
   encryptionVersion Int
   encryptionKeyId   String
   availableAt       DateTime         @default(now())

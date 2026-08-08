@@ -48,3 +48,4 @@ DATABASE_URL="${TEST_DATABASE_URL}" "${SCRIPT_DIR}/pnpm" prisma migrate reset --
 NODE_ENV=test DATABASE_URL="${TEST_DATABASE_URL}" \
   "${SCRIPT_DIR}/pnpm" exec vitest run tests/integration --no-file-parallelism
 bash "${SCRIPT_DIR}/test-email-outbox-status-migration.sh"
+bash "${SCRIPT_DIR}/test-phase95-email-outbox-migration.sh"

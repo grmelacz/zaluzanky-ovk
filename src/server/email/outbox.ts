@@ -85,7 +85,7 @@ export async function claimNextEmailOutbox(
     Array<{
       id: string;
       templateKey: string;
-      payloadCiphertext: Buffer;
+      payloadCiphertext: Buffer | null;
       encryptionVersion: number;
       encryptionKeyId: string;
       attempts: number;
@@ -100,7 +100,7 @@ export async function claimNextEmailOutbox(
     ? {
         ...row,
         payloadCiphertext:
-          row.payloadCiphertext as unknown as Uint8Array<ArrayBuffer>,
+          row.payloadCiphertext! as unknown as Uint8Array<ArrayBuffer>,
       }
     : null;
 }
@@ -170,13 +170,24 @@ export async function processOneEmailOutbox(
   const claimed = await claimNextEmailOutbox(workerId, prisma, now);
   if (!claimed) return "idle";
   try {
+    if (!claimed.payloadCiphertext)
+      throw new EmailTemplateError("Missing outbox payload.");
     const payload = decryptOutboxPayload(claimed, env);
     const message = renderOutboxEmail(claimed.id, payload, env);
     await (options.transporter ?? getEmailTransporter()).sendMail(message);
-    await prisma.emailOutbox.updateMany({
-      where: { id: claimed.id, status: "PROCESSING", claimedBy: workerId },
-      data: { status: "SENT", sentAt: now, lastError: null },
-    });
+    const markedSent = await prisma.$executeRaw`
+      UPDATE "EmailOutbox"
+      SET "status" = 'SENT'::"EmailOutboxStatus",
+          "sentAt" = ${now},
+          "lastError" = NULL,
+          "payloadCiphertext" = NULL,
+          "updatedAt" = ${now}
+      WHERE "id" = ${claimed.id}
+        AND "status" = 'PROCESSING'::"EmailOutboxStatus"
+        AND "claimedBy" = ${workerId}
+    `;
+    if (markedSent !== 1)
+      throw new Error("Outbox claim was lost before delivery completion.");
     options.log?.({
       event: "email_outbox_delivery",
       workerId,
@@ -263,7 +274,7 @@ function decryptOutboxPayload(
     const payload = emailOutboxPayloadSchema.parse(
       openJsonPayload<unknown>(
         {
-          ciphertext: claimed.payloadCiphertext,
+          ciphertext: claimed.payloadCiphertext!,
           version: claimed.encryptionVersion,
           keyId: claimed.encryptionKeyId,
         },

@@ -247,7 +247,7 @@ describe("POST /api/public/applications", () => {
       applicationId: string;
     }>(
       {
-        ciphertext: confirmationRow.payloadCiphertext,
+        ciphertext: confirmationRow.payloadCiphertext!,
         keyId: confirmationRow.encryptionKeyId,
         version: confirmationRow.encryptionVersion,
       },

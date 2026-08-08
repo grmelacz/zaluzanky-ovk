@@ -3,8 +3,10 @@ import {
   ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
   PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
   PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
+  type EmailLocationSnapshot,
   type EmailOutboxPayload,
 } from "@/server/email/outbox-payload";
+
 export interface RenderedEmail {
   to: string;
   from: string;
@@ -14,12 +16,26 @@ export interface RenderedEmail {
   messageId: string;
   headers: Record<string, string>;
 }
+
 export class EmailTemplateError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "EmailTemplateError";
   }
 }
+
+function locationLines(location: EmailLocationSnapshot): string[] {
+  return [
+    `Městská čtvrť: ${location.cityQuarterName}`,
+    `Volební okrsek: ${location.precinctNumber}`,
+    `Volební místo: ${location.pollingPlaceName}, ${location.pollingPlaceAddress}`,
+  ];
+}
+
+function locationHtml(location: EmailLocationSnapshot): string {
+  return `<ul><li>Městská čtvrť: ${escapeHtml(location.cityQuarterName)}</li><li>Volební okrsek: ${escapeHtml(location.precinctNumber)}</li><li>Volební místo: ${escapeHtml(location.pollingPlaceName)}, ${escapeHtml(location.pollingPlaceAddress)}</li></ul>`;
+}
+
 export function renderOutboxEmail(
   outboxId: string,
   payload: EmailOutboxPayload,
@@ -30,22 +46,24 @@ export function renderOutboxEmail(
     messageId: `<${outboxId}@${senderDomain(env.GMAIL_EMAIL_FROM)}>`,
     headers: { "X-OVK-Outbox-Id": outboxId },
   };
+
   switch (payload.kind) {
     case PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY:
       return {
         ...base,
-        to: payload.applicant.email,
+        to: payload.to,
         subject: "Potvrzení registrace do okrskové volební komise",
         text: [
-          `Dobrý den, ${payload.applicant.firstName} ${payload.applicant.lastName},`,
+          "Dobrý den,",
           "",
-          `potvrzujeme přijetí registrace pro ${payload.election.name} ${payload.election.year}.`,
-          `Volební okrsek: ${payload.precinct.precinctNumber}`,
-          `Volební místo: ${payload.precinct.pollingPlace.name}, ${payload.precinct.pollingPlace.address}`,
+          "potvrzujeme přijetí Vaší registrace do okrskové volební komise.",
+          ...locationLines(payload.location),
           "",
-          "Hnutí Za Lužánky",
+          "Další informace k účasti Vám zašleme e-mailem před volbami.",
+          "Děkujeme, že pomáháte chránit demokracii.",
+          "Systém OVK Za Lužánky",
         ].join("\n"),
-        html: `<p>Dobrý den, ${escapeHtml(payload.applicant.firstName)} ${escapeHtml(payload.applicant.lastName)},</p><p>potvrzujeme přijetí registrace pro ${escapeHtml(payload.election.name)} ${payload.election.year}.</p><ul><li>Volební okrsek: ${escapeHtml(payload.precinct.precinctNumber)}</li><li>Volební místo: ${escapeHtml(payload.precinct.pollingPlace.name)}, ${escapeHtml(payload.precinct.pollingPlace.address)}</li></ul><p>Hnutí Za Lužánky</p>`,
+        html: `<p>Dobrý den,</p><p>potvrzujeme přijetí Vaší registrace do okrskové volební komise.</p>${locationHtml(payload.location)}<p>Další informace k účasti Vám zašleme e-mailem před volbami.</p><p>Děkujeme, že pomáháte chránit demokracii.<br>Systém OVK Za Lužánky</p>`,
       };
     case PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY:
       return {
@@ -53,17 +71,13 @@ export function renderOutboxEmail(
         to: env.GMAIL_EMAIL_ADMIN_RECIPIENT,
         subject: "Nová registrace do okrskové volební komise",
         text: [
-          "Nová registrace do okrskové volební komise.",
+          "Došlo k nové OVK registraci.",
           "",
-          `Jméno: ${payload.applicant.firstName} ${payload.applicant.lastName}`,
-          `Datum narození: ${payload.applicant.dateOfBirth}`,
-          `Adresa: ${payload.applicant.residenceAddress}`,
-          `E-mail: ${payload.applicant.email}`,
-          `Telefon: ${payload.applicant.phoneE164}`,
-          `Volební okrsek: ${payload.precinct.precinctNumber}`,
-          `Volební místo: ${payload.precinct.pollingPlace.name}, ${payload.precinct.pollingPlace.address}`,
+          ...locationLines(payload.location),
+          "",
+          "Systém OVK Za Lužánky",
         ].join("\n"),
-        html: `<p>Nová registrace do okrskové volební komise.</p><dl><dt>Jméno</dt><dd>${escapeHtml(payload.applicant.firstName)} ${escapeHtml(payload.applicant.lastName)}</dd><dt>Datum narození</dt><dd>${escapeHtml(payload.applicant.dateOfBirth)}</dd><dt>Adresa</dt><dd>${escapeHtml(payload.applicant.residenceAddress)}</dd><dt>E-mail</dt><dd>${escapeHtml(payload.applicant.email)}</dd><dt>Telefon</dt><dd>${escapeHtml(payload.applicant.phoneE164)}</dd><dt>Volební okrsek</dt><dd>${escapeHtml(payload.precinct.precinctNumber)}</dd><dt>Volební místo</dt><dd>${escapeHtml(payload.precinct.pollingPlace.name)}, ${escapeHtml(payload.precinct.pollingPlace.address)}</dd></dl>`,
+        html: `<p>Došlo k nové OVK registraci.</p>${locationHtml(payload.location)}<p>Systém OVK Za Lužánky</p>`,
       };
     case ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY:
       return {
@@ -73,22 +87,21 @@ export function renderOutboxEmail(
         text: [
           "Registrace byla uvolněna.",
           "",
-          `Aplikace: ${payload.applicationId}`,
-          `Volby: ${payload.electionId}`,
-          `Okrsek: ${payload.precinctId}`,
-          `Uvolněno: ${payload.releasedAt}`,
-          `Administrátor: ${payload.releasedByAdminId}`,
+          ...locationLines(payload.location),
+          "",
+          "Systém OVK Za Lužánky",
         ].join("\n"),
-        html: `<p>Registrace byla uvolněna.</p><dl><dt>Aplikace</dt><dd>${escapeHtml(payload.applicationId)}</dd><dt>Volby</dt><dd>${escapeHtml(payload.electionId)}</dd><dt>Okrsek</dt><dd>${escapeHtml(payload.precinctId)}</dd><dt>Uvolněno</dt><dd>${escapeHtml(payload.releasedAt)}</dd><dt>Administrátor</dt><dd>${escapeHtml(payload.releasedByAdminId)}</dd></dl>`,
+        html: `<p>Registrace byla uvolněna.</p>${locationHtml(payload.location)}<p>Systém OVK Za Lužánky</p>`,
       };
   }
-  throw new EmailTemplateError("Unsupported outbox template.");
 }
+
 function senderDomain(address: string): string {
   const domain = address.slice(address.lastIndexOf("@") + 1);
   if (!domain) throw new EmailTemplateError("Sender domain is missing.");
   return domain;
 }
+
 function escapeHtml(value: string): string {
   return value
     .replaceAll("&", "&amp;")

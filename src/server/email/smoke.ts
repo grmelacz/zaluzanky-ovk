@@ -28,23 +28,9 @@ export function createGmailSmokePayload(
   recipient: string,
 ): PublicRegistrationConfirmationEmailPayload {
   return {
+    schemaVersion: 2,
     kind: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
-    applicationId: "cmc0ffeed0000000000000001",
-    election: {
-      id: "cmc0ffeed0000000000000002",
-      name: "Gmail SMTP smoke",
-      year: 2026,
-      slug: "gmail-smoke",
-    },
-    applicant: { firstName: "Test", lastName: "OVK", email: recipient },
-    precinct: {
-      id: "cmc0ffeed0000000000000003",
-      precinctNumber: "0",
-      pollingPlace: {
-        id: "cmc0ffeed0000000000000004",
-        name: "Test",
-        address: "Test",
-      },
-    },
+    to: recipient,
+    location: { cityQuarterName: "Test", precinctNumber: "0", pollingPlaceName: "Test", pollingPlaceAddress: "Test" },
   };
 }

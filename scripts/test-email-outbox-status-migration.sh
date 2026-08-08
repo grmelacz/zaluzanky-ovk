@@ -55,7 +55,7 @@ apply_pre_phase8_migrations() {
   local migration
 
   for migration in "${PROJECT_ROOT}"/prisma/migrations/*/migration.sql; do
-    [[ "${migration}" == "${PHASE8_MIGRATION}" ]] && continue
+    [[ "${migration}" == "${PHASE8_MIGRATION}" ]] && break
     psql "${database_url}" -v ON_ERROR_STOP=1 -f "${migration}" >/dev/null
   done
 }

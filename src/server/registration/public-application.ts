@@ -209,6 +209,7 @@ export async function submitPublicApplication(
               id: true,
               name: true,
               address: true,
+              cityQuarter: { select: { name: true } },
             },
           },
         },
@@ -269,16 +270,11 @@ export async function submitPublicApplication(
         },
       });
 
-      const electionSnapshot = {
-        id: election.id,
-        name: election.name,
-        year: election.year,
-        slug: election.slug,
-      };
-      const precinctSnapshot = {
-        id: precinct.id,
+      const locationSnapshot = {
+        cityQuarterName: precinct.pollingPlace.cityQuarter.name,
         precinctNumber: precinct.precinctNumber,
-        pollingPlace: precinct.pollingPlace,
+        pollingPlaceName: precinct.pollingPlace.name,
+        pollingPlaceAddress: precinct.pollingPlace.address,
       };
 
       await tx.auditLog.create({
@@ -305,15 +301,10 @@ export async function submitPublicApplication(
           templateKey: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
           payloadCiphertext: sealEmailOutboxPayload(
             {
+              schemaVersion: 2,
               kind: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
-              applicationId: application.id,
-              election: electionSnapshot,
-              applicant: {
-                firstName: parsed.data.firstName,
-                lastName: parsed.data.lastName,
-                email: normalizedEmail,
-              },
-              precinct: precinctSnapshot,
+              to: normalizedEmail,
+              location: locationSnapshot,
             },
             {
               keyHex: env.APPLICANT_ENCRYPTION_KEY_HEX,
@@ -332,18 +323,9 @@ export async function submitPublicApplication(
           templateKey: PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
           payloadCiphertext: sealEmailOutboxPayload(
             {
+              schemaVersion: 2,
               kind: PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
-              applicationId: application.id,
-              election: electionSnapshot,
-              applicant: {
-                firstName: parsed.data.firstName,
-                lastName: parsed.data.lastName,
-                dateOfBirth: birthDate.toISOString().slice(0, 10),
-                residenceAddress: parsed.data.residenceAddress,
-                email: normalizedEmail,
-                phoneE164: normalizedPhone,
-              },
-              precinct: precinctSnapshot,
+              location: locationSnapshot,
             },
             {
               keyHex: env.APPLICANT_ENCRYPTION_KEY_HEX,

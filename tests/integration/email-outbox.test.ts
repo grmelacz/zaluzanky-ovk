@@ -52,28 +52,10 @@ vi.mock("@/server/config/env", () => ({
 
 function confirmationPayload() {
   return {
+    schemaVersion: 2 as const,
     kind: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
-    applicationId: "cmc0ffeed0000000000000001",
-    election: {
-      id: "cmc0ffeed0000000000000002",
-      name: "Volby",
-      year: 2026,
-      slug: "volby",
-    },
-    applicant: {
-      firstName: "Eva",
-      lastName: "Nováková",
-      email: "eva@example.com",
-    },
-    precinct: {
-      id: "cmc0ffeed0000000000000003",
-      precinctNumber: "1",
-      pollingPlace: {
-        id: "cmc0ffeed0000000000000004",
-        name: "ZŠ",
-        address: "Park 1",
-      },
-    },
+    to: "eva@example.com",
+    location: { cityQuarterName: "Quarter", precinctNumber: "1", pollingPlaceName: "ZŠ", pollingPlaceAddress: "Park 1" },
   } as const;
 }
 
@@ -281,9 +263,9 @@ describe("email outbox worker", () => {
     const now = new Date("2026-07-30T12:00:00Z");
     const sent = await enqueue(now);
     const deadLetter = await enqueue(now);
-    await prisma.emailOutbox.updateMany({
-      where: { id: { in: [sent.id, deadLetter.id] } },
-      data: { status: "SENT", sentAt: now },
+    await prisma.emailOutbox.update({
+      where: { id: sent.id },
+      data: { status: "SENT", sentAt: now, payloadCiphertext: null },
     });
     await prisma.emailOutbox.update({
       where: { id: deadLetter.id },

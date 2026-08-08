@@ -445,7 +445,14 @@ export async function releaseAdminApplication(
 
     const releasedApplication = await tx.application.findUniqueOrThrow({
       where: { id: parsed.data.applicationId },
-      select: { precinctId: true },
+      select: {
+        precinct: {
+          select: {
+            precinctNumber: true,
+            pollingPlace: { select: { name: true, address: true, cityQuarter: { select: { name: true } } } },
+          },
+        },
+      },
     });
     await tx.emailOutbox.create({
       data: {
@@ -453,12 +460,14 @@ export async function releaseAdminApplication(
         templateKey: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
         payloadCiphertext: sealEmailOutboxPayload(
           {
+            schemaVersion: 2,
             kind: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
-            applicationId: parsed.data.applicationId,
-            electionId: election.id,
-            precinctId: releasedApplication.precinctId,
-            releasedAt: now.toISOString(),
-            releasedByAdminId: actor.id,
+            location: {
+              cityQuarterName: releasedApplication.precinct.pollingPlace.cityQuarter.name,
+              precinctNumber: releasedApplication.precinct.precinctNumber,
+              pollingPlaceName: releasedApplication.precinct.pollingPlace.name,
+              pollingPlaceAddress: releasedApplication.precinct.pollingPlace.address,
+            },
           },
           {
             keyHex: env.APPLICANT_ENCRYPTION_KEY_HEX,

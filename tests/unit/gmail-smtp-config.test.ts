@@ -47,10 +47,11 @@ describe("Gmail SMTP environment", () => {
   });
 
   it("creates a schema-valid encrypted-outbox smoke payload", () => {
-    expect(
-      publicRegistrationOutboxPayloadSchema.parse(
-        createGmailSmokePayload("controlled@example.com"),
-      ).applicant.email,
-    ).toBe("controlled@example.com");
+    const payload = publicRegistrationOutboxPayloadSchema.parse(
+      createGmailSmokePayload("controlled@example.com"),
+    );
+    expect(payload.kind).toBe("public-registration-confirmation");
+    if (payload.kind === "public-registration-confirmation")
+      expect(payload.to).toBe("controlled@example.com");
   });
 });

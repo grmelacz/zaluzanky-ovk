@@ -1,49 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
   ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
+  EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION,
   emailOutboxPayloadSchema,
 } from "@/server/email/outbox-payload";
 
-const releasePayload = {
-  kind: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
-  applicationId: "cmexample0000000000000001",
-  electionId: "cmexample0000000000000002",
-  precinctId: "cmexample0000000000000003",
-  releasedAt: "2026-08-04T12:00:00.000Z",
-  releasedByAdminId: "cmexample0000000000000004",
-};
+const location = { cityQuarterName: "Žabovřesky", precinctNumber: "12", pollingPlaceName: "ZŠ", pollingPlaceAddress: "Park 1" };
+const release = { schemaVersion: EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION, kind: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY, location };
 
-describe("release outbox payload", () => {
-  it("allows only the required metadata fields", () => {
-    expect(emailOutboxPayloadSchema.parse(releasePayload)).toEqual(releasePayload);
-    expect(Object.keys(releasePayload).sort()).toEqual([
-      "applicationId",
-      "electionId",
-      "kind",
-      "precinctId",
-      "releasedAt",
-      "releasedByAdminId",
-    ]);
+describe("v2 outbox payloads", () => {
+  it("accepts only exact minimized release shape", () => {
+    expect(emailOutboxPayloadSchema.parse(release)).toEqual(release);
+    expect(emailOutboxPayloadSchema.safeParse({ ...release, applicationId: "cmsecret" }).success).toBe(false);
   });
-
-  it("rejects malformed release metadata", () => {
-    expect(
-      emailOutboxPayloadSchema.safeParse({
-        ...releasePayload,
-        releasedAt: "not-a-date",
-      }).success,
-    ).toBe(false);
-    expect(
-      emailOutboxPayloadSchema.safeParse({
-        ...releasePayload,
-        releaseReason: "Applicant PII must never be in this payload.",
-      }).success,
-    ).toBe(false);
-    expect(
-      emailOutboxPayloadSchema.safeParse({
-        ...releasePayload,
-        kind: "unknown-template",
-      }).success,
-    ).toBe(false);
+  it("requires complete location and keeps payload schema separate from envelope version", () => {
+    expect(emailOutboxPayloadSchema.safeParse({ ...release, location: { ...location, precinctNumber: "" } }).success).toBe(false);
+    expect(emailOutboxPayloadSchema.safeParse({ ...release, schemaVersion: 1 }).success).toBe(false);
   });
 });
