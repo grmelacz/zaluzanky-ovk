@@ -51,34 +51,6 @@ export default async function AdminApplicationDetailPage({
       </section>
 
       <section className="dashboard-grid section">
-        <article className="panel dashboard-card">
-          <span className="dashboard-label">Údaje uchazeče</span>
-          <dl className="detail-list">
-            <div>
-              <dt>Jméno</dt>
-              <dd>
-                {application.applicant.firstName}{" "}
-                {application.applicant.lastName}
-              </dd>
-            </div>
-            <div>
-              <dt>Datum narození</dt>
-              <dd>{application.applicant.dateOfBirth}</dd>
-            </div>
-            <div>
-              <dt>Adresa</dt>
-              <dd>{application.applicant.residenceAddress}</dd>
-            </div>
-            <div>
-              <dt>E-mail</dt>
-              <dd>{application.applicant.email}</dd>
-            </div>
-            <div>
-              <dt>Telefon</dt>
-              <dd>{application.applicant.phoneE164}</dd>
-            </div>
-          </dl>
-        </article>
         <aside className="panel dashboard-card">
           <span className="dashboard-label">Rezervace</span>
           <dl className="detail-list">

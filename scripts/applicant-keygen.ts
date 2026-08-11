@@ -1,0 +1,62 @@
+import { resolve } from "node:path";
+import {
+  encryptApplicantPrivateJwk,
+  generateApplicantKeyMaterial,
+  publicJwkEnvironmentValue,
+  writeNewPrivateKeyFile,
+} from "@/server/crypto/applicant-keygen";
+
+function parseOutputPath(args: readonly string[]): string {
+  if (args.length !== 2 || args[0] !== "--output" || !args[1]) {
+    throw new Error("Usage: pnpm applicant-keygen -- --output /absolute/path/to/applicant-private.jwe");
+  }
+  return resolve(args[1]);
+}
+
+async function readHiddenPassphrase(prompt: string): Promise<string> {
+  if (!process.stdin.isTTY || !process.stdout.isTTY) {
+    throw new Error("Applicant key generation requires an interactive terminal.");
+  }
+  process.stdout.write(prompt);
+  process.stdin.setRawMode(true);
+  process.stdin.resume();
+  return new Promise((resolvePassphrase, reject) => {
+    const chunks: Buffer[] = [];
+    const finish = (error?: Error) => {
+      process.stdin.setRawMode(false);
+      process.stdin.pause();
+      process.stdin.off("data", onData);
+      process.stdin.off("end", onEnd);
+      process.stdout.write("\n");
+      if (error) reject(error);
+      else resolvePassphrase(Buffer.concat(chunks).toString("utf8"));
+    };
+    const onEnd = () => finish(new Error("Passphrase input ended before confirmation."));
+    const onData = (chunk: Buffer) => {
+      for (const byte of chunk) {
+        if (byte === 3) return finish(new Error("Passphrase input cancelled."));
+        if (byte === 4) return finish(new Error("Passphrase input ended before confirmation."));
+        if (byte === 10 || byte === 13) return finish();
+        if (byte === 127 || byte === 8) {
+          if (chunks.length) chunks.pop();
+        } else {
+          chunks.push(Buffer.from([byte]));
+        }
+      }
+    };
+    process.stdin.on("data", onData);
+    process.stdin.once("end", onEnd);
+  });
+}
+
+const outputPath = parseOutputPath(process.argv.slice(2));
+const passphrase = await readHiddenPassphrase("Passphrase: ");
+const confirmation = await readHiddenPassphrase("Confirm passphrase: ");
+if (!passphrase || passphrase !== confirmation) throw new Error("Passphrases do not match.");
+
+const material = await generateApplicantKeyMaterial();
+const privateJwe = await encryptApplicantPrivateJwk(material.privateJwk, passphrase, material.keyId);
+await writeNewPrivateKeyFile(outputPath, privateJwe);
+
+console.log(`APPLICANT_ENCRYPTION_KEY_ID=${material.keyId}`);
+console.log(`APPLICANT_ENCRYPTION_PUBLIC_JWK_B64URL=${publicJwkEnvironmentValue(material.publicJwk)}`);

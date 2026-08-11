@@ -3,7 +3,6 @@ import "dotenv/config";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
-  sealEmailOutboxPayload,
   PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
 } from "@/server/email/outbox-payload";
 import {
@@ -13,6 +12,7 @@ import {
 } from "@/server/email/outbox";
 import { requeueDeadLetterOutbox } from "@/server/email/operations";
 import { getPrismaClient } from "@/server/db/client";
+import { Prisma } from "@/generated/prisma/client";
 import type { ServerEnv } from "@/server/config/env";
 
 const prisma = getPrismaClient();
@@ -23,9 +23,8 @@ const env = {
   AUTH_SECRET: "0123456789abcdef0123456789abcdef",
   OVK_BASE_URL: "https://dev.example.org",
   APPLICANT_LOOKUP_HMAC_KEY: "phase6-outbox-lookup-secret-with-enough-length",
-  APPLICANT_ENCRYPTION_KEY_HEX:
-    "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
   APPLICANT_ENCRYPTION_KEY_ID: "phase6-outbox-k1",
+  APPLICANT_ENCRYPTION_PUBLIC_JWK_B64URL: "eyJjcnYiOiJYMjU1MTkiLCJ4IjoiNGFWZXFGWkFXRi16b2d6YlFBWXk2U3ZqMmp1dXBCbEd6Mlo3WFR2bmxuSSIsImt0eSI6Ik9LUCJ9",
   RECAPTCHA_SITE_KEY: "test-site-key",
   RECAPTCHA_API_KEY: "test-api-key",
   RECAPTCHA_EXPECTED_ACTION: "public_registration_submit",
@@ -60,17 +59,10 @@ function confirmationPayload() {
 }
 
 async function enqueue(now = new Date("2026-07-30T12:00:00Z")) {
-  const envelope = sealEmailOutboxPayload(confirmationPayload(), {
-    keyHex: env.APPLICANT_ENCRYPTION_KEY_HEX,
-    keyId: env.APPLICANT_ENCRYPTION_KEY_ID,
-    version: 1,
-  });
   return prisma.emailOutbox.create({
     data: {
       templateKey: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
-      payloadCiphertext: envelope.ciphertext,
-      encryptionVersion: envelope.version,
-      encryptionKeyId: envelope.keyId,
+      payloadJson: confirmationPayload(),
       availableAt: now,
     },
   });
@@ -164,9 +156,7 @@ describe("email outbox worker", () => {
     const malformed = await prisma.emailOutbox.create({
       data: {
         templateKey: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
-        payloadCiphertext: Buffer.from("not-an-envelope"),
-        encryptionVersion: 1,
-        encryptionKeyId: env.APPLICANT_ENCRYPTION_KEY_ID,
+        payloadJson: { malformed: true },
         availableAt: now,
       },
     });
@@ -265,7 +255,7 @@ describe("email outbox worker", () => {
     const deadLetter = await enqueue(now);
     await prisma.emailOutbox.update({
       where: { id: sent.id },
-      data: { status: "SENT", sentAt: now, payloadCiphertext: null },
+      data: { status: "SENT", sentAt: now, payloadJson: Prisma.DbNull },
     });
     await prisma.emailOutbox.update({
       where: { id: deadLetter.id },
@@ -273,17 +263,10 @@ describe("email outbox worker", () => {
     });
     expect(await claimNextEmailOutbox("not-a-reclaimer", prisma, now)).toBeNull();
 
-    const envelope = sealEmailOutboxPayload(confirmationPayload(), {
-      keyHex: env.APPLICANT_ENCRYPTION_KEY_HEX,
-      keyId: env.APPLICANT_ENCRYPTION_KEY_ID,
-      version: 1,
-    });
     const mismatched = await prisma.emailOutbox.create({
       data: {
         templateKey: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
-        payloadCiphertext: envelope.ciphertext,
-        encryptionVersion: envelope.version,
-        encryptionKeyId: envelope.keyId,
+        payloadJson: confirmationPayload(),
         availableAt: now,
       },
     });

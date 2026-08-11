@@ -1,8 +1,3 @@
-import type {
-  EncryptionContext,
-  EncryptedEnvelope,
-} from "@/server/crypto/envelope";
-import { sealJsonPayload } from "@/server/crypto/envelope";
 import { z } from "zod";
 
 export const PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY =
@@ -103,10 +98,3 @@ export const publicRegistrationOutboxPayloadSchema = z.discriminatedUnion(
       .strict(),
   ],
 );
-
-export function sealEmailOutboxPayload(
-  payload: EmailOutboxPayload,
-  context: EncryptionContext,
-): EncryptedEnvelope {
-  return sealJsonPayload(emailOutboxPayloadSchema.parse(payload), context);
-}

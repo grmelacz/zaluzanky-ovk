@@ -5,8 +5,7 @@ import { POST } from "@/app/api/public/applications/route";
 import { bootstrapDatabase } from "@/server/bootstrap/bootstrap";
 import { createLookupHash } from "@/lib/crypto/lookups";
 import { createLookupV2Hash } from "@/server/crypto/lookup-hash";
-import { openApplicantPayload } from "@/server/crypto/applicant-payload";
-import { openJsonPayload } from "@/server/crypto/envelope";
+import { parseApplicantJweProtectedHeader } from "@/server/crypto/applicant-jwe";
 import { getPrismaClient } from "@/server/db/client";
 import { getPublicRegistrationReadModel } from "@/server/public-registration/availability";
 import {
@@ -22,9 +21,8 @@ const testEnv = {
   AUTH_TRUST_HOST: "true",
   OVK_BASE_URL: "https://dev.example.org",
   APPLICANT_LOOKUP_HMAC_KEY: "integration-test-lookup-secret-with-enough-length",
-  APPLICANT_ENCRYPTION_KEY_HEX:
-    "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-  APPLICANT_ENCRYPTION_KEY_ID: "integration-test-k1",
+  APPLICANT_ENCRYPTION_KEY_ID: "T-L8E73y_YlCGsXpOxIoJoyTLnpYRheB9BRD3-xf1Pk",
+  APPLICANT_ENCRYPTION_PUBLIC_JWK_B64URL: "eyJjcnYiOiJYMjU1MTkiLCJ4IjoiNGFWZXFGWkFXRi16b2d6YlFBWXk2U3ZqMmp1dXBCbEd6Mlo3WFR2bmxuSSIsImt0eSI6Ik9LUCJ9",
   RECAPTCHA_SITE_KEY: "integration-site-key",
   RECAPTCHA_PROJECT_ID: "integration-project",
   RECAPTCHA_API_KEY: "integration-api-key",
@@ -176,11 +174,6 @@ describe("POST /api/public/applications", () => {
       throw new Error("Application row missing.");
     }
 
-    const encryptionContext = {
-      keyHex: testEnv.APPLICANT_ENCRYPTION_KEY_HEX,
-      keyId: testEnv.APPLICANT_ENCRYPTION_KEY_ID,
-      version: 1,
-    };
     expect(application.submittedIpHash).toBe(
       createLookupHash("203.0.113.10", testEnv.APPLICANT_LOOKUP_HMAC_KEY),
     );
@@ -190,29 +183,12 @@ describe("POST /api/public/applications", () => {
     expect(application.phoneHash).toBe(
       createLookupV2Hash("phone", "+420777888999", testEnv.APPLICANT_LOOKUP_HMAC_KEY),
     );
-    expect(application.encryptionVersion).toBe(1);
+    expect(application.encryptionVersion).toBe(2);
     expect(application.encryptionKeyId).toBe(testEnv.APPLICANT_ENCRYPTION_KEY_ID);
 
-    const decryptedPayload = openApplicantPayload<{
-      firstName: string;
-      lastName: string;
-      dateOfBirth: string;
-      email: string;
-    }>(
-      {
-        ciphertext: application.encryptedPayload,
-        keyId: application.encryptionKeyId,
-        version: application.encryptionVersion,
-      },
-      encryptionContext,
-    );
-
-    expect(decryptedPayload).toMatchObject({
-      firstName: "Eva",
-      lastName: "Nováková",
-      dateOfBirth: "2008-10-09",
-      email: "eva@example.com",
-    });
+    expect(application.encryptedPayload).toBeTruthy();
+    expect(parseApplicantJweProtectedHeader(application.encryptedPayload, testEnv.APPLICANT_ENCRYPTION_KEY_ID))
+      .toMatchObject({ kid: testEnv.APPLICANT_ENCRYPTION_KEY_ID });
 
     const outboxRows = await prisma.emailOutbox.findMany({
       where: {
@@ -223,9 +199,7 @@ describe("POST /api/public/applications", () => {
       },
       select: {
         templateKey: true,
-        payloadCiphertext: true,
-        encryptionVersion: true,
-        encryptionKeyId: true,
+        payloadJson: true,
       },
     });
 
@@ -242,17 +216,7 @@ describe("POST /api/public/applications", () => {
       throw new Error("Confirmation outbox row missing.");
     }
 
-    const confirmationPayload = openJsonPayload<{
-      kind: string;
-      applicationId: string;
-    }>(
-      {
-        ciphertext: confirmationRow.payloadCiphertext!,
-        keyId: confirmationRow.encryptionKeyId,
-        version: confirmationRow.encryptionVersion,
-      },
-      encryptionContext,
-    );
+    const confirmationPayload = confirmationRow.payloadJson as { kind: string };
 
     expect(confirmationPayload.kind).toBe("public-registration-confirmation");
 
@@ -292,8 +256,8 @@ describe("POST /api/public/applications", () => {
         ).id,
         precinctId: alternatePrecinct.id,
         status: "ACTIVE",
-        encryptedPayload: new TextEncoder().encode("payload") as Uint8Array<ArrayBuffer>,
-        encryptionVersion: 1,
+        encryptedPayload: "test-jwe",
+        encryptionVersion: 2,
         encryptionKeyId: testEnv.APPLICANT_ENCRYPTION_KEY_ID,
         emailHash,
         phoneHash,
@@ -337,8 +301,8 @@ describe("POST /api/public/applications", () => {
         ).id,
         precinctId: precinct.id,
         status: "ACTIVE",
-        encryptedPayload: new TextEncoder().encode("payload") as Uint8Array<ArrayBuffer>,
-        encryptionVersion: 1,
+        encryptedPayload: "test-jwe",
+        encryptionVersion: 2,
         encryptionKeyId: testEnv.APPLICANT_ENCRYPTION_KEY_ID,
         emailHash: createLookupHash("other@example.com", testEnv.APPLICANT_LOOKUP_HMAC_KEY),
         phoneHash: createLookupHash("+420777888111", testEnv.APPLICANT_LOOKUP_HMAC_KEY),

@@ -31,10 +31,13 @@
     "prisma:studio": "prisma studio",
     "bootstrap:db": "tsx scripts/bootstrap-db.ts",
     "bootstrap:admin": "tsx scripts/bootstrap-admin.ts",
+    "applicant-keygen": "tsx scripts/applicant-keygen.ts",
+    "phase9-7-verify": "tsx --env-file=.env scripts/phase9-7-verify.ts",
+    "phase9-7-contract": "prisma migrate deploy",
+    "applicant-decryptor:build": "vite build tools/applicant-decryptor --outDir dist && tsx scripts/build-applicant-decryptor.ts",
     "secrets:generate": "tsx scripts/generate-secrets.ts",
     "worker": "tsx --env-file=.env src/worker/index.ts",
     "outbox:requeue": "tsx --env-file=.env scripts/requeue-email-outbox.ts",
-    "lookups:rehash": "tsx --env-file=.env scripts/rehash-application-lookups.ts",
     "email:smoke:gmail": "tsx --env-file=.env scripts/smoke-gmail-smtp.ts"
   },
   "dependencies": {
@@ -42,6 +45,7 @@
     "@prisma/client": "^7.9.1",
     "argon2": "^0.44.0",
     "exceljs": "4.4.0",
+    "jose": "6.2.8",
     "libphonenumber-js": "^1.13.9",
     "next": "^16.2.12",
     "next-auth": "^4.24.15",

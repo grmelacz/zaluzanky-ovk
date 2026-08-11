@@ -18,11 +18,10 @@ import {
   validatePublicApplicationForm,
 } from "@/lib/validation/public-application";
 import { getCurrentPublicElection } from "@/server/public-registration/availability";
-import { sealApplicantPayload } from "@/server/crypto/applicant-payload";
+import { encryptApplicantPayload } from "@/server/crypto/applicant-jwe";
 import {
   PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
   PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
-  sealEmailOutboxPayload,
 } from "@/server/email/outbox-payload";
 import { getPrismaClient } from "@/server/db/client";
 import {
@@ -40,7 +39,6 @@ export const PUBLIC_REGISTRATION_VALIDATION_MESSAGE =
 export const PUBLIC_REGISTRATION_INTERNAL_MESSAGE =
   "Registraci se nepodařilo zpracovat.";
 
-const PUBLIC_REGISTRATION_ENCRYPTION_VERSION = 1;
 
 export interface PublicApplicationSuccessResponse {
   applicationId: string;
@@ -246,20 +244,29 @@ export async function submitPublicApplication(
         normalizedEmail,
         normalizedPhone,
       );
-      const encryptedPayload = sealApplicantPayload(applicationPayload, {
-        keyHex: env.APPLICANT_ENCRYPTION_KEY_HEX,
+      const encryptedPayload = await encryptApplicantPayload({
+        schemaVersion: 2,
+        firstName: applicationPayload.firstName,
+        lastName: applicationPayload.lastName,
+        dateOfBirth: applicationPayload.dateOfBirth,
+        residenceAddress: applicationPayload.residenceAddress,
+        phoneE164: applicationPayload.phoneE164,
+        email: applicationPayload.email,
+        pollingPlaceId: applicationPayload.pollingPlaceId,
+        precinctId: applicationPayload.precinctId,
+        gdprConsent: true,
+      }, {
         keyId: env.APPLICANT_ENCRYPTION_KEY_ID,
-        version: PUBLIC_REGISTRATION_ENCRYPTION_VERSION,
+        publicJwkB64url: env.APPLICANT_ENCRYPTION_PUBLIC_JWK_B64URL,
       });
       const application = await tx.application.create({
         data: {
           electionId: election.id,
           precinctId: precinct.id,
           status: "ACTIVE",
-          encryptedPayload:
-            encryptedPayload.ciphertext as Uint8Array<ArrayBuffer>,
-          encryptionVersion: encryptedPayload.version,
-          encryptionKeyId: encryptedPayload.keyId,
+          encryptedPayload,
+          encryptionVersion: 2,
+          encryptionKeyId: env.APPLICANT_ENCRYPTION_KEY_ID,
           emailHash,
           phoneHash,
           lookupHashVersion: 2,
@@ -299,21 +306,12 @@ export async function submitPublicApplication(
         data: {
           applicationId: application.id,
           templateKey: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
-          payloadCiphertext: sealEmailOutboxPayload(
-            {
+          payloadJson: {
               schemaVersion: 2,
               kind: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
               to: normalizedEmail,
               location: locationSnapshot,
             },
-            {
-              keyHex: env.APPLICANT_ENCRYPTION_KEY_HEX,
-              keyId: env.APPLICANT_ENCRYPTION_KEY_ID,
-              version: PUBLIC_REGISTRATION_ENCRYPTION_VERSION,
-            },
-          ).ciphertext as Uint8Array<ArrayBuffer>,
-          encryptionVersion: PUBLIC_REGISTRATION_ENCRYPTION_VERSION,
-          encryptionKeyId: env.APPLICANT_ENCRYPTION_KEY_ID,
         },
       });
 
@@ -321,20 +319,11 @@ export async function submitPublicApplication(
         data: {
           applicationId: application.id,
           templateKey: PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
-          payloadCiphertext: sealEmailOutboxPayload(
-            {
+          payloadJson: {
               schemaVersion: 2,
               kind: PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
               location: locationSnapshot,
             },
-            {
-              keyHex: env.APPLICANT_ENCRYPTION_KEY_HEX,
-              keyId: env.APPLICANT_ENCRYPTION_KEY_ID,
-              version: PUBLIC_REGISTRATION_ENCRYPTION_VERSION,
-            },
-          ).ciphertext as Uint8Array<ArrayBuffer>,
-          encryptionVersion: PUBLIC_REGISTRATION_ENCRYPTION_VERSION,
-          encryptionKeyId: env.APPLICANT_ENCRYPTION_KEY_ID,
         },
       });
 

@@ -3,7 +3,6 @@ import "dotenv/config";
 import ExcelJS from "exceljs";
 import { expect, test } from "@playwright/test";
 import { bootstrapAdminUser } from "@/server/bootstrap/admin";
-import { sealApplicantPayload } from "@/server/crypto/applicant-payload";
 import { getPrismaClient } from "@/server/db/client";
 import { getServerEnv } from "@/server/config/env";
 import { createLookupV2Hash } from "@/server/crypto/lookup-hash";
@@ -75,33 +74,13 @@ test.beforeAll(async () => {
       },
     }),
   ]);
-  const envelope = sealApplicantPayload(
-    {
-      firstName: "Eva",
-      lastName: "Nováková",
-      dateOfBirth: "2000-01-02",
-      residenceAddress: "Park 1",
-      phoneCountryCode: "+420",
-      phoneNationalNumber: "777888999",
-      phoneE164: "+420777888999",
-      email: applicantEmail,
-      pollingPlaceId: pollingPlace.id,
-      precinctId: occupiedPrecinct.id,
-      gdprConsent: true,
-    },
-    {
-      keyHex: env.APPLICANT_ENCRYPTION_KEY_HEX,
-      keyId: env.APPLICANT_ENCRYPTION_KEY_ID,
-      version: 1,
-    },
-  );
   await prisma.application.create({
     data: {
       electionId: election.id,
       precinctId: occupiedPrecinct.id,
-      encryptedPayload: envelope.ciphertext,
-      encryptionVersion: envelope.version,
-      encryptionKeyId: envelope.keyId,
+      encryptedPayload: "test-jwe-fixture",
+      encryptionVersion: 2,
+      encryptionKeyId: env.APPLICANT_ENCRYPTION_KEY_ID,
       emailHash: createLookupV2Hash(
         "email",
         applicantEmail,

@@ -126,7 +126,7 @@ model Application {
   electionId        String
   precinctId        String
   status            ApplicationStatus @default(ACTIVE)
-  encryptedPayload  Bytes
+  encryptedPayload  String
   encryptionVersion Int
   encryptionKeyId   String
   emailHash         String
@@ -174,9 +174,7 @@ model EmailOutbox {
   applicationId     String?
   templateKey       String
   status            EmailOutboxStatus @default(PENDING)
-  payloadCiphertext Bytes?
-  encryptionVersion Int
-  encryptionKeyId   String
+  payloadJson       Json?
   availableAt       DateTime         @default(now())
   claimedAt         DateTime?
   claimedBy         String?

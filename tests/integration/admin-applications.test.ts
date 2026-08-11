@@ -3,15 +3,12 @@ import "dotenv/config";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createLookupV2Hash } from "@/server/crypto/lookup-hash";
 import { createLookupDigest } from "@/lib/crypto/lookup-digest";
-import { sealApplicantPayload } from "@/server/crypto/applicant-payload";
-import { openJsonPayload } from "@/server/crypto/envelope";
 import {
   getAdminApplicationDetail,
   getAdminApplicationStats,
   listAdminApplications,
   releaseAdminApplication,
 } from "@/server/admin/applications";
-import { buildAdminApplicationsExport, createCsvExportStream } from "@/server/admin/exports";
 import { getPrismaClient } from "@/server/db/client";
 import type { ServerEnv } from "@/server/config/env";
 import {
@@ -29,9 +26,8 @@ const env = {
   AUTH_SECRET: "0123456789abcdef0123456789abcdef",
   OVK_BASE_URL: "https://dev.example.org",
   APPLICANT_LOOKUP_HMAC_KEY: "phase6-admin-lookup-secret-with-enough-length",
-  APPLICANT_ENCRYPTION_KEY_HEX:
-    "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
   APPLICANT_ENCRYPTION_KEY_ID: "phase6-admin-k1",
+  APPLICANT_ENCRYPTION_PUBLIC_JWK_B64URL: "eyJjcnYiOiJYMjU1MTkiLCJ4IjoiNGFWZXFGWkFXRi16b2d6YlFBWXk2U3ZqMmp1dXBCbEd6Mlo3WFR2bmxuSSIsImt0eSI6Ik9LUCJ9",
   RECAPTCHA_SITE_KEY: "test-site-key",
   RECAPTCHA_API_KEY: "test-api-key",
   RECAPTCHA_EXPECTED_ACTION: "public_registration_submit",
@@ -79,34 +75,14 @@ async function createApplication(options: {
   status?: "ACTIVE" | "RELEASED";
 }) {
   const status = options.status ?? "ACTIVE";
-  const payload = sealApplicantPayload(
-    {
-      firstName: "Eva",
-      lastName: "Nováková",
-      dateOfBirth: "2000-01-02",
-      residenceAddress: "Park 1",
-      phoneCountryCode: "+420",
-      phoneNationalNumber: "777888999",
-      phoneE164: options.phone,
-      email: options.email,
-      pollingPlaceId,
-      precinctId: options.precinctId ?? precinctId,
-      gdprConsent: true,
-    },
-    {
-      keyHex: env.APPLICANT_ENCRYPTION_KEY_HEX,
-      keyId: env.APPLICANT_ENCRYPTION_KEY_ID,
-      version: 1,
-    },
-  );
   return prisma.application.create({
     data: {
       electionId: options.electionId ?? electionId,
       precinctId: options.precinctId ?? precinctId,
       status,
-      encryptedPayload: payload.ciphertext,
-      encryptionVersion: payload.version,
-      encryptionKeyId: payload.keyId,
+      encryptedPayload: "test-jwe-fixture",
+      encryptionVersion: 2,
+      encryptionKeyId: env.APPLICANT_ENCRYPTION_KEY_ID,
       emailHash: createLookupV2Hash("email", options.email, env.APPLICANT_LOOKUP_HMAC_KEY),
       phoneHash: createLookupV2Hash("phone", options.phone, env.APPLICANT_LOOKUP_HMAC_KEY),
       lookupHashVersion: 2,
@@ -263,7 +239,7 @@ describe("admin applications workflow", () => {
     expect(secondPage.items).toHaveLength(1);
   });
 
-  it("decrypts only the requested current-election detail and records a metadata-only audit", async () => {
+  it("returns no applicant PII and records a metadata-only detail audit", async () => {
     const application = await createApplication({
       email: "detail@example.com",
       phone: "+420777444444",
@@ -273,7 +249,8 @@ describe("admin applications workflow", () => {
       env,
       actorAdminId,
     });
-    expect(detail?.applicant.email).toBe("detail@example.com");
+    expect(detail).toMatchObject({ id: application.id, status: "ACTIVE" });
+    expect(JSON.stringify(detail)).not.toContain("detail@example.com");
     const audit = await prisma.auditLog.findFirst({
       where: {
         action: "admin_application_detail_viewed",
@@ -282,17 +259,6 @@ describe("admin applications workflow", () => {
     });
     expect(audit?.payloadJson).toEqual({ electionId });
 
-    await prisma.application.update({
-      where: { id: application.id },
-      data: { encryptionKeyId: "unknown-key" },
-    });
-    expect(
-      await getAdminApplicationDetail(application.id, {
-        prisma,
-        env,
-        actorAdminId,
-      }),
-    ).toBeNull();
   });
 
   it("releases exactly once with audit history and immediately frees the precinct", async () => {
@@ -321,21 +287,9 @@ describe("admin applications workflow", () => {
     expect(releaseOutboxRows[0]).toMatchObject({
       templateKey: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
       status: "PENDING",
-      encryptionKeyId: env.APPLICANT_ENCRYPTION_KEY_ID,
     });
     const releasePayload = emailOutboxPayloadSchema.parse(
-      openJsonPayload<unknown>(
-        {
-          ciphertext: releaseOutboxRows[0]!.payloadCiphertext!,
-          version: releaseOutboxRows[0]!.encryptionVersion,
-          keyId: releaseOutboxRows[0]!.encryptionKeyId,
-        },
-        {
-          keyHex: env.APPLICANT_ENCRYPTION_KEY_HEX,
-          keyId: env.APPLICANT_ENCRYPTION_KEY_ID,
-          version: 1,
-        },
-      ),
+      releaseOutboxRows[0]!.payloadJson,
     );
     expect(releasePayload).toEqual({
       schemaVersion: 2,
@@ -431,51 +385,4 @@ describe("admin applications workflow", () => {
     ).resolves.toBe(0);
   });
 
-  it("exports complete decrypted records from only the default election and omits persistence secrets", async () => {
-    const active = await createApplication({
-      email: "export-active@example.com",
-      phone: "+420777121212",
-    });
-    const released = await createApplication({
-      email: "export-released@example.com",
-      phone: "+420777131313",
-      precinctId: otherPrecinctId,
-      status: "RELEASED",
-    });
-    const result = await buildAdminApplicationsExport({ format: "csv" }, { prisma, env });
-    expect(result.records).toHaveLength(1);
-    const csv = await new Response(createCsvExportStream(result.records, result.env)).text();
-    expect(csv).toContain("export-active@example.com");
-    expect(csv).toContain(active.id);
-    expect(JSON.stringify(result.records)).not.toContain("emailHash");
-    expect(JSON.stringify(result.records)).toContain("encryptedPayload");
-
-    const all = await buildAdminApplicationsExport({ format: "xlsx", status: "ALL" }, { prisma, env });
-    expect(all.records).toHaveLength(2);
-    expect(all.records.map((record) => record.id)).toContain(released.id);
-
-    const cityQuarterId = (await prisma.pollingPlace.findUniqueOrThrow({
-      where: { id: pollingPlaceId },
-      select: { cityQuarterId: true },
-    })).cityQuarterId;
-    const filtered = await buildAdminApplicationsExport(
-      {
-        format: "csv",
-        status: "ACTIVE",
-        cityQuarterId,
-        pollingPlaceId,
-        lookupKind: "email",
-        lookupDigest: await createLookupDigest("email", "export-active@example.com"),
-      },
-      { prisma, env },
-    );
-    expect(filtered.records).toHaveLength(1);
-    expect(filtered.records[0]?.id).toBe(active.id);
-    await expect(
-      buildAdminApplicationsExport(
-        { format: "csv", cityQuarterId: "not-a-current-election-quarter" },
-        { prisma, env },
-      ),
-    ).rejects.toThrow("Neplatný filtr exportu.");
-  });
 });

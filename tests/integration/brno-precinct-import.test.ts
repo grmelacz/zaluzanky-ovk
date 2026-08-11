@@ -38,7 +38,7 @@ describe("Brno precinct import", () => {
   it("reports an active protected-field change without partial writes", async () => {
     await run(snapshot());
     const precinct = await prisma.precinct.findFirstOrThrow({ where: { electionId, sourceFeatureId: "100" } });
-    await prisma.application.create({ data: { electionId, precinctId: precinct.id, encryptedPayload: Buffer.from("x"), encryptionVersion: 1, encryptionKeyId: "test", emailHash: "phase7-email", phoneHash: "phase7-phone" } });
+    await prisma.application.create({ data: { electionId, precinctId: precinct.id, encryptedPayload: "test-jwe", encryptionVersion: 2, encryptionKeyId: "test", emailHash: "phase7-email", phoneHash: "phase7-phone" } });
     const result = await run(snapshot("Křenová 99"));
     expect(result).toMatchObject({ ok: false, status: "CONFLICT" });
     const unchanged = await prisma.precinct.findUniqueOrThrow({ where: { id: precinct.id }, include: { pollingPlace: true } });
@@ -72,7 +72,7 @@ describe("Brno precinct import", () => {
   it("reports active source disappearance and every protected active change", async () => {
     await run(snapshot());
     const precinct = await prisma.precinct.findFirstOrThrow({ where: { electionId, sourceFeatureId: "100" } });
-    await prisma.application.create({ data: { electionId, precinctId: precinct.id, encryptedPayload: Buffer.from("x"), encryptionVersion: 1, encryptionKeyId: "test", emailHash: "phase7-email-2", phoneHash: "phase7-phone-2" } });
+    await prisma.application.create({ data: { electionId, precinctId: precinct.id, encryptedPayload: "test-jwe", encryptionVersion: 2, encryptionKeyId: "test", emailHash: "phase7-email-2", phoneHash: "phase7-phone-2" } });
 
     const missing = await run([snapshot()[1]!]);
     expect(missing).toMatchObject({ ok: false, status: "CONFLICT" });

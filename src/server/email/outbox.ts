@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import type { PrismaClient } from "@/generated/prisma/client";
-import { openJsonPayload } from "@/server/crypto/envelope";
 import { getPrismaClient } from "@/server/db/client";
 import {
   getEmailDeliveryEnv,
@@ -44,9 +43,7 @@ export type EmailOutboxLog = (event: {
 export interface ClaimedEmailOutbox {
   id: string;
   templateKey: string;
-  payloadCiphertext: Uint8Array<ArrayBuffer>;
-  encryptionVersion: number;
-  encryptionKeyId: string;
+  payloadJson: unknown;
   attempts: number;
   claimedBy: string;
 }
@@ -85,24 +82,15 @@ export async function claimNextEmailOutbox(
     Array<{
       id: string;
       templateKey: string;
-      payloadCiphertext: Buffer | null;
-      encryptionVersion: number;
-      encryptionKeyId: string;
+      payloadJson: unknown;
       attempts: number;
       claimedBy: string;
     }>
   >`
  WITH candidate AS (SELECT "id" FROM "EmailOutbox" WHERE "status" = 'PENDING' AND "availableAt" <= ${now} ORDER BY "availableAt" ASC, "id" ASC FOR UPDATE SKIP LOCKED LIMIT 1)
  UPDATE "EmailOutbox" AS outbox SET "status" = 'PROCESSING', "claimedAt" = ${now}, "claimedBy" = ${workerId}, "attempts" = outbox."attempts" + 1, "updatedAt" = ${now} FROM candidate WHERE outbox."id" = candidate."id"
- RETURNING outbox."id", outbox."templateKey", outbox."payloadCiphertext", outbox."encryptionVersion", outbox."encryptionKeyId", outbox."attempts", outbox."claimedBy"`;
-  const row = rows[0];
-  return row
-    ? {
-        ...row,
-        payloadCiphertext:
-          row.payloadCiphertext! as unknown as Uint8Array<ArrayBuffer>,
-      }
-    : null;
+ RETURNING outbox."id", outbox."templateKey", outbox."payloadJson", outbox."attempts", outbox."claimedBy"`;
+  return rows[0] ?? null;
 }
 export function classifyEmailDeliveryFailure(error: unknown): DeliveryFailure {
   if (error instanceof EmailTemplateError || error instanceof SyntaxError)
@@ -170,9 +158,9 @@ export async function processOneEmailOutbox(
   const claimed = await claimNextEmailOutbox(workerId, prisma, now);
   if (!claimed) return "idle";
   try {
-    if (!claimed.payloadCiphertext)
+    if (!claimed.payloadJson)
       throw new EmailTemplateError("Missing outbox payload.");
-    const payload = decryptOutboxPayload(claimed, env);
+    const payload = parseOutboxPayload(claimed);
     const message = renderOutboxEmail(claimed.id, payload, env);
     await (options.transporter ?? getEmailTransporter()).sendMail(message);
     const markedSent = await prisma.$executeRaw`
@@ -180,7 +168,7 @@ export async function processOneEmailOutbox(
       SET "status" = 'SENT'::"EmailOutboxStatus",
           "sentAt" = ${now},
           "lastError" = NULL,
-          "payloadCiphertext" = NULL,
+          "payloadJson" = NULL,
           "updatedAt" = ${now}
       WHERE "id" = ${claimed.id}
         AND "status" = 'PROCESSING'::"EmailOutboxStatus"
@@ -266,25 +254,11 @@ export async function processAvailableEmailOutbox(
   }
   return result;
 }
-function decryptOutboxPayload(
+function parseOutboxPayload(
   claimed: ClaimedEmailOutbox,
-  env: ServerEnv,
 ): EmailOutboxPayload {
   try {
-    const payload = emailOutboxPayloadSchema.parse(
-      openJsonPayload<unknown>(
-        {
-          ciphertext: claimed.payloadCiphertext!,
-          version: claimed.encryptionVersion,
-          keyId: claimed.encryptionKeyId,
-        },
-        {
-          keyHex: env.APPLICANT_ENCRYPTION_KEY_HEX,
-          keyId: env.APPLICANT_ENCRYPTION_KEY_ID,
-          version: 1,
-        },
-      ),
-    );
+    const payload = emailOutboxPayloadSchema.parse(claimed.payloadJson);
     if (payload.kind !== claimed.templateKey)
       throw new EmailTemplateError(
         "Outbox template key does not match payload.",

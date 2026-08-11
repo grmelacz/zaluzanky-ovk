@@ -1,0 +1,24 @@
+import { createHash } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+
+const root = "tools/applicant-decryptor/dist";
+const indexPath = join(root, "index.html");
+const outputPath = join(root, "ovk-applicant-decryptor.html");
+const manifestPath = join(root, "ovk-applicant-decryptor.sha256");
+
+async function main() {
+  const index = await readFile(indexPath, "utf8");
+  const match = index.match(/<script type="module" crossorigin src="\/(assets\/[^\"]+)"><\/script>/);
+  if (!match?.[1]) throw new Error("Vite output did not contain the decryptor script.");
+  const script = await readFile(join(root, match[1]), "utf8");
+  const scriptHash = createHash("sha256").update(script).digest("base64");
+  const html = index
+    .replace("script-src 'self'", `script-src 'sha256-${scriptHash}'`)
+    .replace(match[0], `<script type="module">${script}</script>`);
+  await mkdir(dirname(outputPath), { recursive: true });
+  await writeFile(outputPath, html, { encoding: "utf8", mode: 0o644 });
+  await writeFile(manifestPath, `${createHash("sha256").update(html).digest("hex")}  ovk-applicant-decryptor.html\n`, { encoding: "utf8", mode: 0o644 });
+}
+
+void main().catch((error: unknown) => { console.error(error); process.exitCode = 1; });

@@ -1,9 +1,7 @@
 import { getServerEnv } from "@/server/config/env";
+import type { Prisma } from "@/generated/prisma/client";
 import { getPrismaClient } from "@/server/db/client";
-import {
-  PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
-  sealEmailOutboxPayload,
-} from "@/server/email/outbox-payload";
+import { PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY } from "@/server/email/outbox-payload";
 import { processOneEmailOutbox } from "@/server/email/outbox";
 import { getEmailTransporter } from "@/server/email/transporter";
 import {
@@ -37,20 +35,10 @@ async function main() {
     return;
   }
 
-  const envelope = sealEmailOutboxPayload(
-    createGmailSmokePayload(recipient),
-    {
-      keyHex: env.APPLICANT_ENCRYPTION_KEY_HEX,
-      keyId: env.APPLICANT_ENCRYPTION_KEY_ID,
-      version: 1,
-    },
-  );
   const outbox = await prisma.emailOutbox.create({
     data: {
       templateKey: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
-      payloadCiphertext: envelope.ciphertext,
-      encryptionVersion: envelope.version,
-      encryptionKeyId: envelope.keyId,
+      payloadJson: createGmailSmokePayload(recipient) as unknown as Prisma.InputJsonValue,
       availableAt: new Date(),
     },
   });

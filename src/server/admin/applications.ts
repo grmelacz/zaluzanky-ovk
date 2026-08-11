@@ -1,4 +1,3 @@
-import { z } from "zod";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import {
   ADMIN_APPLICATION_PAGE_SIZE,
@@ -8,33 +7,15 @@ import {
   type AdminApplicationStatusFilter,
 } from "@/lib/validation/admin-applications";
 import { createLookupV2HashFromDigest } from "@/server/crypto/lookup-hash";
-import { openApplicantPayload } from "@/server/crypto/applicant-payload";
 import { getPrismaClient } from "@/server/db/client";
 import { getServerEnv, type ServerEnv } from "@/server/config/env";
 import { getCurrentPublicElection } from "@/server/public-registration/availability";
 import {
   ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
-  sealEmailOutboxPayload,
 } from "@/server/email/outbox-payload";
 
 type AdminApplicationPrisma = PrismaClient;
 
-const applicantPayloadSchema = z.object({
-  firstName: z.string().min(1),
-  lastName: z.string().min(1),
-  dateOfBirth: z.string().date(),
-  residenceAddress: z.string().min(1),
-  phoneCountryCode: z.enum(["+420", "+421"]),
-  phoneNationalNumber: z.string().min(1),
-  phoneE164: z.string().min(1),
-  email: z.email(),
-  pollingPlaceId: z.string().min(1).optional(),
-  districtId: z.string().min(1).optional(),
-  precinctId: z.string().cuid(),
-  gdprConsent: z.literal(true),
-});
-
-type ApplicantPayload = z.infer<typeof applicantPayloadSchema>;
 
 export interface AdminApplicationListItem {
   id: string;
@@ -85,7 +66,6 @@ export interface AdminApplicationDetail {
       cityQuarter: { id: string; name: string };
     };
   };
-  applicant: ApplicantPayload;
 }
 
 export interface AdminApplicationStats {
@@ -281,7 +261,6 @@ export async function getAdminApplicationDetail(
   },
 ): Promise<AdminApplicationDetail | null> {
   const prisma = options.prisma ?? getPrismaClient();
-  const env = options.env ?? getServerEnv();
   const election = await getCurrentPublicElection(prisma);
 
   if (!election) {
@@ -296,9 +275,6 @@ export async function getAdminApplicationDetail(
       createdAt: true,
       releasedAt: true,
       releaseReason: true,
-      encryptedPayload: true,
-      encryptionVersion: true,
-      encryptionKeyId: true,
       precinct: {
         select: {
           id: true,
@@ -320,26 +296,6 @@ export async function getAdminApplicationDetail(
     return null;
   }
 
-  let applicant: ApplicantPayload;
-  try {
-    applicant = applicantPayloadSchema.parse(
-      openApplicantPayload(
-        {
-          ciphertext: row.encryptedPayload as Uint8Array<ArrayBuffer>,
-          version: row.encryptionVersion,
-          keyId: row.encryptionKeyId,
-        },
-        {
-          keyHex: env.APPLICANT_ENCRYPTION_KEY_HEX,
-          keyId: env.APPLICANT_ENCRYPTION_KEY_ID,
-          version: 1,
-        },
-      ),
-    );
-  } catch {
-    return null;
-  }
-
   await prisma.auditLog.create({
     data: {
       actorType: "ADMIN",
@@ -358,7 +314,6 @@ export async function getAdminApplicationDetail(
     releasedAt: row.releasedAt,
     releaseReason: row.releaseReason,
     precinct: row.precinct,
-    applicant,
   };
 }
 
@@ -458,8 +413,7 @@ export async function releaseAdminApplication(
       data: {
         applicationId: parsed.data.applicationId,
         templateKey: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
-        payloadCiphertext: sealEmailOutboxPayload(
-          {
+        payloadJson: {
             schemaVersion: 2,
             kind: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
             location: {
@@ -469,14 +423,6 @@ export async function releaseAdminApplication(
               pollingPlaceAddress: releasedApplication.precinct.pollingPlace.address,
             },
           },
-          {
-            keyHex: env.APPLICANT_ENCRYPTION_KEY_HEX,
-            keyId: env.APPLICANT_ENCRYPTION_KEY_ID,
-            version: 1,
-          },
-        ).ciphertext as Uint8Array<ArrayBuffer>,
-        encryptionVersion: 1,
-        encryptionKeyId: env.APPLICANT_ENCRYPTION_KEY_ID,
       },
     });
     return { ok: true as const };
@@ -593,3 +539,4 @@ function decodeCursor(cursor: string | undefined): string | null {
     return null;
   }
 }
+import { z } from "zod";

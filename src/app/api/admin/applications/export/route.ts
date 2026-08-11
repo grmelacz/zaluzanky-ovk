@@ -2,14 +2,7 @@ import { NextResponse } from "next/server";
 import { getActiveAdminSession } from "@/server/auth/active-admin";
 import { getServerEnv } from "@/server/config/env";
 import { getPrismaClient } from "@/server/db/client";
-import {
-  AdminExportError,
-  buildAdminApplicationsExport,
-  createCsvExportStream,
-  createXlsxExportStream,
-  exportFilename,
-  parseAdminApplicationExportFormData,
-} from "@/server/admin/exports";
+import { ApplicantBundleError, applicantBundleFilename, buildApplicantBundle } from "@/server/admin/applicant-bundle";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -19,24 +12,19 @@ export async function POST(request: Request) {
   const activeAdmin = await getActiveAdminSession();
   if (!activeAdmin || !isSameOrigin(request)) return new Response(null, { status: 403 });
   try {
-    const input = parseAdminApplicationExportFormData(await request.formData());
-    const result = await buildAdminApplicationsExport(input);
-    const body = result.input.format === "csv"
-      ? createCsvExportStream(result.records, result.env)
-      : createXlsxExportStream(result.records, result.env);
+    await request.formData();
+    const result = await buildApplicantBundle();
+    if (!result) return NextResponse.json({ code: "no_active_election", message: "Aktuální volby nejsou dostupné." }, { status: 404, headers: noStoreHeaders() });
     await getPrismaClient().auditLog.create({ data: {
       actorType: "ADMIN", actorAdminId: activeAdmin.admin.id, entityType: "ApplicationExport",
-      entityId: result.electionId ?? "no-default-election", action: "admin_applications_exported",
-      payloadJson: { electionId: result.electionId, format: result.input.format, status: result.input.status,
-        cityQuarterId: result.input.cityQuarterId, pollingPlaceId: result.input.pollingPlaceId,
-        hasExactLookup: Boolean(result.input.lookupDigest), rowCount: result.records.length },
+      entityId: result.election.id, action: "admin_applicant_bundle_exported",
+      payloadJson: { electionId: result.election.id, rowCount: result.recordCount },
     } });
-    const contentType = result.input.format === "csv" ? "text/csv; charset=utf-8" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-    return new Response(body, { headers: downloadHeaders(contentType, exportFilename(result.input.format)) });
+    return new Response(JSON.stringify(result), { headers: downloadHeaders("application/json; charset=utf-8", applicantBundleFilename()) });
   } catch (error) {
-    const code = error instanceof AdminExportError ? error.code : "export_failed";
-    await getPrismaClient().auditLog.create({ data: { actorType: "ADMIN", actorAdminId: activeAdmin.admin.id, entityType: "ApplicationExport", entityId: "failed", action: "admin_applications_export_failed", payloadJson: { code, ...(error instanceof AdminExportError && error.applicationId ? { applicationId: error.applicationId } : {}) } } });
-    const message = error instanceof AdminExportError ? error.message : "Export se nepodařilo dokončit.";
+    const code = error instanceof ApplicantBundleError ? error.code : "export_failed";
+    await getPrismaClient().auditLog.create({ data: { actorType: "ADMIN", actorAdminId: activeAdmin.admin.id, entityType: "ApplicationExport", entityId: "failed", action: "admin_applicant_bundle_export_failed", payloadJson: { code } } });
+    const message = error instanceof ApplicantBundleError ? error.message : "Export se nepodařilo dokončit.";
     return NextResponse.json({ code, message }, { status: 400, headers: noStoreHeaders() });
   }
 }
