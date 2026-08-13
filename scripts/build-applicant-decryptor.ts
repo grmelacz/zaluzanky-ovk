@@ -11,11 +11,15 @@ async function main() {
   const index = await readFile(indexPath, "utf8");
   const match = index.match(/<script type="module" crossorigin src="\/(assets\/[^\"]+)"><\/script>/);
   if (!match?.[1]) throw new Error("Vite output did not contain the decryptor script.");
-  const script = await readFile(join(root, match[1]), "utf8");
+  // A bundled dependency may itself contain a literal closing script tag. Escape
+  // it before inlining so the HTML parser cannot terminate the module early.
+  const script = (await readFile(join(root, match[1]), "utf8")).replace(/<\/script/gi, "<" + "\\\\/" + "script");
   const scriptHash = createHash("sha256").update(script).digest("base64");
   const html = index
     .replace("script-src 'self'", `script-src 'sha256-${scriptHash}'`)
-    .replace(match[0], `<script type="module">${script}</script>`);
+    // Use a callback replacement: bundled JavaScript can contain `$&`, `$\`` or
+    // `$'`, which String.replace would otherwise expand as replacement tokens.
+    .replace(match[0], () => `<script type="module">${script}</script>`);
   await mkdir(dirname(outputPath), { recursive: true });
   await writeFile(outputPath, html, { encoding: "utf8", mode: 0o644 });
   await writeFile(manifestPath, `${createHash("sha256").update(html).digest("hex")}  ovk-applicant-decryptor.html\n`, { encoding: "utf8", mode: 0o644 });

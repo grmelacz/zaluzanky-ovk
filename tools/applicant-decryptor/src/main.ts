@@ -81,6 +81,11 @@ form.addEventListener("submit", async (event) => {
     const key = await decryptPrivateKey(await keyFile.text(), passphrase); const blob = await makeWorkbook(bundle, key);
     const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = `ovk-prihlasky-${bundle.election.year}.xlsx`; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 0);
     status.textContent = "XLSX byl vytvořen. Po použití jej smažte a nástroj zavřete.";
-  } catch { status.textContent = "Soubor, klíč nebo heslo nelze ověřit. XLSX nebyl vytvořen."; }
+  } catch (error: unknown) {
+    // Only the stable error class is exposed to the local console. Do not emit
+    // file contents, passphrases, decrypted data, or provider error text.
+    console.error("ovk_decryptor_failure", error instanceof Error ? error.name : "unknown");
+    status.textContent = "Soubor, klíč nebo heslo nelze ověřit. XLSX nebyl vytvořen.";
+  }
   finally { passphraseInput.value = ""; }
 });
