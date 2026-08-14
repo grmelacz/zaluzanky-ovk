@@ -37,6 +37,17 @@ enum ImportRunStatus {
   CONFLICT
 }
 
+enum RotationOperationKind {
+  APPLICANT_JWE
+  LOOKUP_HMAC
+}
+
+enum RotationOperationStatus {
+  PENDING
+  APPLIED
+  EXPIRED
+}
+
 model Election {
   id           String        @id @default(cuid())
   slug         String        @unique
@@ -50,6 +61,7 @@ model Election {
   precincts    Precinct[]
   applications Application[]
   importRuns   ImportRun[]
+  rotationOperations RotationOperation[]
 }
 
 model CityQuarter {
@@ -119,6 +131,33 @@ model AdminUser {
   releasedApps     Application[] @relation("ApplicationReleasedBy")
   auditLogs        AuditLog[]
   importRuns       ImportRun[]
+  createdRotationOperations RotationOperation[] @relation("RotationOperationCreatedBy")
+  appliedRotationOperations RotationOperation[] @relation("RotationOperationAppliedBy")
+}
+
+model RotationOperation {
+  id                      String                  @id @default(cuid())
+  electionId              String
+  kind                    RotationOperationKind
+  status                  RotationOperationStatus @default(PENDING)
+  sourceEncryptionKeyId   String?
+  targetEncryptionKeyId   String?
+  sourceLookupHashVersion Int?
+  targetLookupHashVersion Int?
+  expectedRecordCount     Int
+  snapshotJson            Json
+  nonceCommitment         String
+  createdByAdminId        String
+  appliedByAdminId        String?
+  createdAt               DateTime                @default(now())
+  expiresAt               DateTime
+  appliedAt               DateTime?
+  election                Election                @relation(fields: [electionId], references: [id], onDelete: Cascade)
+  createdByAdmin          AdminUser               @relation("RotationOperationCreatedBy", fields: [createdByAdminId], references: [id], onDelete: Restrict)
+  appliedByAdmin          AdminUser?              @relation("RotationOperationAppliedBy", fields: [appliedByAdminId], references: [id], onDelete: SetNull)
+
+  @@index([electionId, status, expiresAt])
+  @@index([createdByAdminId, createdAt])
 }
 
 model Application {
