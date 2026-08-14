@@ -8,6 +8,8 @@ export const ROTATION_OPERATION_TTL_MS = 24 * 60 * 60 * 1000;
 export const ROTATION_MAX_RECORDS = 10_000;
 export const APPLICANT_ROTATION_REQUEST_MEDIA_TYPE = "application/vnd.ovk.applicant-key-rotation-request+json; charset=utf-8";
 export const APPLICANT_ROTATION_RESULT_MEDIA_TYPE = "application/vnd.ovk.applicant-key-rotation-result+json; charset=utf-8";
+export const LOOKUP_ROTATION_REQUEST_MEDIA_TYPE = "application/vnd.ovk.lookup-hmac-rotation-request+json; charset=utf-8";
+export const LOOKUP_ROTATION_RESULT_MEDIA_TYPE = "application/vnd.ovk.lookup-hmac-rotation-result+json; charset=utf-8";
 
 const base64url32ByteSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/).superRefine((value, ctx) => {
   const decoded = Buffer.from(value, "base64url");
@@ -114,7 +116,9 @@ export const applicantRotationResultSchema = z.object({
 export type ApplicantRotationResult = z.infer<typeof applicantRotationResultSchema>;
 
 const lookupHashSchema = z.string().regex(/^[a-f0-9]{64}$/);
-const lookupRotationRequestRecordSchema = z.object({ applicationId: z.string().min(1), emailHash: lookupHashSchema, phoneHash: lookupHashSchema, lookupHashVersion: z.number().int().positive(), fingerprint: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
+// The lookup tool derives hashes from locally decrypted payloads. It therefore receives the
+// encrypted source record and immutable associations, never plaintext or the old lookup hashes.
+const lookupRotationRequestRecordSchema = applicantRotationRequestRecordSchema;
 const lookupRotationResultRecordSchema = z.object({ applicationId: z.string().min(1), emailHash: lookupHashSchema, phoneHash: lookupHashSchema }).strict();
 export const lookupRotationRequestSchema = z.object({ schemaVersion: z.literal(1), operationId: z.string().min(1), kind: z.literal("LOOKUP_HMAC"), electionId: z.string().min(1), createdAt: z.string().datetime({ offset: true }), expiresAt: z.string().datetime({ offset: true }), nonce: base64url32ByteSchema, sourceLookupHashVersion: z.number().int().positive(), targetLookupHashVersion: z.number().int().positive(), recordCount: z.number().int().min(0).max(ROTATION_MAX_RECORDS), records: z.array(lookupRotationRequestRecordSchema).max(ROTATION_MAX_RECORDS) }).strict().superRefine((value, ctx) => { if (value.targetLookupHashVersion !== value.sourceLookupHashVersion + 1 || value.recordCount !== value.records.length || value.records.some((record, index) => index > 0 && value.records[index - 1]!.applicationId >= record.applicationId)) ctx.addIssue({ code: "custom", message: "Invalid lookup rotation contract." }); });
 export const lookupRotationResultSchema = z.object({ schemaVersion: z.literal(1), operationId: z.string().min(1), kind: z.literal("LOOKUP_HMAC"), electionId: z.string().min(1), createdAt: z.string().datetime({ offset: true }), expiresAt: z.string().datetime({ offset: true }), nonce: base64url32ByteSchema, sourceLookupHashVersion: z.number().int().positive(), targetLookupHashVersion: z.number().int().positive(), recordCount: z.number().int().min(0).max(ROTATION_MAX_RECORDS), records: z.array(lookupRotationResultRecordSchema).max(ROTATION_MAX_RECORDS) }).strict().superRefine((value, ctx) => { if (value.targetLookupHashVersion !== value.sourceLookupHashVersion + 1 || value.recordCount !== value.records.length || value.records.some((record, index) => index > 0 && value.records[index - 1]!.applicationId >= record.applicationId)) ctx.addIssue({ code: "custom", message: "Invalid lookup rotation contract." }); });
@@ -261,8 +265,11 @@ export async function createApplicantRotationOperation(input: {
     });
     if (applications.length > ROTATION_MAX_RECORDS) throw new RotationOperationError("too_many_records", "Rotation may contain at most 10,000 records.");
     const sourceKeyIds = [...new Set(applications.map((application) => application.encryptionKeyId))];
+    if (sourceKeyIds.length === 0) {
+      throw new RotationOperationError("conflict", "The election has no retained applications to rotate.");
+    }
     if (sourceKeyIds.length > 1) throw new RotationOperationError("conflict", "All retained applications must use one source applicant key.");
-    const sourceEncryptionKeyId = sourceKeyIds[0] ?? targetKeyId;
+    const sourceEncryptionKeyId = sourceKeyIds[0]!;
     if (sourceEncryptionKeyId === targetKeyId) throw new RotationOperationError("invalid_target_key", "Target applicant key must differ from the source key.");
     const records = applications.map((application) => {
       parseApplicantJweProtectedHeader(application.encryptedPayload, application.encryptionKeyId);
@@ -276,7 +283,7 @@ export async function createApplicantRotationOperation(input: {
     const operation = await tx.rotationOperation.create({ data: {
       electionId: input.electionId, kind: "APPLICANT_JWE", sourceEncryptionKeyId, targetEncryptionKeyId: targetKeyId,
       expectedRecordCount: records.length, snapshotJson: snapshot, nonceCommitment: createRotationNonceCommitment(nonce),
-      createdByAdminId: input.actorAdminId, expiresAt: expiresAtForRotation(now),
+      createdByAdminId: input.actorAdminId, createdAt: now, expiresAt: expiresAtForRotation(now),
     } });
     await tx.auditLog.create({ data: { actorType: "ADMIN", actorAdminId: input.actorAdminId, entityType: "RotationOperation", entityId: operation.id, action: "applicant_rotation_operation_created", payloadJson: { electionId: input.electionId, kind: "APPLICANT_JWE", recordCount: records.length, sourceEncryptionKeyId, targetEncryptionKeyId: targetKeyId } } });
     return { operation, records };
@@ -295,6 +302,16 @@ export function applicantRotationRequestFilename(operationId: string): string {
 export function applicantRotationResultFilename(operationId: string): string {
   if (!/^[a-z0-9]{20,32}$/.test(operationId)) throw new RotationOperationError("invalid_result", "Operation ID is unsafe for a filename.");
   return `ovk-applicant-key-rotation-${operationId}.result.json`;
+}
+
+export function lookupRotationRequestFilename(operationId: string): string {
+  if (!/^[a-z0-9]{20,32}$/.test(operationId)) throw new RotationOperationError("invalid_result", "Operation ID is unsafe for a filename.");
+  return `ovk-lookup-hmac-rotation-${operationId}.request.json`;
+}
+
+export function lookupRotationResultFilename(operationId: string): string {
+  if (!/^[a-z0-9]{20,32}$/.test(operationId)) throw new RotationOperationError("invalid_result", "Operation ID is unsafe for a filename.");
+  return `ovk-lookup-hmac-rotation-${operationId}.result.json`;
 }
 
 export async function validateApplicantRotationResult(input: {

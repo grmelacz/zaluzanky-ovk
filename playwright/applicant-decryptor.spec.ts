@@ -109,10 +109,18 @@ test("rejects a bad passphrase and permits a correct retry without a download", 
   await (await download).delete();
 });
 
-test("rejects tampered, unknown-key, and association-mismatched bundles", async ({ page }) => {
+test("rejects tampered, mixed/unknown-key, association, and count-mismatched bundles", async ({ page }) => {
   const fixture = await createFixture();
+  const mixedKey = await generateApplicantKeyMaterial();
+  const mixedJwe = await encryptApplicantPayload({
+    schemaVersion: 2, firstName: "Other", lastName: "Key", dateOfBirth: "1991-01-02",
+    residenceAddress: "Synthetic 2", phoneE164: "+420777654321", email: "other@example.test",
+    precinctId: "precinct-2", pollingPlaceId: "place-2", gdprConsent: true,
+  }, { keyId: mixedKey.keyId, publicJwkB64url: Buffer.from(JSON.stringify(mixedKey.publicJwk)).toString("base64url") });
   const cases = [
     { ...fixture.bundle, applications: [{ ...fixture.bundle.applications[0]!, jwe: `${fixture.bundle.applications[0]!.jwe}x` }] },
+    { ...fixture.bundle, recordCount: 2, applications: [{ ...fixture.bundle.applications[0]! }] },
+    { ...fixture.bundle, keyIds: [fixture.bundle.applications[0]!.encryptionKeyId, mixedKey.keyId].sort(), recordCount: 2, applications: [fixture.bundle.applications[0]!, { ...fixture.bundle.applications[0]!, applicationId: "application-2", precinctId: "precinct-2", pollingPlaceId: "place-2", encryptionKeyId: mixedKey.keyId, jwe: mixedJwe }] },
     { ...fixture.bundle, keyIds: ["unknown-key"], applications: [{ ...fixture.bundle.applications[0]!, encryptionKeyId: "unknown-key" }] },
     { ...fixture.bundle, applications: [{ ...fixture.bundle.applications[0]!, precinctId: "wrong-precinct" }] },
   ];

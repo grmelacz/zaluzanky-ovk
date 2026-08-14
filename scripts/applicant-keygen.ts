@@ -7,10 +7,11 @@ import {
 } from "@/server/crypto/applicant-keygen";
 
 function parseOutputPath(args: readonly string[]): string {
-  if (args.length !== 2 || args[0] !== "--output" || !args[1]) {
+  const forwardedArgs = args[0] === "--" ? args.slice(1) : args;
+  if (forwardedArgs.length !== 2 || forwardedArgs[0] !== "--output" || !forwardedArgs[1]) {
     throw new Error("Usage: pnpm applicant-keygen -- --output /absolute/path/to/applicant-private.jwe");
   }
-  return resolve(args[1]);
+  return resolve(forwardedArgs[1]);
 }
 
 async function readHiddenPassphrase(prompt: string): Promise<string> {

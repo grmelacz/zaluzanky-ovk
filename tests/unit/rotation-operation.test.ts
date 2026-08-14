@@ -10,6 +10,9 @@ import {
   fingerprintApplicantRotationRecord,
   matchesRotationNonceCommitment,
   rotationSnapshotSchema,
+  lookupRotationRequestSchema,
+  lookupRotationResultSchema,
+  parseLookupRotationKey,
 } from "@/server/admin/rotation-operation";
 
 describe("rotation operation primitives", () => {
@@ -50,5 +53,18 @@ describe("rotation operation primitives", () => {
     expect(applicantRotationRequestFilename("cme8s50j90000j878achqa7ms")).toBe("ovk-applicant-key-rotation-cme8s50j90000j878achqa7ms.request.json");
     expect(applicantRotationResultFilename("cme8s50j90000j878achqa7ms")).toBe("ovk-applicant-key-rotation-cme8s50j90000j878achqa7ms.result.json");
     expect(() => applicantRotationRequestFilename("../unsafe")).toThrow();
+  });
+
+  it("freezes lookup rotation to encrypted request records and canonical 32-byte keys", () => {
+    const nonce = createRotationNonce();
+    const metadata = {
+      schemaVersion: 1 as const, operationId: "cme8s50j90000j878achqa7ms", kind: "LOOKUP_HMAC" as const,
+      electionId: "election-1", createdAt: "2026-08-14T00:00:00.000Z", expiresAt: "2026-08-15T00:00:00.000Z",
+      nonce, sourceLookupHashVersion: 1, targetLookupHashVersion: 2, recordCount: 1,
+    };
+    expect(lookupRotationRequestSchema.parse({ ...metadata, records: [{ applicationId: "application-1", precinctId: "precinct-1", pollingPlaceId: "place-1", encryptionKeyId: "key-1", jwe: "a.b.c.d.e", fingerprint: "a".repeat(64) }] }).records[0]).not.toHaveProperty("emailHash");
+    expect(lookupRotationResultSchema.parse({ ...metadata, records: [{ applicationId: "application-1", emailHash: "a".repeat(64), phoneHash: "b".repeat(64) }] }).kind).toBe("LOOKUP_HMAC");
+    expect(parseLookupRotationKey("A".repeat(43))).toHaveLength(32);
+    expect(() => parseLookupRotationKey("A".repeat(44))).toThrow();
   });
 });
