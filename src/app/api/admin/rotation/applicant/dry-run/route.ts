@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { RotationOperationError, validateApplicantRotationResult } from "@/server/admin/rotation-operation";
+import { APPLICANT_ROTATION_RESULT_MEDIA_TYPE, RotationOperationError, validateApplicantRotationResult } from "@/server/admin/rotation-operation";
 import { isTrustedRotationMutationRequest, parseRotationJson, rotationNoStoreHeaders } from "@/server/admin/rotation-http";
 import { getActiveAdminSession } from "@/server/auth/active-admin";
 import { getPrismaClient } from "@/server/db/client";
@@ -12,7 +12,7 @@ export async function POST(request: Request) {
   const activeAdmin = await getActiveAdminSession();
   if (!activeAdmin || !isTrustedRotationMutationRequest(request, activeAdmin.admin.id)) return new Response(null, { status: 403, headers: rotationNoStoreHeaders });
   try {
-    const result = await validateApplicantRotationResult({ prisma: getPrismaClient(), result: await parseRotationJson(request) });
+    const result = await validateApplicantRotationResult({ prisma: getPrismaClient(), result: await parseRotationJson(request, [APPLICANT_ROTATION_RESULT_MEDIA_TYPE]) });
     return NextResponse.json({ ok: true, ...result }, { headers: rotationNoStoreHeaders });
   } catch (error) {
     const code = error instanceof RotationOperationError ? error.code : "invalid_result";

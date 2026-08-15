@@ -17,6 +17,18 @@
         <button type="submit">Dešifrovat a stáhnout XLSX</button>
       </form>
       <p id="status" role="status" aria-live="polite"></p>
+      <hr />
+      <h2>Offline rotace klíčů</h2>
+      <p>Výsledný soubor neobsahuje osobní údaje, heslo ani soukromý klíč. Před konečným použitím jej ověřte na zastaveném serveru.</p>
+      <form id="rotation-form">
+        <label>Požadavek rotace <input id="rotation-request" type="file" accept="application/json,.json" required /></label>
+        <label>Soubor soukromého klíče pro rotaci <input id="rotation-private-key" type="file" required /></label>
+        <label>Heslo k soukromému klíči pro rotaci <input id="rotation-passphrase" type="password" autocomplete="off" required /></label>
+        <label>Nový veřejný JWK (base64url; pouze pro rotaci přihlášek) <input id="rotation-target-jwk" type="text" autocomplete="off" /></label>
+        <label>Nový lookup HMAC klíč (32 B base64url; pouze pro rotaci lookupů) <input id="rotation-lookup-key" type="password" autocomplete="off" /></label>
+        <button type="submit">Vytvořit výsledek rotace</button>
+      </form>
+      <p id="rotation-status" role="status" aria-live="polite"></p>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

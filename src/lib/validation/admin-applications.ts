@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { lookupDigestSchema, lookupKindSchema } from "@/lib/crypto/lookup-digest";
+import { lookupKindSchema } from "@/lib/crypto/lookup-digest";
 
 export const ADMIN_APPLICATION_PAGE_SIZE = 25;
 export const ADMIN_APPLICATION_MAX_PAGE_SIZE = 50;
@@ -24,17 +24,17 @@ export const adminApplicationFilterShape = {
     (value) => (value === "" ? undefined : value),
     lookupKindSchema.optional(),
   ),
-  lookupDigest: z.preprocess(
+  lookupValue: z.preprocess(
     (value) => (value === "" ? undefined : value),
-    lookupDigestSchema.optional(),
+    z.string().min(1).max(320).optional(),
   ),
 };
 
 function withLookupPairValidation<T extends z.ZodType>(schema: T): T {
   return schema.superRefine((value, context) => {
-    const candidate = value as { lookupKind?: unknown; lookupDigest?: unknown };
-    if (Boolean(candidate.lookupKind) !== Boolean(candidate.lookupDigest)) {
-      context.addIssue({ code: "custom", message: "Lookup kind and digest must be provided together." });
+    const candidate = value as { lookupKind?: unknown; lookupValue?: unknown };
+    if (Boolean(candidate.lookupKind) !== Boolean(candidate.lookupValue)) {
+      context.addIssue({ code: "custom", message: "Lookup kind and value must be provided together." });
     }
   }) as T;
 }

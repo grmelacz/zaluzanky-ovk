@@ -36,6 +36,9 @@ export default async function AdminDashboardPage() {
           <Link className="ghost-button" href={"/admin/imports" as Route}>
             Import okrsků
           </Link>
+          <Link className="ghost-button" href={"/admin/rotation" as Route}>
+            Rotace klíčů
+          </Link>
         </div>
       </section>
 

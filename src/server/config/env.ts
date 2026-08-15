@@ -10,6 +10,7 @@ const serverEnvSchema = z.object({
   AUTH_TRUST_HOST: z.string().optional(),
   OVK_BASE_URL: z.url(),
   APPLICANT_LOOKUP_HMAC_KEY: z.string().min(32),
+  APPLICANT_LOOKUP_HASH_VERSION: z.coerce.number().int().positive().default(2),
   APPLICANT_ENCRYPTION_KEY_ID: z.string().min(1),
   APPLICANT_ENCRYPTION_PUBLIC_JWK_B64URL: z.string().min(1),
   RECAPTCHA_SITE_KEY: z.string().min(1),

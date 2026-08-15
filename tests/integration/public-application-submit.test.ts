@@ -21,6 +21,7 @@ const testEnv = {
   AUTH_TRUST_HOST: "true",
   OVK_BASE_URL: "https://dev.example.org",
   APPLICANT_LOOKUP_HMAC_KEY: "integration-test-lookup-secret-with-enough-length",
+  APPLICANT_LOOKUP_HASH_VERSION: 2,
   APPLICANT_ENCRYPTION_KEY_ID: "T-L8E73y_YlCGsXpOxIoJoyTLnpYRheB9BRD3-xf1Pk",
   APPLICANT_ENCRYPTION_PUBLIC_JWK_B64URL: "eyJjcnYiOiJYMjU1MTkiLCJ4IjoiNGFWZXFGWkFXRi16b2d6YlFBWXk2U3ZqMmp1dXBCbEd6Mlo3WFR2bmxuSSIsImt0eSI6Ik9LUCJ9",
   RECAPTCHA_SITE_KEY: "integration-site-key",

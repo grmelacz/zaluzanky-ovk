@@ -373,3 +373,195 @@ export async function applyApplicantRotationResult(input: {
     return { operationId: operation.id, recordCount: result.records.length };
   }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
 }
+
+type LookupRotationOperation = {
+  id: string;
+  electionId: string;
+  kind: "LOOKUP_HMAC";
+  status: "PENDING" | "APPLIED" | "EXPIRED";
+  sourceLookupHashVersion: number | null;
+  targetLookupHashVersion: number | null;
+  expectedRecordCount: number;
+  snapshotJson: Prisma.JsonValue;
+  nonceCommitment: string;
+  createdAt: Date;
+  expiresAt: Date;
+};
+
+const lookupRotationSelect = {
+  id: true,
+  emailHash: true,
+  phoneHash: true,
+  lookupHashVersion: true,
+  electionId: true,
+  status: true,
+  encryptedPayload: true,
+  encryptionKeyId: true,
+  precinctId: true,
+  precinct: { select: { pollingPlaceId: true } },
+} satisfies Prisma.ApplicationSelect;
+
+function assertLookupOperation(operation: {
+  kind: string;
+  sourceLookupHashVersion: number | null;
+  targetLookupHashVersion: number | null;
+}): asserts operation is { kind: "LOOKUP_HMAC"; sourceLookupHashVersion: number; targetLookupHashVersion: number } {
+  if (operation.kind !== "LOOKUP_HMAC" || !operation.sourceLookupHashVersion || !operation.targetLookupHashVersion) {
+    throw new RotationOperationError("invalid_result", "Operation metadata is invalid.");
+  }
+}
+
+function assertExactLookupResult(result: LookupRotationResult, operation: LookupRotationOperation): void {
+  assertLookupOperation(operation);
+  if (
+    result.operationId !== operation.id || result.electionId !== operation.electionId || result.kind !== operation.kind
+    || result.createdAt !== operation.createdAt.toISOString() || result.expiresAt !== operation.expiresAt.toISOString()
+    || result.sourceLookupHashVersion !== operation.sourceLookupHashVersion
+    || result.targetLookupHashVersion !== operation.targetLookupHashVersion
+    || result.recordCount !== operation.expectedRecordCount
+    || !matchesRotationNonceCommitment(result.nonce, operation.nonceCommitment)
+  ) throw new RotationOperationError("invalid_result", "Rotation result does not match its operation.");
+}
+
+function assertCurrentLookupSnapshot(
+  applications: Array<Prisma.ApplicationGetPayload<{ select: typeof lookupRotationSelect }>>,
+  snapshot: RotationSnapshot,
+): void {
+  if (applications.length !== snapshot.length) throw new RotationOperationError("snapshot_changed", "The retained application set has changed.");
+  for (let index = 0; index < applications.length; index += 1) {
+    const application = applications[index]!;
+    const expected = snapshot[index]!;
+    const fingerprint = fingerprintLookupRotationRecord(application);
+    if (application.id !== expected.applicationId || fingerprint !== expected.fingerprint) {
+      throw new RotationOperationError("snapshot_changed", "The retained application set has changed.");
+    }
+  }
+}
+
+function assertExactLookupResultRecords(result: LookupRotationResult, snapshot: RotationSnapshot): void {
+  if (result.records.length !== snapshot.length) throw new RotationOperationError("invalid_result", "Rotation result record count is invalid.");
+  for (let index = 0; index < snapshot.length; index += 1) {
+    if (result.records[index]!.applicationId !== snapshot[index]!.applicationId) {
+      throw new RotationOperationError("invalid_result", "Rotation result application IDs are invalid.");
+    }
+  }
+}
+
+export async function createLookupRotationOperation(input: {
+  prisma: PrismaClient;
+  actorAdminId: string;
+  electionId: string;
+  targetLookupHashVersion: number;
+  now?: Date;
+}): Promise<{ request: LookupRotationRequest; expiresAt: Date }> {
+  const now = input.now ?? new Date();
+  if (!Number.isSafeInteger(input.targetLookupHashVersion) || input.targetLookupHashVersion < 1) {
+    throw new RotationOperationError("invalid_result", "Invalid target lookup hash version.");
+  }
+  const nonce = createRotationNonce();
+  const result = await runSerializable(input.prisma, () => input.prisma.$transaction(async (tx) => {
+    await tx.rotationOperation.updateMany({
+      where: { electionId: input.electionId, status: "PENDING", expiresAt: { lte: now } }, data: { status: "EXPIRED" },
+    });
+    const applications = await tx.application.findMany({
+      where: { electionId: input.electionId }, orderBy: { id: "asc" }, take: ROTATION_MAX_RECORDS + 1, select: lookupRotationSelect,
+    });
+    if (applications.length > ROTATION_MAX_RECORDS) throw new RotationOperationError("too_many_records", "Rotation may contain at most 10,000 records.");
+    const sourceVersions = [...new Set(applications.map((application) => application.lookupHashVersion))];
+    if (sourceVersions.length !== 1) throw new RotationOperationError("conflict", "All retained applications must use one lookup hash version.");
+    const sourceLookupHashVersion = sourceVersions[0];
+    if (!sourceLookupHashVersion || input.targetLookupHashVersion !== sourceLookupHashVersion + 1) {
+      throw new RotationOperationError("invalid_result", "Target lookup hash version must be the next version.");
+    }
+    const records = applications.map((application) => {
+      parseApplicantJweProtectedHeader(application.encryptedPayload, application.encryptionKeyId);
+      return {
+        applicationId: application.id, precinctId: application.precinctId, pollingPlaceId: application.precinct.pollingPlaceId,
+        encryptionKeyId: application.encryptionKeyId, jwe: application.encryptedPayload,
+        fingerprint: fingerprintLookupRotationRecord(application),
+      };
+    });
+    const snapshot = rotationSnapshotSchema.parse(records.map(({ applicationId, fingerprint }) => ({ applicationId, fingerprint })));
+    const operation = await tx.rotationOperation.create({ data: {
+      electionId: input.electionId, kind: "LOOKUP_HMAC", sourceLookupHashVersion, targetLookupHashVersion: input.targetLookupHashVersion,
+      expectedRecordCount: records.length, snapshotJson: snapshot, nonceCommitment: createRotationNonceCommitment(nonce),
+      createdByAdminId: input.actorAdminId, createdAt: now, expiresAt: expiresAtForRotation(now),
+    } });
+    await tx.auditLog.create({ data: {
+      actorType: "ADMIN", actorAdminId: input.actorAdminId, entityType: "RotationOperation", entityId: operation.id,
+      action: "lookup_rotation_operation_created", payloadJson: { electionId: input.electionId, kind: "LOOKUP_HMAC", recordCount: records.length, sourceLookupHashVersion, targetLookupHashVersion: input.targetLookupHashVersion },
+    } });
+    return { operation, records };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
+  return {
+    expiresAt: result.operation.expiresAt,
+    request: lookupRotationRequestSchema.parse({
+      schemaVersion: 1, operationId: result.operation.id, kind: "LOOKUP_HMAC", electionId: input.electionId,
+      createdAt: result.operation.createdAt.toISOString(), expiresAt: result.operation.expiresAt.toISOString(), nonce,
+      sourceLookupHashVersion: result.operation.sourceLookupHashVersion, targetLookupHashVersion: result.operation.targetLookupHashVersion,
+      recordCount: result.records.length, records: result.records,
+    }),
+  };
+}
+
+async function validateLookupRotationResultInTransaction(input: {
+  tx: Prisma.TransactionClient;
+  result: LookupRotationResult;
+  now: Date;
+}): Promise<LookupRotationOperation> {
+  const operation = await input.tx.rotationOperation.findUnique({ where: { id: input.result.operationId } });
+  if (!operation || operation.kind !== "LOOKUP_HMAC") throw new RotationOperationError("not_found", "Rotation operation was not found.");
+  assertLookupOperation(operation);
+  if (operation.status === "APPLIED") throw new RotationOperationError("replayed", "Rotation operation was already applied.");
+  if (operation.status === "EXPIRED" || operation.expiresAt <= input.now) throw new RotationOperationError("expired", "Rotation operation has expired.");
+  assertExactLookupResult(input.result, operation);
+  const snapshot = rotationSnapshotSchema.parse(operation.snapshotJson);
+  assertExactLookupResultRecords(input.result, snapshot);
+  const applications = await input.tx.application.findMany({ where: { electionId: operation.electionId }, orderBy: { id: "asc" }, select: lookupRotationSelect });
+  assertCurrentLookupSnapshot(applications, snapshot);
+  return operation;
+}
+
+export async function validateLookupRotationResult(input: {
+  prisma: PrismaClient;
+  result: unknown;
+  now?: Date;
+}): Promise<{ operationId: string; recordCount: number }> {
+  const result = lookupRotationResultSchema.parse(input.result);
+  const now = input.now ?? new Date();
+  return runSerializable(input.prisma, () => input.prisma.$transaction(async (tx) => {
+    const operation = await validateLookupRotationResultInTransaction({ tx, result, now });
+    return { operationId: operation.id, recordCount: result.records.length };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
+}
+
+export async function applyLookupRotationResult(input: {
+  prisma: PrismaClient;
+  actorAdminId: string;
+  result: unknown;
+  now?: Date;
+}): Promise<{ operationId: string; recordCount: number }> {
+  const result = lookupRotationResultSchema.parse(input.result);
+  const now = input.now ?? new Date();
+  return runSerializable(input.prisma, () => input.prisma.$transaction(async (tx) => {
+    const operation = await validateLookupRotationResultInTransaction({ tx, result, now });
+    const targetLookupHashVersion = operation.targetLookupHashVersion;
+    if (!targetLookupHashVersion) throw new RotationOperationError("invalid_result", "Operation metadata is invalid.");
+    const consume = await tx.rotationOperation.updateMany({
+      where: { id: operation.id, status: "PENDING", expiresAt: { gt: now } },
+      data: { status: "APPLIED", appliedAt: now, appliedByAdminId: input.actorAdminId },
+    });
+    if (consume.count !== 1) throw new RotationOperationError("replayed", "Rotation operation is no longer pending.");
+    for (const record of result.records) {
+      await tx.application.update({ where: { id: record.applicationId }, data: {
+        emailHash: record.emailHash, phoneHash: record.phoneHash, lookupHashVersion: targetLookupHashVersion,
+      } });
+    }
+    await tx.auditLog.create({ data: {
+      actorType: "ADMIN", actorAdminId: input.actorAdminId, entityType: "RotationOperation", entityId: operation.id,
+      action: "lookup_rotation_operation_applied",
+      payloadJson: { electionId: operation.electionId, kind: operation.kind, recordCount: result.records.length, sourceLookupHashVersion: operation.sourceLookupHashVersion, targetLookupHashVersion: operation.targetLookupHashVersion },
+    } });
+    return { operationId: operation.id, recordCount: result.records.length };
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }));
+}

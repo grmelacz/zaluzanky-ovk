@@ -2,7 +2,6 @@ import "dotenv/config";
 
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createLookupV2Hash } from "@/server/crypto/lookup-hash";
-import { createLookupDigest } from "@/lib/crypto/lookup-digest";
 import {
   getAdminApplicationDetail,
   getAdminApplicationStats,
@@ -26,6 +25,7 @@ const env = {
   AUTH_SECRET: "0123456789abcdef0123456789abcdef",
   OVK_BASE_URL: "https://dev.example.org",
   APPLICANT_LOOKUP_HMAC_KEY: "phase6-admin-lookup-secret-with-enough-length",
+  APPLICANT_LOOKUP_HASH_VERSION: 2,
   APPLICANT_ENCRYPTION_KEY_ID: "phase6-admin-k1",
   APPLICANT_ENCRYPTION_PUBLIC_JWK_B64URL: "eyJjcnYiOiJYMjU1MTkiLCJ4IjoiNGFWZXFGWkFXRi16b2d6YlFBWXk2U3ZqMmp1dXBCbEd6Mlo3WFR2bmxuSSIsImt0eSI6Ik9LUCJ9",
   RECAPTCHA_SITE_KEY: "test-site-key",
@@ -210,7 +210,7 @@ describe("admin applications workflow", () => {
     });
 
     const lookup = await listAdminApplications(
-      { lookupKind: "email", lookupDigest: await createLookupDigest("email", "shared@example.com") },
+      { lookupKind: "email", lookupValue: "shared@example.com" },
       { prisma, env },
     );
     expect(lookup.items).toHaveLength(2);

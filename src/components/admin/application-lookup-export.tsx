@@ -3,7 +3,6 @@
 import { FormEvent, useRef, useState } from "react";
 import {
   classifyLookupValue,
-  createLookupDigest,
   normalizeLookupValue,
   type LookupKind,
 } from "@/lib/crypto/lookup-digest";
@@ -28,19 +27,18 @@ export function ApplicationLookupExport({
 }) {
   const exportForm = useRef<HTMLFormElement>(null);
   const exportLookupKind = useRef<HTMLInputElement>(null);
-  const exportLookupDigest = useRef<HTMLInputElement>(null);
+  const exportLookupValue = useRef<HTMLInputElement>(null);
   const [lookupValue, setLookupValue] = useState("");
   const [format, setFormat] = useState<"csv" | "xlsx">("csv");
   const [items, setItems] = useState<LookupItem[] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
-  async function prepareLookup(): Promise<{ kind?: LookupKind; digest?: string }> {
+  async function prepareLookup(): Promise<{ kind?: LookupKind; value?: string }> {
     if (!lookupValue.trim()) return {};
     const kind = classifyLookupValue(lookupValue);
     const normalized = normalizeLookupValue(kind, lookupValue);
     if (!normalized) throw new Error("Zadej platný e-mail nebo telefonní číslo.");
-    const digest = await createLookupDigest(kind, normalized);
-    return { kind, digest };
+    return { kind, value: normalized };
   }
 
   async function submitLookup(event: FormEvent<HTMLFormElement>) {
@@ -48,7 +46,7 @@ export function ApplicationLookupExport({
     setMessage(null);
     try {
       const lookup = await prepareLookup();
-      if (!lookup.kind || !lookup.digest) throw new Error("Zadej e-mail nebo telefonní číslo.");
+      if (!lookup.kind || !lookup.value) throw new Error("Zadej e-mail nebo telefonní číslo.");
       const response = await fetch("/api/admin/applications/lookup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -57,7 +55,7 @@ export function ApplicationLookupExport({
           cityQuarterId: cityQuarterId ?? undefined,
           pollingPlaceId: pollingPlaceId ?? undefined,
           lookupKind: lookup.kind,
-          lookupDigest: lookup.digest,
+          lookupValue: lookup.value,
         }),
       });
       if (!response.ok) throw new Error("Vyhledání se nepodařilo dokončit.");
@@ -77,7 +75,7 @@ export function ApplicationLookupExport({
       // Native submit intentionally bypasses this handler. Set the two opaque
       // inputs directly so React batching cannot submit stale state.
       if (exportLookupKind.current) exportLookupKind.current.value = lookup.kind ?? "";
-      if (exportLookupDigest.current) exportLookupDigest.current.value = lookup.digest ?? "";
+      if (exportLookupValue.current) exportLookupValue.current.value = lookup.value ?? "";
       exportForm.current?.submit();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Export se nepodařilo připravit.");
@@ -106,7 +104,7 @@ export function ApplicationLookupExport({
         {cityQuarterId ? <input name="cityQuarterId" type="hidden" value={cityQuarterId} /> : null}
         {pollingPlaceId ? <input name="pollingPlaceId" type="hidden" value={pollingPlaceId} /> : null}
         <input ref={exportLookupKind} name="lookupKind" type="hidden" defaultValue="" />
-        <input ref={exportLookupDigest} name="lookupDigest" type="hidden" defaultValue="" />
+        <input ref={exportLookupValue} name="lookupValue" type="hidden" defaultValue="" />
         <label>
           E-mail nebo telefon pro přesný export (nepovinné)
           <input value={lookupValue} onChange={(event) => setLookupValue(event.target.value)} autoComplete="off" type="search" />

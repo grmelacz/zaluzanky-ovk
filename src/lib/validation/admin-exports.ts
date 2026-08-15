@@ -12,8 +12,8 @@ export const adminApplicationExportSchema = z
   })
   .strict()
   .superRefine((value, context) => {
-    if (Boolean(value.lookupKind) !== Boolean(value.lookupDigest)) {
-      context.addIssue({ code: "custom", message: "Lookup kind and digest must be provided together." });
+    if (Boolean(value.lookupKind) !== Boolean(value.lookupValue)) {
+      context.addIssue({ code: "custom", message: "Lookup kind and value must be provided together." });
     }
   });
 

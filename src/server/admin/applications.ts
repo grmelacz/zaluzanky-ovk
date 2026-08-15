@@ -6,7 +6,7 @@ import {
   type AdminApplicationListInput,
   type AdminApplicationStatusFilter,
 } from "@/lib/validation/admin-applications";
-import { createLookupV2HashFromDigest } from "@/server/crypto/lookup-hash";
+import { createRuntimeLookupHash } from "@/server/crypto/lookup-hash";
 import { getPrismaClient } from "@/server/db/client";
 import { getServerEnv, type ServerEnv } from "@/server/config/env";
 import { getCurrentPublicElection } from "@/server/public-registration/availability";
@@ -135,8 +135,8 @@ export async function listAdminApplications(
       (!pollingPlace ||
         (!!filters.cityQuarterId &&
           pollingPlace.cityQuarterId !== filters.cityQuarterId)));
-  const lookup = filters.lookupKind && filters.lookupDigest
-    ? resolveLookupFilter(filters.lookupKind, filters.lookupDigest, env)
+  const lookup = filters.lookupKind && filters.lookupValue
+    ? resolveLookupFilter(filters.lookupKind, filters.lookupValue, env)
     : { filter: null, error: null };
 
   if (lookup.error || (!parsed.success && input) || filterInvalid) {
@@ -184,7 +184,7 @@ export async function listAdminApplications(
 
   const where: Prisma.ApplicationWhereInput = {
     electionId: election.id,
-    lookupHashVersion: 2,
+    lookupHashVersion: env.APPLICANT_LOOKUP_HASH_VERSION,
     ...(filters.status === "ALL" ? {} : { status: filters.status }),
     ...(filters.cityQuarterId || pollingPlaceId
       ? {
@@ -511,13 +511,13 @@ function emptyApplicationList(
 
 function resolveLookupFilter(
   kind: "email" | "phone",
-  digest: string,
+  value: string,
   env: ServerEnv,
 ): { filter: LookupFilter | null; error: string | null } {
   return {
     filter: kind === "email"
-      ? { emailHash: createLookupV2HashFromDigest(kind, digest, env.APPLICANT_LOOKUP_HMAC_KEY) }
-      : { phoneHash: createLookupV2HashFromDigest(kind, digest, env.APPLICANT_LOOKUP_HMAC_KEY) },
+      ? { emailHash: createRuntimeLookupHash(kind, value, env.APPLICANT_LOOKUP_HMAC_KEY, env.APPLICANT_LOOKUP_HASH_VERSION) }
+      : { phoneHash: createRuntimeLookupHash(kind, value, env.APPLICANT_LOOKUP_HMAC_KEY, env.APPLICANT_LOOKUP_HASH_VERSION) },
     error: null,
   };
 }
