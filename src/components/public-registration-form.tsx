@@ -339,10 +339,7 @@ export function PublicRegistrationForm({
       <article className="panel registration-form-card">
         <span className="eyebrow">Veřejná registrace</span>
         <h2>{electionName}</h2>
-        <p className="meta-note">
-          Výběr obvodu a okrsku se řídí jen aktivními rezervacemi. Okrsek zmizí z nabídky, jakmile
-          ho obsadí jiná aktivní přihláška.
-        </p>
+        <p className="meta-note">Vyplň údaje pečlivě. Před odesláním zkontroluj vybraný okrsek.</p>
 
         {acceptedSubmission ? (
           <div className="registration-form status-note" role="status">
@@ -664,9 +661,7 @@ export function PublicRegistrationForm({
               <button className="cta" disabled={isSubmitting} type="submit">
                 {isSubmitting ? "Odesílám..." : "Odeslat registraci"}
               </button>
-              <p className="hint">
-                Odeslání je transakční a vrací buď přijetí, nebo bezpečný konflikt/validaci.
-              </p>
+              <p className="hint">Po úspěšném odeslání ti potvrdíme přijetí přihlášky.</p>
             </div>
 
             {submitNotice ? (
@@ -700,8 +695,8 @@ export function PublicRegistrationForm({
         ) : (
           <p className="meta-note">
             {cityQuarters.length === 0
-              ? "V tuto chvíli jsou všechny okrsky zaplněny. Děkujeme!"
-              : "Vyber volební místo, abys viděl/a seznam volných okrsků."}
+              ? "V tuto chvíli nejsou volné žádné okrsky."
+              : "Vyber volební místo a potom volný okrsek."}
           </p>
         )}
 
@@ -720,10 +715,7 @@ export function PublicRegistrationForm({
           </div>
         </div>
 
-        <p className="meta-note">
-          Dostupnost se počítá z aplikací se stavem <code>ACTIVE</code>. Po release se okrsek vrátí
-          zpět do nabídky.
-        </p>
+        <p className="meta-note">Volné okrsky se mohou změnit, dokud přihlášku neodešleš.</p>
       </aside>
     </section>
   );

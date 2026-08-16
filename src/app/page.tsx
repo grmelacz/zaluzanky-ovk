@@ -28,11 +28,7 @@ export default async function HomePage() {
         <article className="panel hero-copy">
           <span className="eyebrow">Veřejná registrace</span>
           <h1>Vyber si volební místo a volný okrsek, potom dokonči registraci.</h1>
-          <p>
-            Tohle je veřejná registrační cesta pro OVK 2026. Nabízí jen volební místa s volnými okrsky,
-            počítá dostupnost z aktivních aplikací v databázi, používá reCAPTCHA Enterprise
-            checkbox ověření při odeslání a po úspěchu vrací transakční potvrzení.
-          </p>
+          <p>Vyber městskou čtvrť, volební místo a okrsek. Potom vyplň údaje a odešli přihlášku.</p>
           <div className="hero-actions">
             <a className="cta" href="#registrace">
               Přeskočit na formulář
@@ -59,10 +55,7 @@ export default async function HomePage() {
             </div>
           </div>
 
-          <p className="meta-note">
-            Server vrací jen okrsky bez aktivní aplikace. Jakmile někdo podá registraci, ten okrsek
-            zmizí z nabídky po revalidaci.
-          </p>
+          <p className="meta-note">Přihlášku dokonči co nejdřív; volné okrsky se mohou mezitím obsadit.</p>
         </aside>
       </section>
 
@@ -76,33 +69,27 @@ export default async function HomePage() {
         />
       ) : (
         <section className="panel empty-state">
-          <span className="eyebrow">Chybí data</span>
-          <h2>Pro veřejnou registraci zatím není založený žádný volební cyklus.</h2>
-          <p>
-            Spusť bootstrap databáze a vlož výchozí volební místa a okrsky, aby se
-            public read model mohl vykreslit.
-          </p>
+          <span className="eyebrow">Registrace není dostupná</span>
+          <h2>Pro tyto volby zatím nejsou připravené okrsky.</h2>
+          <p>Zkus to prosím později.</p>
         </section>
       )}
 
       <section className="section" id="dostupnost">
         <h2>Dostupnost okrsků</h2>
-        <p>
-          Volební místa i okrsky se počítají z aktuálních aplikací. Tady není žádný ruční status flag,
-          který by se dal rozjet do bordelu.
-        </p>
+        <p>Aktuální přehled volných volebních míst a okrsků.</p>
         <div className="kpi-grid">
           <article className="panel kpi-card">
             <span>Volební místa</span>
             <strong>{availablePollingPlaceCount}</strong>
           </article>
           <article className="panel kpi-card">
-            <span>Aktivní okrsky</span>
+            <span>Volné okrsky</span>
             <strong>{availablePrecinctCount}</strong>
           </article>
           <article className="panel kpi-card">
-            <span>Vybraný okrsek</span>
-            <strong>—</strong>
+            <span>Volební rok</span>
+            <strong>{readModel.election?.year ?? "—"}</strong>
           </article>
         </div>
       </section>

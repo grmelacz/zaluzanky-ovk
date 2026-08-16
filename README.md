@@ -37,7 +37,7 @@ This repo uses one local git repository on the laptop. No hosted forge, registry
 - `ovk-prod` maps to `ovk-prod-user@host.example.org`
 - Public dev host is `https://dev.example.org`
 - Public prod host is `https://ovk.z-l.cz`
-- Remote dev app runs natively on `http://dev.example.org:3001`
+- Remote dev app runs natively on `127.0.0.1:3001` and is reached publicly only through `https://dev.example.org`
 - Remote dev PostgreSQL runs in Docker on `127.0.0.1:5433`
 - Production web runs in Docker on `127.0.0.1:3010`
 - Shared Traefik lives outside this repo and is owned by the prod user
@@ -47,7 +47,7 @@ This repo uses one local git repository on the laptop. No hosted forge, registry
 The scaffold keeps the v1 security and ops contract explicit, but these pieces are still wired in later steps:
 
 - CSP and security headers will be added server-side once the real public form and admin workflows need them.
-- Rate limiting is enforced at the shared Traefik layer for sensitive routes; the app does not own that throttling, and the remote dev app on `:3001` bypasses Traefik so Vitest and Playwright do not prove those limits.
+- Rate limiting is enforced at the shared Traefik layer for sensitive routes; browser suites use the HTTPS development host and therefore exercise that contract.
 - Availability reads will get explicit cache/revalidation behavior so precinct state does not stay stale after registration, release, or import changes.
 - Public registration uses an explicitly rendered reCAPTCHA Enterprise checkbox widget and backend REST assessment verification; there is no alternative invisible or score-only variant in v1.
 - Gmail app passwords are kept in `.local/gmail-email-delivery.md` on the workspace and are not committed.
@@ -65,7 +65,7 @@ Use [docs/remote-development.md](/home/developer/Documents/codex-projects/zaluza
 7. `cd /srv/ovk-dev/zaluzanky-ovk`
 8. Run remote repo commands through `./scripts/pnpm ...` so Corepack-backed hosts work without a global `pnpm` shim.
 9. Start the complete remote development stack with `./scripts/pnpm dev:stack`. It starts PostgreSQL, applies committed migrations, and maintains attachable `ovk-web` and `ovk-worker` tmux sessions.
-10. Open `http://dev.example.org:3001`.
+10. Open `https://dev.example.org`.
 
 ## Common remote commands
 
@@ -85,7 +85,7 @@ Use [docs/remote-development.md](/home/developer/Documents/codex-projects/zaluza
 ./scripts/pnpm bootstrap:admin --email admin@za-luzanky.cz --password 'replace-me-now'
 ```
 
-The supported Playwright path on `host.example.org` is the container wrapper in `./scripts/run-playwright-container.sh`, run against an already-running remote dev server. The default Playwright base URL is `http://dev.example.org:3001`.
+The supported Playwright path on `host.example.org` is the container wrapper in `./scripts/run-playwright-container.sh`, run against an already-running remote dev server through `https://dev.example.org`.
 The deterministic E2E suite list now includes `playwright/admin-login.spec.ts` as the Phase 5 admin-login flow. It bootstraps a deterministic remote admin fixture and covers login success, login failure, admin creation, and stale-session rejection after an admin is deactivated.
 The real Enterprise smoke is opt-in: enable `RECAPTCHA_SMOKE_E2E_ENABLED=true` only when the remote dev host uses a Google testing checkbox key that always returns `No CAPTCHA`. If that flag is absent or false, `./scripts/run-playwright-container.sh recaptcha-smoke` exits cleanly as a documented skip.
 For the supported containerized smoke path and the recovery notes after a bad run, use the Playwright runbook in [docs/remote-development.md](/home/developer/Documents/codex-projects/zaluzanky-ovk/docs/remote-development.md).
@@ -107,7 +107,7 @@ That copies the current working tree to `ovk-prod`, builds the Docker images on 
 - Public registration uses the Enterprise checkbox widget in the browser and the Enterprise `projects/*/assessments` REST call on the backend, not the legacy score-based flow.
 - Admin scope in v1 is create-and-list only. Deactivate/reactivate flows are intentionally out of scope.
 - Auth sessions use JWT strategy for the credentials flow. Admin identities are persisted in PostgreSQL; session persistence tables are intentionally omitted until there is a concrete reason to add them.
-- Import execution, worker claiming, export generation, and proxy-side abuse controls are still being wired in later steps. The scaffold gives them real module boundaries instead of fake placeholders in route handlers.
+- Import execution, worker claiming, export generation, and proxy-side abuse controls are implemented as part of the v1 contract.
 
 ## Repository layout
 
