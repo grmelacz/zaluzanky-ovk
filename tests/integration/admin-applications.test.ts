@@ -135,6 +135,7 @@ beforeEach(async () => {
         precinctNumber: "1",
         sourceDataset: "test",
         sourceFeatureId: "1",
+        sourcePayload: { voc: "26001" },
       },
     }),
     prisma.precinct.create({
@@ -144,6 +145,7 @@ beforeEach(async () => {
         precinctNumber: "2",
         sourceDataset: "test",
         sourceFeatureId: "2",
+        sourcePayload: { voc: "29001" },
       },
     }),
   ]);
@@ -219,6 +221,12 @@ describe("admin applications workflow", () => {
       "RELEASED",
     ]);
     expect(JSON.stringify(lookup.items)).not.toContain("shared@example.com");
+    const municipalPartFiltered = await listAdminApplications(
+      { municipalPartCode: "26" },
+      { prisma, env },
+    );
+    expect(municipalPartFiltered.items).toHaveLength(1);
+    expect(municipalPartFiltered.items[0]?.pollingPlace.municipalPart).toEqual({ code: "26", name: "Brno-Vinohrady" });
 
     await prisma.application.deleteMany({ where: { electionId } });
     for (let index = 0; index < 26; index += 1) {
@@ -292,9 +300,9 @@ describe("admin applications workflow", () => {
       releaseOutboxRows[0]!.payloadJson,
     );
     expect(releasePayload).toEqual({
-      schemaVersion: 2,
+      schemaVersion: 3,
       kind: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
-      location: { cityQuarterName: "Test", precinctNumber: "1", pollingPlaceName: "ZŠ", pollingPlaceAddress: "Park 1" },
+      location: { municipalPartName: "—", precinctNumber: "1", pollingPlaceName: "ZŠ", pollingPlaceAddress: "Park 1" },
     });
     expect(JSON.stringify(releasePayload)).not.toContain("Vyřešeno po domluvě.");
     expect(JSON.stringify(releasePayload)).not.toContain("release@example.com");

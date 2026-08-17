@@ -42,7 +42,6 @@ test("public landing page renders the registration form and live availability", 
 
   await expect(page.getByRole("heading", { name: /přidej se do okrskové volební komise/i })).toBeVisible();
   const municipalPartSelect = page.locator('select[name="municipalPartCode"]');
-  const cityQuarterSelect = page.locator('select[name="cityQuarterId"]');
   const pollingPlaceSelect = page.locator('select[name="pollingPlaceId"]');
   const precinctSelect = page.locator('select[name="precinctId"]');
   const birthDateInput = page.locator('input[name="dateOfBirth"]');
@@ -56,9 +55,6 @@ test("public landing page renders the registration form and live availability", 
 
   await expect(municipalPartSelect).toBeVisible();
   await expect(municipalPartSelect).toHaveValue("");
-  await expect(cityQuarterSelect).toBeVisible();
-  await expect(cityQuarterSelect).toHaveValue("");
-  await expect(cityQuarterSelect).toBeDisabled();
   await expect(pollingPlaceSelect).toBeDisabled();
   await expect(precinctSelect).toBeDisabled();
   await expect(birthDateInput).toHaveAttribute("type", "text");
@@ -85,10 +81,6 @@ test("public landing page renders the registration form and live availability", 
   const municipalPartOptions = page.locator('select[name="municipalPartCode"] option');
   await expect.poll(async () => await municipalPartOptions.count()).toBeGreaterThan(1);
   await municipalPartSelect.selectOption({ index: 1 });
-  await expect(cityQuarterSelect).toBeEnabled();
-  const cityQuarterOptions = page.locator('select[name="cityQuarterId"] option');
-  await expect.poll(async () => await cityQuarterOptions.count()).toBeGreaterThan(1);
-  await cityQuarterSelect.selectOption({ index: 1 });
   await expect(pollingPlaceSelect).toBeEnabled();
   const pollingPlaceOptions = page.locator('select[name="pollingPlaceId"] option');
   await expect.poll(async () => await pollingPlaceOptions.count()).toBeGreaterThan(1);
@@ -110,8 +102,6 @@ test("public landing page renders the registration form and live availability", 
   await expect(page.getByTestId("selected-precinct-address")).not.toHaveText("");
 
   await municipalPartSelect.selectOption({ index: 0 });
-  await expect(cityQuarterSelect).toHaveValue("");
-  await expect(cityQuarterSelect).toBeDisabled();
   await expect(pollingPlaceSelect).toHaveValue("");
   await expect(pollingPlaceSelect).toBeDisabled();
   await expect(precinctSelect).toHaveValue("");

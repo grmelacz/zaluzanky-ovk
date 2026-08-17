@@ -31,7 +31,7 @@ export default async function AdminApplicationsPage({
   const applications = await listAdminApplications({
     status: firstValue(params.status),
     pollingPlaceId: firstValue(params.pollingPlaceId),
-    cityQuarterId: firstValue(params.cityQuarterId),
+    municipalPartCode: firstValue(params.municipalPartCode),
     cursor: firstValue(params.cursor),
   });
   const { filters } = applications;
@@ -41,7 +41,7 @@ export default async function AdminApplicationsPage({
       <section className="panel dashboard-hero">
         <div>
           <span className="eyebrow">Registrace</span>
-          <h1>Správa aplikací</h1>
+          <h1>Přehled přihlášek</h1>
           <p>
             {applications.election
               ? `${applications.election.name} ${applications.election.year}. Export pracuje jen s přesným e-mailem nebo telefonem.`
@@ -64,11 +64,11 @@ export default async function AdminApplicationsPage({
             </select>
           </label>
           <label>
-            Městská čtvrť
-            <select defaultValue={filters.cityQuarterId ?? ""} name="cityQuarterId">
-              <option value="">Všechny městské čtvrti</option>
-              {applications.cityQuarters.map((quarter) => (
-                <option key={quarter.id} value={quarter.id}>{quarter.name}</option>
+            Městská část
+            <select defaultValue={filters.municipalPartCode ?? ""} name="municipalPartCode">
+              <option value="">Všechny městské části</option>
+              {applications.municipalParts.map((part) => (
+                <option key={part.code} value={part.code}>{part.name}</option>
               ))}
             </select>
           </label>
@@ -76,7 +76,7 @@ export default async function AdminApplicationsPage({
             Volební místo
             <select defaultValue={filters.pollingPlaceId ?? ""} name="pollingPlaceId">
               <option value="">Všechna volební místa</option>
-              {applications.pollingPlaces.filter((pollingPlace) => !filters.cityQuarterId || pollingPlace.cityQuarterId === filters.cityQuarterId).map((pollingPlace) => (
+              {applications.pollingPlaces.filter((pollingPlace) => !filters.municipalPartCode || pollingPlace.municipalPartCodes.includes(filters.municipalPartCode)).map((pollingPlace) => (
                 <option key={pollingPlace.id} value={pollingPlace.id}>
                   {pollingPlace.name} — {pollingPlace.address}
                 </option>
@@ -92,7 +92,7 @@ export default async function AdminApplicationsPage({
         ) : null}
       </section>
 
-      <ApplicationLookupExport status={filters.status ?? "ALL"} cityQuarterId={filters.cityQuarterId ?? null} pollingPlaceId={filters.pollingPlaceId ?? null} />
+      <ApplicationLookupExport status={filters.status ?? "ALL"} municipalPartCode={filters.municipalPartCode ?? null} pollingPlaceId={filters.pollingPlaceId ?? null} />
 
       <section className="panel dashboard-card section">
         <div className="table-wrap">
@@ -100,7 +100,7 @@ export default async function AdminApplicationsPage({
             <thead>
               <tr>
                 <th>Stav</th>
-                <th>Městská čtvrť</th>
+                <th>Městská část</th>
                 <th>Volební místo</th>
                 <th>Volební okrsek</th>
                 <th>Vytvořeno</th>
@@ -118,7 +118,7 @@ export default async function AdminApplicationsPage({
                       {application.status === "ACTIVE" ? "Aktivní" : "Uvolněná"}
                     </span>
                   </td>
-                  <td>{application.pollingPlace.cityQuarter.name}</td>
+                  <td>{application.pollingPlace.municipalPart?.name ?? "—"}</td>
                   <td>
                     {application.pollingPlace.name}
                     <br />
@@ -141,7 +141,7 @@ export default async function AdminApplicationsPage({
               ))}
               {applications.items.length === 0 ? (
                 <tr>
-                  <td colSpan={7}>Tomuto filtru neodpovídá žádná aplikace.</td>
+                  <td colSpan={7}>Tomuto filtru neodpovídá žádná přihláška.</td>
                 </tr>
               ) : null}
             </tbody>
@@ -156,7 +156,7 @@ export default async function AdminApplicationsPage({
                 ...(filters.pollingPlaceId
                   ? { pollingPlaceId: filters.pollingPlaceId }
                   : {}),
-                ...(filters.cityQuarterId ? { cityQuarterId: filters.cityQuarterId } : {}),
+                ...(filters.municipalPartCode ? { municipalPartCode: filters.municipalPartCode } : {}),
                 cursor: applications.nextCursor,
               }).toString()}`}
             >

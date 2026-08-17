@@ -52,10 +52,10 @@ vi.mock("@/server/config/env", () => ({
 
 function confirmationPayload() {
   return {
-    schemaVersion: 2 as const,
+    schemaVersion: 3 as const,
     kind: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
     to: "eva@example.com",
-    location: { cityQuarterName: "Quarter", precinctNumber: "1", pollingPlaceName: "ZŠ", pollingPlaceAddress: "Park 1" },
+    location: { municipalPartName: "Brno-střed", precinctNumber: "1", pollingPlaceName: "ZŠ", pollingPlaceAddress: "Park 1" },
   } as const;
 }
 

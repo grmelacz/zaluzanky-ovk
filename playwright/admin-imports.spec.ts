@@ -22,5 +22,5 @@ test.afterAll(async () => { await prisma.election.deleteMany({ where: { slug: el
 test("shows the authorized import list and a seeded conflict report", async ({ page }) => {
   await page.goto("/admin/login"); await page.getByLabel("E-mail").fill(email); await page.getByLabel("Heslo").fill(password); await page.getByRole("button", { name: "Přihlásit" }).click(); await expect(page).toHaveURL(/\/admin$/);
   await page.goto("/admin/imports"); await expect(page.getByRole("heading", { name: "Import okrsků" })).toBeVisible(); await page.getByRole("link", { name: "Otevřít" }).click(); await expect(page).toHaveURL(/\/admin\/imports\//, { timeout: 15_000 });
-  await expect(page.getByRole("heading", { name: "CONFLICT" })).toBeVisible(); await expect(page.getByText("ACTIVE_PRECINCT_CHANGED")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Vyžaduje kontrolu" })).toBeVisible(); await expect(page.getByText("Okrsek 3005")).toBeVisible();
 });

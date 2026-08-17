@@ -36,7 +36,7 @@ export default async function AdminApplicationDetailPage({
       <section className="panel dashboard-hero">
         <div>
           <span className="eyebrow">
-            Aplikace ·{" "}
+            Přihláška ·{" "}
             {application.status === "ACTIVE" ? "aktivní" : "uvolněná"}
           </span>
           <h1>Okrsek {application.precinct.precinctNumber}</h1>
@@ -59,8 +59,8 @@ export default async function AdminApplicationDetailPage({
               <dd>{formatDate(application.createdAt)}</dd>
             </div>
             <div>
-              <dt>Městská čtvrť</dt>
-              <dd>{application.precinct.pollingPlace.cityQuarter.name}</dd>
+              <dt>Městská část</dt>
+              <dd>{application.precinct.pollingPlace.municipalPart?.name ?? "—"}</dd>
             </div>
             <div>
               <dt>Volební místo</dt>

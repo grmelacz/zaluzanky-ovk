@@ -16,9 +16,9 @@ export const adminApplicationFilterShape = {
     (value) => (value === "" ? undefined : value),
     z.string().min(1).optional(),
   ),
-  cityQuarterId: z.preprocess(
+  municipalPartCode: z.preprocess(
     (value) => (value === "" ? undefined : value),
-    z.string().min(1).optional(),
+    z.string().regex(/^\d{2}$/u).optional(),
   ),
   lookupKind: z.preprocess(
     (value) => (value === "" ? undefined : value),

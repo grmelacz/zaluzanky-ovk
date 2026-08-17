@@ -11,8 +11,8 @@ export const revalidate = 0;
 export default async function HomePage() {
   const env = getServerEnv();
   const readModel = await getPublicRegistrationReadModel();
-  const availablePrecinctCount = readModel.cityQuarters.reduce((sum, quarter) => sum + quarter.pollingPlaces.reduce((placeSum, place) => placeSum + place.availablePrecinctCount, 0), 0);
-  const availablePollingPlaceCount = readModel.cityQuarters.reduce((sum, quarter) => sum + quarter.pollingPlaces.length, 0);
+  const availablePrecinctCount = readModel.municipalParts.reduce((sum, part) => sum + part.pollingPlaces.reduce((placeSum, place) => placeSum + place.availablePrecinctCount, 0), 0);
+  const availablePollingPlaceCount = new Set(readModel.municipalParts.flatMap((part) => part.pollingPlaces.map((place) => place.id))).size;
 
   return (
     <main className="registration-shell">
@@ -22,11 +22,8 @@ export default async function HomePage() {
         <article className="panel hero-copy">
           <span className="eyebrow">Komunální volby 2026</span>
           <h1>Přidej se do okrskové volební komise.</h1>
-          <p>Vyber městskou čtvrť, volební místo a okrsek. Potom vyplň údaje a odešli přihlášku.</p>
+          <p>Vyber městskou část, volební místo a okrsek. Potom vyplň údaje a odešli přihlášku.</p>
           <div className="hero-actions">
-            <a className="cta" href="#registrace">
-              Přeskočit na formulář
-            </a>
             <Link className="ghost-button" href={"/financni-odmena" as Route}>Zjistit výši odměny</Link>
           </div>
         </article>
@@ -54,7 +51,6 @@ export default async function HomePage() {
       <div id="registrace" />
       {readModel.election ? (
         <PublicRegistrationForm
-          cityQuarters={readModel.cityQuarters}
           municipalParts={readModel.municipalParts}
           electionName={readModel.election.name}
           electionYear={readModel.election.year}

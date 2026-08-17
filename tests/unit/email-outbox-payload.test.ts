@@ -5,10 +5,10 @@ import {
   emailOutboxPayloadSchema,
 } from "@/server/email/outbox-payload";
 
-const location = { cityQuarterName: "Žabovřesky", precinctNumber: "12", pollingPlaceName: "ZŠ", pollingPlaceAddress: "Park 1" };
+const location = { municipalPartName: "Brno-Žabovřesky", precinctNumber: "12", pollingPlaceName: "ZŠ", pollingPlaceAddress: "Park 1" };
 const release = { schemaVersion: EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION, kind: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY, location };
 
-describe("v2 outbox payloads", () => {
+describe("v3 outbox payloads", () => {
   it("accepts only exact minimized release shape", () => {
     expect(emailOutboxPayloadSchema.parse(release)).toEqual(release);
     expect(emailOutboxPayloadSchema.safeParse({ ...release, applicationId: "cmsecret" }).success).toBe(false);

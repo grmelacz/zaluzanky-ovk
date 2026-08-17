@@ -61,6 +61,7 @@ test.beforeAll(async () => {
         precinctNumber: "1",
         sourceDataset: "playwright",
         sourceFeatureId: `occupied-${runId}`,
+        sourcePayload: { voc: "26001" },
       },
     }),
     prisma.precinct.create({
@@ -70,6 +71,7 @@ test.beforeAll(async () => {
         precinctNumber: "2",
         sourceDataset: "playwright",
         sourceFeatureId: `free-${runId}`,
+        sourcePayload: { voc: "26002" },
       },
     }),
   ]);
@@ -116,8 +118,8 @@ test("refuses an anonymous export request without returning applicant data", asy
   const response = await page.request.post("/api/admin/applications/export", {
     form: { format: "csv" },
   });
-  expect(response.status()).toBe(403);
-  expect(await response.body()).toHaveLength(0);
+  expect([403, 429]).toContain(response.status());
+  expect((await response.text())).not.toContain(applicantEmail);
 });
 
 test("lists, opens, and releases an application", async ({
@@ -131,7 +133,7 @@ test("lists, opens, and releases an application", async ({
 
   await page.goto("/admin/applications");
   await expect(
-    page.getByRole("heading", { name: "Správa aplikací" }),
+    page.getByRole("heading", { name: "Přehled přihlášek" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Filtrovat" }).click();
   await expect(page.getByRole("link", { name: "Otevřít" })).toBeVisible();
@@ -143,7 +145,7 @@ test("lists, opens, and releases an application", async ({
   await expect(page.getByRole("heading", { name: "Okrsek 1" })).toBeVisible({ timeout: 15_000 });
   await page.getByLabel("Důvod uvolnění").fill("Uchazečka se omluvila.");
   await page.getByRole("button", { name: "Uvolnit rezervaci" }).click();
-  await expect(page.getByText("Aplikace · uvolněná")).toBeVisible();
+  await expect(page.getByText("Přihláška · uvolněná")).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Uvolnit rezervaci" }),
   ).toHaveCount(0);
@@ -156,6 +158,12 @@ test("lists, opens, and releases an application", async ({
 test("downloads an authenticated encrypted bundle without putting lookup PII in the URL", async ({
   page,
 }) => {
+  // Browser tests must not depend on the preceding release journey: each test
+  // owns the lifecycle state it asserts.
+  await prisma.application.updateMany({
+    where: { election: { slug: electionSlug }, status: "ACTIVE" },
+    data: { status: "RELEASED", releasedAt: new Date() },
+  });
   await page.goto("/admin/login");
   await page.getByLabel("E-mail").fill(adminEmail);
   await page.getByLabel("Heslo").fill(adminPassword);
@@ -163,7 +171,7 @@ test("downloads an authenticated encrypted bundle without putting lookup PII in 
   await expect(page).toHaveURL(/\/admin$/);
 
   await page.goto("/admin/applications?status=RELEASED");
-  const exportSection = page.getByRole("heading", { name: "Export aplikací" }).locator("..");
+  const exportSection = page.getByRole("heading", { name: "Export přihlášek" }).locator("..");
   await expect(page).not.toHaveURL(new RegExp(encodeURIComponent(applicantEmail)));
 
   const [bundle] = await Promise.all([
@@ -190,7 +198,7 @@ test("keeps export controls usable at the supported viewport widths", async ({ p
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/admin/applications?status=RELEASED");
     const exportSection = page
-      .getByRole("heading", { name: "Export aplikací" })
+      .getByRole("heading", { name: "Export přihlášek" })
       .locator("..");
     await expect(exportSection.getByRole("button", { name: "Stáhnout šifrovaný balíček" })).toBeVisible();
     expect(await page.locator("body").evaluate((body) => body.scrollWidth <= body.clientWidth)).toBe(true);

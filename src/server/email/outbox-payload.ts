@@ -6,10 +6,10 @@ export const PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY =
   "public-registration-admin-notification";
 export const ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY =
   "admin-application-released";
-export const EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION = 2 as const;
+export const EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION = 3 as const;
 
 export interface EmailLocationSnapshot {
-  cityQuarterName: string;
+  municipalPartName: string;
   precinctNumber: string;
   pollingPlaceName: string;
   pollingPlaceAddress: string;
@@ -46,7 +46,7 @@ export type PublicRegistrationOutboxPayload = Extract<
 
 const locationSchema = z
   .object({
-    cityQuarterName: z.string().trim().min(1),
+    municipalPartName: z.string().trim().min(1),
     precinctNumber: z.string().trim().min(1),
     pollingPlaceName: z.string().trim().min(1),
     pollingPlaceAddress: z.string().trim().min(1),

@@ -28,9 +28,9 @@ export function createGmailSmokePayload(
   recipient: string,
 ): PublicRegistrationConfirmationEmailPayload {
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     kind: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
     to: recipient,
-    location: { cityQuarterName: "Test", precinctNumber: "0", pollingPlaceName: "Test", pollingPlaceAddress: "Test" },
+    location: { municipalPartName: "Test", precinctNumber: "0", pollingPlaceName: "Test", pollingPlaceAddress: "Test" },
   };
 }

@@ -9,8 +9,8 @@ const APPLICANT_TYP = "ovk-applicant+jwe";
 const P2C = 220_000;
 const XLSX_COLUMNS = ["ID přihlášky", "Datum a čas registrace", "Jméno", "Příjmení", "Datum narození", "Adresa pobytu", "Telefon", "E-mail", "Číslo okrsku", "Volební místo", "Adresa volebního místa", "Městská část"];
 
-type RecordBundle = { applicationId: string; createdAt: string; precinctId: string; pollingPlaceId: string; precinctNumber: string; pollingPlaceName: string; pollingPlaceAddress: string; cityQuarterName: string; encryptionKeyId: string; jwe: string };
-type Bundle = { schemaVersion: 1; election: { id: string; name: string; year: number }; exportedAt: string; recordCount: number; keyIds: string[]; applications: RecordBundle[] };
+type RecordBundle = { applicationId: string; createdAt: string; precinctId: string; pollingPlaceId: string; precinctNumber: string; pollingPlaceName: string; pollingPlaceAddress: string; municipalPartName: string; encryptionKeyId: string; jwe: string };
+type Bundle = { schemaVersion: 1 | 2; election: { id: string; name: string; year: number }; exportedAt: string; recordCount: number; keyIds: string[]; applications: RecordBundle[] };
 type Applicant = { schemaVersion: 2; firstName: string; lastName: string; dateOfBirth: string; residenceAddress: string; phoneE164: string; email: string; precinctId: string; pollingPlaceId: string; gdprConsent: true };
 
 const form = document.querySelector<HTMLFormElement>("#decrypt-form")!;
@@ -33,12 +33,14 @@ function exact(value: Record<string, unknown>, keys: string[]) { if (Object.keys
 function parseBundle(value: unknown): Bundle {
   if (!isRecord(value)) return fail("Neplatný balíček.");
   exact(value, ["schemaVersion", "election", "exportedAt", "recordCount", "keyIds", "applications"]);
-  if (value.schemaVersion !== 1 || !isRecord(value.election) || !Array.isArray(value.keyIds) || !Array.isArray(value.applications)) return fail("Neplatný balíček.");
+  if ((value.schemaVersion !== 1 && value.schemaVersion !== 2) || !isRecord(value.election) || !Array.isArray(value.keyIds) || !Array.isArray(value.applications)) return fail("Neplatný balíček.");
   exact(value.election, ["id", "name", "year"]);
   const applications = value.applications.map((entry) => {
     if (!isRecord(entry)) return fail("Neplatný balíček.");
-    exact(entry, ["applicationId", "createdAt", "precinctId", "pollingPlaceId", "precinctNumber", "pollingPlaceName", "pollingPlaceAddress", "cityQuarterName", "encryptionKeyId", "jwe"]);
-    return Object.fromEntries(Object.entries(entry).map(([key, item]) => [key, asString(item)])) as RecordBundle;
+    const locationKey = value.schemaVersion === 2 ? "municipalPartName" : "cityQuarterName";
+    exact(entry, ["applicationId", "createdAt", "precinctId", "pollingPlaceId", "precinctNumber", "pollingPlaceName", "pollingPlaceAddress", locationKey, "encryptionKeyId", "jwe"]);
+    const parsed = Object.fromEntries(Object.entries(entry).map(([key, item]) => [key, asString(item)]));
+    return { ...parsed, municipalPartName: value.schemaVersion === 2 ? asString(entry.municipalPartName) : "—" } as RecordBundle;
   });
   if (!Number.isInteger(value.recordCount) || value.recordCount !== applications.length || applications.length > 10_000) return fail("Neplatný balíček.");
   const ids = applications.map((entry) => entry.applicationId);
@@ -46,7 +48,7 @@ function parseBundle(value: unknown): Bundle {
   const keyIds = value.keyIds.map(asString);
   const expectedKeyIds = [...new Set(applications.map((entry) => entry.encryptionKeyId))].sort();
   if (JSON.stringify(keyIds) !== JSON.stringify(expectedKeyIds)) return fail("Neplatný balíček.");
-  return { schemaVersion: 1, election: { id: asString(value.election.id), name: asString(value.election.name), year: typeof value.election.year === "number" ? value.election.year : fail("Neplatný balíček.") }, exportedAt: asString(value.exportedAt), recordCount: value.recordCount, keyIds, applications };
+  return { schemaVersion: value.schemaVersion, election: { id: asString(value.election.id), name: asString(value.election.name), year: typeof value.election.year === "number" ? value.election.year : fail("Neplatný balíček.") }, exportedAt: asString(value.exportedAt), recordCount: value.recordCount, keyIds, applications };
 }
 function parseApplicant(value: unknown): Applicant {
   if (!isRecord(value)) return fail("Neplatná zašifrovaná přihláška.");
@@ -76,7 +78,7 @@ async function makeWorkbook(bundle: Bundle, key: JWK): Promise<Blob> {
     const decrypted = await compactDecrypt(record.jwe, cryptoKey, { keyManagementAlgorithms: [APPLICANT_ALG], contentEncryptionAlgorithms: [ENC] });
     const applicant = parseApplicant(JSON.parse(new TextDecoder().decode(decrypted.plaintext)));
     if (applicant.precinctId !== record.precinctId || applicant.pollingPlaceId !== record.pollingPlaceId) fail("Neplatná vazba přihlášky na volební místo.");
-    sheet.addRow([record.applicationId, pragueTimestamp(record.createdAt), applicant.firstName, applicant.lastName, applicant.dateOfBirth, applicant.residenceAddress, applicant.phoneE164, applicant.email, record.precinctNumber, record.pollingPlaceName, record.pollingPlaceAddress, record.cityQuarterName].map(neutralize));
+    sheet.addRow([record.applicationId, pragueTimestamp(record.createdAt), applicant.firstName, applicant.lastName, applicant.dateOfBirth, applicant.residenceAddress, applicant.phoneE164, applicant.email, record.precinctNumber, record.pollingPlaceName, record.pollingPlaceAddress, record.municipalPartName].map(neutralize));
   }
   return new Blob([await workbook.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
 }

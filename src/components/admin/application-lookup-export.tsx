@@ -18,11 +18,11 @@ type LookupItem = {
 
 export function ApplicationLookupExport({
   status,
-  cityQuarterId,
+  municipalPartCode,
   pollingPlaceId,
 }: {
   status: "ALL" | "ACTIVE" | "RELEASED";
-  cityQuarterId: string | null;
+  municipalPartCode: string | null;
   pollingPlaceId: string | null;
 }) {
   const [lookupValue, setLookupValue] = useState("");
@@ -48,7 +48,7 @@ export function ApplicationLookupExport({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           status,
-          cityQuarterId: cityQuarterId ?? undefined,
+          municipalPartCode: municipalPartCode ?? undefined,
           pollingPlaceId: pollingPlaceId ?? undefined,
           lookupKind: lookup.kind,
           lookupValue: lookup.value,
@@ -78,8 +78,8 @@ export function ApplicationLookupExport({
       {items ? <div className="table-wrap"><table><thead><tr><th>Stav</th><th>Okrsek</th><th>Volební místo</th><th>Vytvořeno</th></tr></thead><tbody>{items.map((item) => <tr key={item.id}><td>{item.status === "ACTIVE" ? "Aktivní" : "Uvolněná"}</td><td>{item.precinctNumber}</td><td>{item.pollingPlace.name} — {item.pollingPlace.address}</td><td>{formatDate(item.createdAt)}</td></tr>)}{items.length === 0 ? <tr><td colSpan={4}>Nenalezli jsme žádnou odpovídající přihlášku.</td></tr> : null}</tbody></table></div> : null}
     </section>
     <section className="panel dashboard-card section">
-      <h2>Export aplikací</h2>
-      <p>Stáhne šifrovaný balíček aktivních přihlášek pro otevření v offline nástroji. Export neobsahuje čitelné osobní údaje.</p>
+      <h2>Export přihlášek</h2>
+      <p>Stáhne zašifrovaný balíček aktivních přihlášek.</p>
       <form action="/api/admin/applications/export" className="admin-filter-grid" method="post">
         <button className="cta" type="submit">Stáhnout šifrovaný balíček</button>
       </form>

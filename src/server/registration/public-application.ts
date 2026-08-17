@@ -18,6 +18,7 @@ import {
   validatePublicApplicationForm,
 } from "@/lib/validation/public-application";
 import { getCurrentPublicElection } from "@/server/public-registration/availability";
+import { getMunicipalPartForPrecinctNumber } from "@/lib/brno-municipal-parts";
 import { encryptApplicantPayload } from "@/server/crypto/applicant-jwe";
 import {
   PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
@@ -204,6 +205,7 @@ export async function submitPublicApplication(
         select: {
           id: true,
           precinctNumber: true,
+          sourcePayload: true,
           pollingPlace: {
             select: {
               id: true,
@@ -280,7 +282,7 @@ export async function submitPublicApplication(
       });
 
       const locationSnapshot = {
-        cityQuarterName: precinct.pollingPlace.cityQuarter.name,
+        municipalPartName: municipalPartName(precinct),
         precinctNumber: precinct.precinctNumber,
         pollingPlaceName: precinct.pollingPlace.name,
         pollingPlaceAddress: precinct.pollingPlace.address,
@@ -470,13 +472,12 @@ async function recordRejectedSubmissionAudit(
         },
       },
     });
-  } catch (error) {
+  } catch {
     console.error(
       "Failed to persist public registration rejection audit log.",
       {
         attemptId: args.attemptId,
         reason: args.reason,
-        error: error instanceof Error ? error.message : "unknown",
       },
     );
   }
@@ -488,4 +489,12 @@ function isUniqueConstraintError(error: unknown): boolean {
   }
 
   return "code" in error && (error as { code?: string }).code === "P2002";
+}
+
+function municipalPartName(precinct: { precinctNumber: string; sourcePayload: unknown }): string {
+  const payload = precinct.sourcePayload;
+  const sourceNumber = payload && typeof payload === "object" && !Array.isArray(payload) && "voc" in payload && typeof payload.voc === "string" ? payload.voc : precinct.precinctNumber;
+  const part = getMunicipalPartForPrecinctNumber(sourceNumber);
+  if (!part) throw new Error("Precinct has no municipal-part mapping.");
+  return part.name;
 }

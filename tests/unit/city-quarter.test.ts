@@ -25,7 +25,7 @@ describe("municipal-part metadata", () => {
   it("groups available precincts by source municipal-part code", () => {
     const groups = mapAvailableMunicipalParts([{ id: "q", name: "Židenice", pollingPlaces: [{ id: "p", name: "ZŠ", address: "A", precincts: [{ id: "a", precinctNumber: "26001", sourcePayload: { voc: "26001" } }, { id: "b", precinctNumber: "29001", sourcePayload: { voc: "29001" } }] }] }]);
     expect(groups.map((group) => group.name)).toEqual(["Brno-Vinohrady", "Brno-Židenice"]);
-    expect(groups.flatMap((group) => group.cityQuarters).flatMap((quarter) => quarter.pollingPlaces).flatMap((place) => place.precincts).map((precinct) => precinct.id).sort()).toEqual(["a", "b"]);
+    expect(groups.flatMap((group) => group.pollingPlaces).flatMap((place) => place.precincts).map((precinct) => precinct.id).sort()).toEqual(["a", "b"]);
   });
 });
 

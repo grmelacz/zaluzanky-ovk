@@ -8,7 +8,10 @@ receive an applicant private JWK or passphrase, and they cannot decrypt applican
 2. While the web and worker are still running, an authenticated admin downloads an applicant rotation
    request for exactly one election. It contains every `ACTIVE` and `RELEASED` retained application,
    opaque metadata, associations, source ciphertext, a 24-hour expiry, and a one-use nonce.
-3. Open the self-contained decryptor artifact on the trusted offline administrator machine. Supply the
+3. Build with `pnpm applicant-decryptor:build` and share only
+   `tools/applicant-decryptor/dist/ovk-applicant-decryptor.html` together with its SHA-256 manifest.
+   `tools/applicant-decryptor/index.html` is a repository build input, never an operator artifact.
+   Open the self-contained decryptor artifact on the trusted offline administrator machine. Supply the
    request, old private-key file and passphrase, then supply the new strict X25519 public JWK. Keep the
    generated result file; it contains replacement JWE values only, never plaintext or private material.
 4. Immediately before dry-run/apply, stop both remote services: `./scripts/pnpm dev:stack stop` in

@@ -14,7 +14,7 @@ declare module "nodemailer" {
   export interface Transporter {
     sendMail(message: {
       to: string;
-      from: string;
+      from: string | { name: string; address: string };
       subject: string;
       text: string;
       html: string;

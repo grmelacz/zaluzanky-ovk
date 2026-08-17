@@ -134,9 +134,7 @@ async function fillPublicRegistrationForm(
   phoneNationalNumber: string,
 ) {
   const municipalPart = page.getByLabel("Městská část");
-  const cityQuarter = page.getByLabel("Městská čtvrť");
   await municipalPart.selectOption({ index: 1 });
-  await cityQuarter.selectOption({ index: 1 });
   await page.locator('select[name="pollingPlaceId"]').selectOption({ index: 1 });
   await page.locator('select[name="precinctId"]').selectOption({ index: 1 });
   await page.getByLabel("Jméno").fill("Eva");
@@ -218,7 +216,6 @@ test("public registration succeeds, then handles conflict and precinct loss with
 
   await setRecaptchaOverride(page, "ok");
   await page.goto("/");
-  await expect(page.locator('select[name="cityQuarterId"]')).toHaveValue("");
   await expect(page.locator('select[name="pollingPlaceId"]')).toBeDisabled();
   await expect(page.locator('select[name="precinctId"]')).toBeDisabled();
 

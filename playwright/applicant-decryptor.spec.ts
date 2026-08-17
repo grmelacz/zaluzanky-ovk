@@ -16,7 +16,7 @@ type RecordBundle = {
   precinctNumber: string;
   pollingPlaceName: string;
   pollingPlaceAddress: string;
-  cityQuarterName: string;
+  municipalPartName: string;
   encryptionKeyId: string;
   jwe: string;
 };
@@ -44,11 +44,11 @@ async function createFixture() {
     applicationId: "application-1", createdAt: "2026-08-13T10:00:00.000Z",
     precinctId: payload.precinctId, pollingPlaceId: payload.pollingPlaceId,
     precinctNumber: "101", pollingPlaceName: "Základní škola", pollingPlaceAddress: "Školní 1",
-    cityQuarterName: "Královo Pole", encryptionKeyId: keyMaterial.keyId, jwe,
+    municipalPartName: "Brno-Královo Pole", encryptionKeyId: keyMaterial.keyId, jwe,
   };
   return {
     key: encryptedPrivateKey, publicJwk: keyMaterial.publicJwk,
-    bundle: { schemaVersion: 1, election: { id: "election-1", name: "Test", year: 2026 }, exportedAt: "2026-08-13T10:00:00.000Z", recordCount: 1, keyIds: [keyMaterial.keyId], applications: [record] },
+    bundle: { schemaVersion: 2, election: { id: "election-1", name: "Test", year: 2026 }, exportedAt: "2026-08-13T10:00:00.000Z", recordCount: 1, keyIds: [keyMaterial.keyId], applications: [record] },
   };
 }
 

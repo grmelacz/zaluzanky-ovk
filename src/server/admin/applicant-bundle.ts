@@ -2,9 +2,10 @@ import { z } from "zod";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { getPrismaClient } from "@/server/db/client";
 import { getCurrentPublicElection } from "@/server/public-registration/availability";
+import { getMunicipalPartForPrecinctNumber } from "@/lib/brno-municipal-parts";
 
 export const APPLICANT_BUNDLE_MAX_RECORDS = 10_000;
-export const APPLICANT_BUNDLE_SCHEMA_VERSION = 1 as const;
+export const APPLICANT_BUNDLE_SCHEMA_VERSION = 2 as const;
 
 const applicationSchema = z.object({
   applicationId: z.string().min(1),
@@ -14,7 +15,7 @@ const applicationSchema = z.object({
   precinctNumber: z.string().min(1),
   pollingPlaceName: z.string().min(1),
   pollingPlaceAddress: z.string().min(1),
-  cityQuarterName: z.string().min(1),
+  municipalPartName: z.string().min(1),
   encryptionKeyId: z.string().min(1),
   jwe: z.string().min(1),
 }).strict();
@@ -47,7 +48,7 @@ const bundleSelect = {
   precinctId: true,
   encryptionKeyId: true,
   encryptedPayload: true,
-  precinct: { select: { precinctNumber: true, pollingPlace: { select: {
+  precinct: { select: { precinctNumber: true, sourcePayload: true, pollingPlace: { select: {
     id: true, name: true, address: true, cityQuarter: { select: { name: true } },
   } } } },
 } satisfies Prisma.ApplicationSelect;
@@ -76,7 +77,7 @@ export async function buildApplicantBundle(
       precinctNumber: record.precinct.precinctNumber,
       pollingPlaceName: record.precinct.pollingPlace.name,
       pollingPlaceAddress: record.precinct.pollingPlace.address,
-      cityQuarterName: record.precinct.pollingPlace.cityQuarter.name,
+      municipalPartName: municipalPartName(record.precinct),
       encryptionKeyId: record.encryptionKeyId,
       jwe: record.encryptedPayload,
     };
@@ -89,6 +90,14 @@ export async function buildApplicantBundle(
     keyIds: [...new Set(applications.map((application) => application.encryptionKeyId))].sort(),
     applications,
   });
+}
+
+function municipalPartName(precinct: { precinctNumber: string; sourcePayload: Prisma.JsonValue | null }): string {
+  const sourcePayload = precinct.sourcePayload;
+  const sourceNumber = sourcePayload && typeof sourcePayload === "object" && !Array.isArray(sourcePayload) && typeof sourcePayload.voc === "string" ? sourcePayload.voc : precinct.precinctNumber;
+  const part = getMunicipalPartForPrecinctNumber(sourceNumber);
+  if (!part) throw new ApplicantBundleError("missing_jwe", "Volební okrsek nemá platně určenou městskou část.");
+  return part.name;
 }
 
 export function applicantBundleFilename(now = new Date()): string {

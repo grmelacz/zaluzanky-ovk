@@ -13,7 +13,7 @@ import {
 import {
   PUBLIC_REGISTRATION_RECAPTCHA_MESSAGE,
 } from "@/lib/recaptcha/public-registration";
-import type { PublicCityQuarterOption, PublicMunicipalPartOption, PublicPollingPlaceOption, PublicPrecinctOption } from "@/server/public-registration/availability";
+import type { PublicMunicipalPartOption, PublicPollingPlaceOption, PublicPrecinctOption } from "@/server/public-registration/availability";
 import type { PublicAddressSuggestion } from "@/server/public-registration/mapy-suggestions";
 import {
   RecaptchaEnterpriseScript,
@@ -25,7 +25,6 @@ interface PublicRegistrationFormProps {
   electionName: string;
   electionYear: number;
   recaptchaSiteKey: string;
-  cityQuarters: PublicCityQuarterOption[];
   municipalParts: PublicMunicipalPartOption[];
 }
 
@@ -81,12 +80,10 @@ export function PublicRegistrationForm({
   electionName,
   electionYear,
   recaptchaSiteKey,
-  cityQuarters,
   municipalParts,
 }: PublicRegistrationFormProps) {
-  const hasAvailablePollingPlaces = cityQuarters.length > 0;
+  const hasAvailablePollingPlaces = municipalParts.length > 0;
   const [form, setForm] = useState<PublicApplicationFormInput>(createInitialFormState);
-  const [cityQuarterId, setCityQuarterId] = useState("");
   const [municipalPartCode, setMunicipalPartCode] = useState("");
   const [touched, setTouched] = useState<FormTouchState>(EMPTY_TOUCH_STATE);
   const [submitAttempted, setSubmitAttempted] = useState(false);
@@ -103,9 +100,7 @@ export function PublicRegistrationForm({
   const addressSuggestionsListId = useId();
 
   const selectedMunicipalPart = useMemo(() => municipalParts.find((part) => part.code === municipalPartCode) ?? null, [municipalPartCode, municipalParts]);
-  const availableCityQuarters = selectedMunicipalPart?.cityQuarters ?? [];
-  const selectedCityQuarter = useMemo(() => availableCityQuarters.find((quarter) => quarter.id === cityQuarterId) ?? null, [availableCityQuarters, cityQuarterId]);
-  const pollingPlaces = selectedCityQuarter?.pollingPlaces ?? [];
+  const pollingPlaces = selectedMunicipalPart?.pollingPlaces ?? [];
   const selectedPollingPlace = useMemo(() => pollingPlaces.find((pollingPlace) => pollingPlace.id === form.pollingPlaceId) ?? null, [pollingPlaces, form.pollingPlaceId]);
   const precinctOptions = selectedPollingPlace?.precincts ?? [];
   const selectedPrecinct = useMemo(
@@ -209,18 +204,8 @@ export function PublicRegistrationForm({
     return serverFieldErrors[fieldName] ?? validationErrors[fieldName];
   }
 
-  function selectCityQuarter(nextCityQuarterId: string) {
-    setCityQuarterId(nextCityQuarterId);
-    setForm((current) => ({ ...current, pollingPlaceId: "", precinctId: "" }));
-    setTouched((current) => ({ ...current, pollingPlaceId: false, precinctId: false }));
-    setServerFieldErrors(EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS);
-    setSubmitNotice(null);
-    setAcceptedSubmission(null);
-  }
-
   function selectMunicipalPart(nextMunicipalPartCode: string) {
     setMunicipalPartCode(nextMunicipalPartCode);
-    setCityQuarterId("");
     setForm((current) => ({ ...current, pollingPlaceId: "", precinctId: "" }));
     setTouched((current) => ({ ...current, pollingPlaceId: false, precinctId: false }));
     setServerFieldErrors(EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS);
@@ -595,33 +580,17 @@ export function PublicRegistrationForm({
               </label>
 
               <label className="field">
-                <span>Městská čtvrť</span>
-                <select
-                  aria-label="Městská čtvrť"
-                  name="cityQuarterId"
-                  value={cityQuarterId}
-                  disabled={!municipalPartCode}
-                  onChange={(event) => selectCityQuarter(event.currentTarget.value)}
-                >
-                  <option value="">{municipalPartCode ? "Vyber městskou čtvrť" : "Nejprve vyber městskou část"}</option>
-                  {availableCityQuarters.map((quarter) => (
-                    <option key={quarter.id} value={quarter.id}>{quarter.name}</option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="field">
                 <span>Volební místo</span>
                 <select
                   data-invalid={showFieldError("pollingPlaceId") ? "true" : "false"}
-                  disabled={!cityQuarterId}
+                  disabled={!municipalPartCode}
                   name="pollingPlaceId"
                   required
                   value={form.pollingPlaceId}
                   onBlur={() => markTouched("pollingPlaceId")}
                   onChange={(event) => selectPollingPlace(event.currentTarget.value)}
                 >
-                  <option value="">{cityQuarterId ? "Vyber volební místo" : "Nejprve vyber městskou část a čtvrť"}</option>
+                  <option value="">{municipalPartCode ? "Vyber volební místo" : "Nejprve vyber městskou část"}</option>
                   {pollingPlaces.map((pollingPlace) => (
                     <option key={pollingPlace.id} value={pollingPlace.id}>
                       {pollingPlace.label}
@@ -725,7 +694,7 @@ export function PublicRegistrationForm({
           </dl>
         ) : (
           <p className="meta-note">
-            {cityQuarters.length === 0
+            {municipalParts.length === 0
               ? "V tuto chvíli nejsou volné žádné okrsky."
               : "Vyber volební místo a potom volný okrsek."}
           </p>
@@ -737,8 +706,8 @@ export function PublicRegistrationForm({
             <span>{electionName}</span>
           </div>
           <div className="summary-chip">
-            <strong>{cityQuarters.length}</strong>
-            <span>městských čtvrtí s volným okrskem</span>
+            <strong>{municipalParts.length}</strong>
+            <span>městských částí s volným okrskem</span>
           </div>
           <div className="summary-chip">
             <strong>{precinctOptions.length}</strong>

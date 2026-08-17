@@ -9,7 +9,7 @@ import {
 
 export interface RenderedEmail {
   to: string;
-  from: string;
+  from: { name: string; address: string };
   subject: string;
   text: string;
   html: string;
@@ -26,14 +26,14 @@ export class EmailTemplateError extends Error {
 
 function locationLines(location: EmailLocationSnapshot): string[] {
   return [
-    `Městská čtvrť: ${location.cityQuarterName}`,
+    `Městská část: ${location.municipalPartName}`,
     `Volební okrsek: ${location.precinctNumber}`,
     `Volební místo: ${location.pollingPlaceName}, ${location.pollingPlaceAddress}`,
   ];
 }
 
 function locationHtml(location: EmailLocationSnapshot): string {
-  return `<ul><li>Městská čtvrť: ${escapeHtml(location.cityQuarterName)}</li><li>Volební okrsek: ${escapeHtml(location.precinctNumber)}</li><li>Volební místo: ${escapeHtml(location.pollingPlaceName)}, ${escapeHtml(location.pollingPlaceAddress)}</li></ul>`;
+  return `<ul><li>Městská část: ${escapeHtml(location.municipalPartName)}</li><li>Volební okrsek: ${escapeHtml(location.precinctNumber)}</li><li>Volební místo: ${escapeHtml(location.pollingPlaceName)}, ${escapeHtml(location.pollingPlaceAddress)}</li></ul>`;
 }
 
 export function renderOutboxEmail(
@@ -42,7 +42,7 @@ export function renderOutboxEmail(
   env: Pick<EmailDeliveryEnv, "GMAIL_EMAIL_FROM" | "GMAIL_EMAIL_ADMIN_RECIPIENT">,
 ): RenderedEmail {
   const base = {
-    from: env.GMAIL_EMAIL_FROM,
+    from: { name: "Okrskové volební komise Za Lužánky", address: env.GMAIL_EMAIL_FROM },
     messageId: `<${outboxId}@${senderDomain(env.GMAIL_EMAIL_FROM)}>`,
     headers: { "X-OVK-Outbox-Id": outboxId },
   };

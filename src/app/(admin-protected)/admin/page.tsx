@@ -1,5 +1,4 @@
 import Link from "next/link";
-import type { Route } from "next";
 import { getAdminApplicationStats } from "@/server/admin/applications";
 
 export const dynamic = "force-dynamic";
@@ -8,7 +7,8 @@ export const revalidate = 0;
 export default async function AdminDashboardPage() {
   const stats = await getAdminApplicationStats();
   const groups = [...stats.pollingPlaces.reduce((result, place) => {
-    const group = result.get(place.cityQuarter.id) ?? { id: place.cityQuarter.id, name: place.cityQuarter.name, places: [] as typeof stats.pollingPlaces };
+    const part = place.municipalPart ?? { code: "unknown", name: "Neurčená městská část" };
+    const group = result.get(part.code) ?? { id: part.code, name: part.name, places: [] as typeof stats.pollingPlaces };
     group.places.push(place);
     result.set(group.id, group);
     return result;
@@ -28,16 +28,10 @@ export default async function AdminDashboardPage() {
         </div>
         <div className="hero-actions">
           <Link className="cta" href="/admin/applications">
-            Správa aplikací
+            Přehled přihlášek
           </Link>
           <Link className="ghost-button" href="/admin/users">
             Admin účty
-          </Link>
-          <Link className="ghost-button" href={"/admin/imports" as Route}>
-            Import okrsků
-          </Link>
-          <Link className="ghost-button" href={"/admin/rotation" as Route}>
-            Rotace klíčů
           </Link>
         </div>
       </section>
@@ -63,7 +57,6 @@ export default async function AdminDashboardPage() {
       {groups.map((group) => (
       <section className="panel dashboard-card section" key={group.id}>
         <h2>{group.name}</h2>
-        <span className="dashboard-label">Obsazenost podle volebního místa</span>
         <div className="table-wrap">
           <table>
             <thead>

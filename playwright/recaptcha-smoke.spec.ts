@@ -51,7 +51,6 @@ async function cleanupTestElection() {
 }
 
 async function fillPublicRegistrationForm(page: Page, email: string) {
-  await page.locator('select[name="cityQuarterId"]').selectOption({ index: 1 });
   await page.locator('select[name="pollingPlaceId"]').selectOption({ index: 1 });
   await page.locator('select[name="precinctId"]').selectOption({ index: 1 });
   await page.getByLabel("Jméno").fill("Eva");
@@ -132,7 +131,6 @@ test.describe("reCAPTCHA Enterprise smoke", () => {
     await expect(
       page.getByRole("heading", { name: /přidej se do okrskové volební komise/i }),
     ).toBeVisible();
-    await expect(page.locator('select[name="cityQuarterId"]')).toHaveValue("");
     await expect(page.locator('select[name="pollingPlaceId"]')).toBeDisabled();
     await expect(page.locator('select[name="precinctId"]')).toBeDisabled();
     await page.waitForFunction(() => {

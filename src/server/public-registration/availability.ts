@@ -16,12 +16,11 @@ export interface PublicCityQuarterOption {
   id: string; name: string; pollingPlaces: PublicPollingPlaceOption[];
 }
 export interface PublicMunicipalPartOption {
-  code: string; slug: string; name: string; senateDistrict2026: number | null; cityQuarters: PublicCityQuarterOption[];
+  code: string; slug: string; name: string; senateDistrict2026: number | null; pollingPlaces: PublicPollingPlaceOption[];
 }
 export interface PublicRegistrationReadModel {
   election: PublicElectionSummary | null;
   municipalParts: PublicMunicipalPartOption[];
-  cityQuarters: PublicCityQuarterOption[];
   /** Backward-compatible flat read data for public route handlers. */
   pollingPlaces: PublicPollingPlaceOption[];
   selectedPollingPlaceId: string | null;
@@ -75,7 +74,7 @@ function sourcePrecinctNumber(payload: Prisma.JsonValue | null): string | null {
   return typeof value === "string" && /^\d+$/u.test(value) ? value : null;
 }
 
-/** Groups source precincts by official municipal part while preserving the existing DB contract. */
+/** A place can occur in more than one part; each presentation node contains only that part's precincts. */
 export function mapAvailableMunicipalParts(rows: MunicipalPartRow[]): PublicMunicipalPartOption[] {
   const groups = new Map<string, PublicMunicipalPartOption>();
   for (const quarter of rows) {
@@ -91,21 +90,16 @@ export function mapAvailableMunicipalParts(rows: MunicipalPartRow[]): PublicMuni
       for (const [code, precincts] of byPart) {
         const part = getMunicipalPartForPrecinctNumber(`${code}000`);
         if (!part) continue;
-        const group = groups.get(code) ?? { code, slug: part.slug, name: part.name, senateDistrict2026: part.senateDistrict2026, cityQuarters: [] };
-        let targetQuarter = group.cityQuarters.find((item) => item.id === quarter.id);
-        if (!targetQuarter) {
-          targetQuarter = { id: quarter.id, name: quarter.name, pollingPlaces: [] };
-          group.cityQuarters.push(targetQuarter);
-        }
-        targetQuarter.pollingPlaces.push(mapAvailablePollingPlace({ id: place.id, name: place.name, address: place.address, precincts }));
+        const group = groups.get(code) ?? { code, slug: part.slug, name: part.name, senateDistrict2026: part.senateDistrict2026, pollingPlaces: [] };
+        group.pollingPlaces.push(mapAvailablePollingPlace({ id: place.id, name: place.name, address: place.address, precincts }));
         groups.set(code, group);
       }
     }
   }
   return [...groups.values()].map((part) => ({
     ...part,
-    cityQuarters: part.cityQuarters.map((quarter) => ({ ...quarter, pollingPlaces: quarter.pollingPlaces.sort((a, b) => compareText(a.label, b.label)) })).sort((a, b) => compareText(a.name, b.name)),
-  })).sort((a, b) => compareText(a.name, b.name));
+    pollingPlaces: part.pollingPlaces.sort((a, b) => compareText(a.label, b.label) || compareText(a.id, b.id)),
+  })).sort((a, b) => compareText(a.name, b.name) || compareText(a.code, b.code));
 }
 
 export async function getCurrentPublicElection(client: Pick<PrismaClient, "election"> = getPrismaClient()) {
@@ -114,7 +108,7 @@ export async function getCurrentPublicElection(client: Pick<PrismaClient, "elect
 
 export async function getPublicRegistrationReadModel(client: PublicRegistrationPrismaClient = getPrismaClient()): Promise<PublicRegistrationReadModel> {
   const election = await getCurrentPublicElection(client);
-  if (!election) return { election: null, municipalParts: [], cityQuarters: [], pollingPlaces: [], selectedPollingPlaceId: null, precincts: [], selectedPrecinctId: null, selectedPrecinct: null };
+  if (!election) return { election: null, municipalParts: [], pollingPlaces: [], selectedPollingPlaceId: null, precincts: [], selectedPrecinctId: null, selectedPrecinct: null };
   const rows = await client.cityQuarter.findMany({
     where: { electionId: election.id },
     select: {
@@ -124,13 +118,12 @@ export async function getPublicRegistrationReadModel(client: PublicRegistrationP
       },
     },
   });
-  const cityQuarters = mapAvailableCityQuarters(rows);
   const municipalParts = mapAvailableMunicipalParts(rows);
-  const pollingPlaces = cityQuarters.flatMap((quarter) => quarter.pollingPlaces);
+  const pollingPlaces = municipalParts.flatMap((part) => part.pollingPlaces);
   const selectedPollingPlace = pollingPlaces[0] ?? null;
   const precincts = selectedPollingPlace?.precincts ?? [];
   const selectedPrecinct = precincts[0] ?? null;
-  return { election, municipalParts, cityQuarters, pollingPlaces, selectedPollingPlaceId: selectedPollingPlace?.id ?? null, precincts, selectedPrecinctId: selectedPrecinct?.id ?? null, selectedPrecinct };
+  return { election, municipalParts, pollingPlaces, selectedPollingPlaceId: selectedPollingPlace?.id ?? null, precincts, selectedPrecinctId: selectedPrecinct?.id ?? null, selectedPrecinct };
 }
 
 export async function listAvailablePollingPlaces(client: PublicRegistrationPrismaClient = getPrismaClient(), electionId?: string) {
