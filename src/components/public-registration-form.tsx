@@ -13,7 +13,7 @@ import {
 import {
   PUBLIC_REGISTRATION_RECAPTCHA_MESSAGE,
 } from "@/lib/recaptcha/public-registration";
-import type { PublicCityQuarterOption, PublicPollingPlaceOption, PublicPrecinctOption } from "@/server/public-registration/availability";
+import type { PublicCityQuarterOption, PublicMunicipalPartOption, PublicPollingPlaceOption, PublicPrecinctOption } from "@/server/public-registration/availability";
 import type { PublicAddressSuggestion } from "@/server/public-registration/mapy-suggestions";
 import {
   RecaptchaEnterpriseScript,
@@ -26,6 +26,7 @@ interface PublicRegistrationFormProps {
   electionYear: number;
   recaptchaSiteKey: string;
   cityQuarters: PublicCityQuarterOption[];
+  municipalParts: PublicMunicipalPartOption[];
 }
 
 interface AcceptedSubmissionState {
@@ -81,10 +82,12 @@ export function PublicRegistrationForm({
   electionYear,
   recaptchaSiteKey,
   cityQuarters,
+  municipalParts,
 }: PublicRegistrationFormProps) {
   const hasAvailablePollingPlaces = cityQuarters.length > 0;
   const [form, setForm] = useState<PublicApplicationFormInput>(createInitialFormState);
   const [cityQuarterId, setCityQuarterId] = useState("");
+  const [municipalPartCode, setMunicipalPartCode] = useState("");
   const [touched, setTouched] = useState<FormTouchState>(EMPTY_TOUCH_STATE);
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [submitNotice, setSubmitNotice] = useState<string | null>(null);
@@ -99,7 +102,9 @@ export function PublicRegistrationForm({
   const addressSuggestionsHideTimerRef = useRef<number | null>(null);
   const addressSuggestionsListId = useId();
 
-  const selectedCityQuarter = useMemo(() => cityQuarters.find((quarter) => quarter.id === cityQuarterId) ?? null, [cityQuarters, cityQuarterId]);
+  const selectedMunicipalPart = useMemo(() => municipalParts.find((part) => part.code === municipalPartCode) ?? null, [municipalPartCode, municipalParts]);
+  const availableCityQuarters = selectedMunicipalPart?.cityQuarters ?? [];
+  const selectedCityQuarter = useMemo(() => availableCityQuarters.find((quarter) => quarter.id === cityQuarterId) ?? null, [availableCityQuarters, cityQuarterId]);
   const pollingPlaces = selectedCityQuarter?.pollingPlaces ?? [];
   const selectedPollingPlace = useMemo(() => pollingPlaces.find((pollingPlace) => pollingPlace.id === form.pollingPlaceId) ?? null, [pollingPlaces, form.pollingPlaceId]);
   const precinctOptions = selectedPollingPlace?.precincts ?? [];
@@ -206,6 +211,16 @@ export function PublicRegistrationForm({
 
   function selectCityQuarter(nextCityQuarterId: string) {
     setCityQuarterId(nextCityQuarterId);
+    setForm((current) => ({ ...current, pollingPlaceId: "", precinctId: "" }));
+    setTouched((current) => ({ ...current, pollingPlaceId: false, precinctId: false }));
+    setServerFieldErrors(EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS);
+    setSubmitNotice(null);
+    setAcceptedSubmission(null);
+  }
+
+  function selectMunicipalPart(nextMunicipalPartCode: string) {
+    setMunicipalPartCode(nextMunicipalPartCode);
+    setCityQuarterId("");
     setForm((current) => ({ ...current, pollingPlaceId: "", precinctId: "" }));
     setTouched((current) => ({ ...current, pollingPlaceId: false, precinctId: false }));
     setServerFieldErrors(EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS);
@@ -565,15 +580,31 @@ export function PublicRegistrationForm({
               </label>
 
               <label className="field">
+                <span>Městská část</span>
+                <select
+                  aria-label="Městská část"
+                  name="municipalPartCode"
+                  value={municipalPartCode}
+                  onChange={(event) => selectMunicipalPart(event.currentTarget.value)}
+                >
+                  <option value="">Vyber městskou část</option>
+                  {municipalParts.map((part) => (
+                    <option key={part.code} value={part.code}>{part.name}</option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="field">
                 <span>Městská čtvrť</span>
                 <select
                   aria-label="Městská čtvrť"
                   name="cityQuarterId"
                   value={cityQuarterId}
+                  disabled={!municipalPartCode}
                   onChange={(event) => selectCityQuarter(event.currentTarget.value)}
                 >
-                  <option value="">Vyber městskou čtvrť</option>
-                  {cityQuarters.map((quarter) => (
+                  <option value="">{municipalPartCode ? "Vyber městskou čtvrť" : "Nejprve vyber městskou část"}</option>
+                  {availableCityQuarters.map((quarter) => (
                     <option key={quarter.id} value={quarter.id}>{quarter.name}</option>
                   ))}
                 </select>
@@ -590,7 +621,7 @@ export function PublicRegistrationForm({
                   onBlur={() => markTouched("pollingPlaceId")}
                   onChange={(event) => selectPollingPlace(event.currentTarget.value)}
                 >
-                  <option value="">{cityQuarterId ? "Vyber volební místo" : "Nejprve vyber městskou čtvrť"}</option>
+                  <option value="">{cityQuarterId ? "Vyber volební místo" : "Nejprve vyber městskou část a čtvrť"}</option>
                   {pollingPlaces.map((pollingPlace) => (
                     <option key={pollingPlace.id} value={pollingPlace.id}>
                       {pollingPlace.label}

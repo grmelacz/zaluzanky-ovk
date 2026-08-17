@@ -1,3 +1,5 @@
+import { getMunicipalPartForPrecinctNumber, municipalPartContainsCityQuarter } from "@/lib/brno-municipal-parts";
+
 const BRNO_VOTING_PLACES_LAYER_URL =
   "https://gis.brno.cz/ags1/rest/services/ODAE/g_volebni_mistnosti_b/FeatureServer/0";
 
@@ -19,6 +21,7 @@ export const brnoPrecinctImportConfig = {
 
 export interface BrnoSourcePrecinct {
   sourceFeatureId: string;
+  sourceAuxiliaryId?: string;
   precinctNumber: string;
   pollingPlaceName: string;
   pollingPlaceAddress: string;
@@ -129,9 +132,17 @@ export function mapBrnoPrecinctFeature(feature: unknown): BrnoSourcePrecinct {
   const rawPollingPlaceAddress = asRequiredText(row[fields.pollingPlaceAddress], fields.pollingPlaceAddress);
   const pollingPlaceAddress = rawPollingPlaceAddress.normalize("NFC").trim();
   const cityQuarter = parseCityQuarterFromAddress(pollingPlaceAddress);
+  // Current Brno source precinct identifiers contain a two-digit municipal-part prefix.
+  // Older/synthetic fixtures use shorter IDs and remain supported for isolated tests.
+  if (precinctNumber.length >= 5 && sourceAuxiliaryId.length >= 5) {
+    const municipalPart = getMunicipalPartForPrecinctNumber(precinctNumber);
+    if (!municipalPart || !municipalPartContainsCityQuarter(municipalPart, cityQuarter.name)) {
+      throw new ArcGisImportError("source_validation_failed", "Zdroj obsahuje okrsek bez platného přiřazení k městské části.");
+    }
+  }
   const sourceUpdatedAt = asDate(row[fields.sourceUpdatedAt]);
   return {
-    sourceFeatureId, precinctNumber, pollingPlaceName, pollingPlaceAddress,
+    sourceFeatureId, sourceAuxiliaryId, precinctNumber, pollingPlaceName, pollingPlaceAddress,
     cityQuarterName: cityQuarter.name,
     cityQuarterNormalizedKey: cityQuarter.normalizedKey,
     sourceUpdatedAt,

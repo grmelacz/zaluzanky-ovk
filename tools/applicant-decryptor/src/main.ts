@@ -175,7 +175,7 @@ rotationForm.addEventListener("submit", async (event) => {
       filename = `ovk-lookup-hmac-rotation-${request.operationId}.result.json`;
     }
     const link = document.createElement("a"); link.href = URL.createObjectURL(new Blob([JSON.stringify(result)], { type: "application/json" })); link.download = filename; link.click(); setTimeout(() => URL.revokeObjectURL(link.href), 0);
-    rotationStatus.textContent = "Výsledek rotace byl vytvořen lokálně. Soubor ověřte na zastaveném serveru.";
+    rotationStatus.textContent = "Výsledek rotace byl vytvořen v tomto nástroji. Soubor nejdřív ověřte v administraci.";
   } catch (error: unknown) {
     console.error("ovk_rotation_failure", error instanceof Error ? error.name : "unknown");
     rotationStatus.textContent = "Požadavek, klíč nebo heslo nelze ověřit. Výsledek nebyl vytvořen.";

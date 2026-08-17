@@ -24,6 +24,10 @@ describe("buildBrnoPrecinctQueryUrl", () => {
     }
   });
 
+  it("rejects a real-format precinct whose municipal part and locality disagree", () => {
+    expect(() => mapBrnoPrecinctFeature({ attributes: { objectid: 3, vok: 30001, voc: "06001", nazev: "ZŠ", adr: "A (Židenice)", datum_aktualizace: null } })).toThrow(ArcGisImportError);
+  });
+
   it("paginates, retries transient failures, and rejects ArcGIS error payloads", async () => {
     let calls = 0;
     const snapshot = await fetchBrnoPrecinctSnapshot({ fetchFn: async () => { calls += 1; if (calls === 1) return new Response("", { status: 503 }); return Response.json({ features: [{ attributes: { objectid: 1, vok: 1, voc: 1, nazev: "ZŠ", adr: "A (Test)", datum_aktualizace: null } }] }); }, sleep: async () => undefined });

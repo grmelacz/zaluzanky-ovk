@@ -133,7 +133,9 @@ async function fillPublicRegistrationForm(
   email: string,
   phoneNationalNumber: string,
 ) {
+  const municipalPart = page.getByLabel("Městská část");
   const cityQuarter = page.getByLabel("Městská čtvrť");
+  await municipalPart.selectOption({ index: 1 });
   await cityQuarter.selectOption({ index: 1 });
   await page.locator('select[name="pollingPlaceId"]').selectOption({ index: 1 });
   await page.locator('select[name="precinctId"]').selectOption({ index: 1 });
@@ -184,7 +186,7 @@ test("public registration succeeds, then handles conflict and precinct loss with
 
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: /vyber si volební místo/i }),
+    page.getByRole("heading", { name: /přidej se do okrskové volební komise/i }),
   ).toBeVisible();
   await expect(page.locator('iframe[title*="reCAPTCHA"]')).toHaveCount(0);
 

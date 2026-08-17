@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseCityQuarterFromAddress, normalizeCityQuarterKey } from "@/server/imports/arcgis/brno-precincts";
-import { comparePrecinctNumbers, mapAvailableCityQuarters } from "@/server/public-registration/availability";
+import { comparePrecinctNumbers, mapAvailableCityQuarters, mapAvailableMunicipalParts } from "@/server/public-registration/availability";
+import { brnoMunicipalPartMetadata, getMunicipalPartForPrecinctNumber } from "@/lib/brno-municipal-parts";
 
 describe("city-quarter source parsing", () => {
   it("preserves an address and parses normalized Czech suffixes", () => {
@@ -10,6 +11,21 @@ describe("city-quarter source parsing", () => {
   });
   it("rejects missing, empty, nested, and trailing suffixes", () => {
     for (const value of ["Horova 28", "Horova 28 ()", "Horova (Br(no))", "Horova (Bystrc) x"]) expect(() => parseCityQuarterFromAddress(value)).toThrow();
+  });
+});
+
+describe("municipal-part metadata", () => {
+  it("contains every Brno municipal part and identifies Senate district 60", () => {
+    expect(brnoMunicipalPartMetadata.municipalParts).toHaveLength(29);
+    expect(getMunicipalPartForPrecinctNumber("06001")?.name).toBe("Brno-Ivanovice");
+    expect(getMunicipalPartForPrecinctNumber("29001")?.name).toBe("Brno-Židenice");
+    expect(brnoMunicipalPartMetadata.municipalParts.filter((part) => part.senateDistrict2026 === 60)).toHaveLength(11);
+  });
+
+  it("groups available precincts by source municipal-part code", () => {
+    const groups = mapAvailableMunicipalParts([{ id: "q", name: "Židenice", pollingPlaces: [{ id: "p", name: "ZŠ", address: "A", precincts: [{ id: "a", precinctNumber: "26001", sourcePayload: { voc: "26001" } }, { id: "b", precinctNumber: "29001", sourcePayload: { voc: "29001" } }] }] }]);
+    expect(groups.map((group) => group.name)).toEqual(["Brno-Vinohrady", "Brno-Židenice"]);
+    expect(groups.flatMap((group) => group.cityQuarters).flatMap((quarter) => quarter.pollingPlaces).flatMap((place) => place.precincts).map((precinct) => precinct.id).sort()).toEqual(["a", "b"]);
   });
 });
 

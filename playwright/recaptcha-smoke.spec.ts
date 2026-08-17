@@ -130,7 +130,7 @@ test.describe("reCAPTCHA Enterprise smoke", () => {
     await page.goto("/");
     await enterpriseScriptResponsePromise;
     await expect(
-      page.getByRole("heading", { name: /vyber si volební místo/i }),
+      page.getByRole("heading", { name: /přidej se do okrskové volební komise/i }),
     ).toBeVisible();
     await expect(page.locator('select[name="cityQuarterId"]')).toHaveValue("");
     await expect(page.locator('select[name="pollingPlaceId"]')).toBeDisabled();

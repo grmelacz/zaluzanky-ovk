@@ -1,5 +1,7 @@
 import Link from "next/link";
+import type { Route } from "next";
 import { PublicRegistrationForm } from "@/components/public-registration-form";
+import { PublicSiteFooter, PublicSiteHeader } from "@/components/public-site-chrome";
 import { getServerEnv } from "@/server/config/env";
 import { getPublicRegistrationReadModel } from "@/server/public-registration/availability";
 
@@ -14,28 +16,18 @@ export default async function HomePage() {
 
   return (
     <main className="registration-shell">
-      <header className="topbar">
-        <div className="brand">
-          <span className="brand-kicker">Za Lužánky</span>
-          <span className="brand-title">OVK 2026</span>
-        </div>
-        <Link className="ghost-button" href="/admin/login">
-          Přihlásit se
-        </Link>
-      </header>
+      <PublicSiteHeader />
 
       <section className="registration-hero">
         <article className="panel hero-copy">
-          <span className="eyebrow">Veřejná registrace</span>
-          <h1>Vyber si volební místo a volný okrsek, potom dokonči registraci.</h1>
+          <span className="eyebrow">Komunální volby 2026</span>
+          <h1>Přidej se do okrskové volební komise.</h1>
           <p>Vyber městskou čtvrť, volební místo a okrsek. Potom vyplň údaje a odešli přihlášku.</p>
           <div className="hero-actions">
             <a className="cta" href="#registrace">
               Přeskočit na formulář
             </a>
-            <a className="ghost-button" href="#dostupnost">
-              Zobrazit přehled
-            </a>
+            <Link className="ghost-button" href={"/financni-odmena" as Route}>Zjistit výši odměny</Link>
           </div>
         </article>
 
@@ -63,6 +55,7 @@ export default async function HomePage() {
       {readModel.election ? (
         <PublicRegistrationForm
           cityQuarters={readModel.cityQuarters}
+          municipalParts={readModel.municipalParts}
           electionName={readModel.election.name}
           electionYear={readModel.election.year}
           recaptchaSiteKey={env.RECAPTCHA_SITE_KEY}
@@ -93,6 +86,7 @@ export default async function HomePage() {
           </article>
         </div>
       </section>
+      <PublicSiteFooter />
     </main>
   );
 }

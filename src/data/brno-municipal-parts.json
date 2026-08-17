@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "verifiedAt": "2026-08-17",
+  "sources": [
+    "https://www.brno.cz/mestske-casti-prehled",
+    "https://www.senat.cz/senat/volby/hledani/o_obvodu.php?O=4&ke_dni=27.06.2026&kod=60",
+    "https://gis.brno.cz/ags1/rest/services/ODAE/g_volebni_mistnosti_b/FeatureServer/0"
+  ],
+  "municipalParts": [
+    { "code": "01", "slug": "brno-bohunice", "name": "Brno-Bohunice", "senateDistrict2026": null, "cityQuarters": ["Bohunice"] },
+    { "code": "02", "slug": "brno-bosonohy", "name": "Brno-Bosonohy", "senateDistrict2026": null, "cityQuarters": ["Bosonohy"] },
+    { "code": "03", "slug": "brno-bystrc", "name": "Brno-Bystrc", "senateDistrict2026": null, "cityQuarters": ["Bystrc"] },
+    { "code": "04", "slug": "brno-cernovice", "name": "Brno-Černovice", "senateDistrict2026": null, "cityQuarters": ["Černovice"] },
+    { "code": "05", "slug": "brno-chrlice", "name": "Brno-Chrlice", "senateDistrict2026": null, "cityQuarters": ["Chrlice"] },
+    { "code": "06", "slug": "brno-ivanovice", "name": "Brno-Ivanovice", "senateDistrict2026": 60, "cityQuarters": ["Ivanovice"] },
+    { "code": "07", "slug": "brno-jehnice", "name": "Brno-Jehnice", "senateDistrict2026": 60, "cityQuarters": ["Jehnice"] },
+    { "code": "08", "slug": "brno-jih", "name": "Brno-jih", "senateDistrict2026": null, "cityQuarters": ["Horní Heršpice", "Komárov", "Přízřenice"] },
+    { "code": "09", "slug": "brno-jundrov", "name": "Brno-Jundrov", "senateDistrict2026": 60, "cityQuarters": ["Jundrov"] },
+    { "code": "10", "slug": "brno-kninicky", "name": "Brno-Kníničky", "senateDistrict2026": null, "cityQuarters": ["Kníničky"] },
+    { "code": "11", "slug": "brno-kohoutovice", "name": "Brno-Kohoutovice", "senateDistrict2026": null, "cityQuarters": ["Kohoutovice"] },
+    { "code": "12", "slug": "brno-komin", "name": "Brno-Komín", "senateDistrict2026": 60, "cityQuarters": ["Komín"] },
+    { "code": "13", "slug": "brno-kralovo-pole", "name": "Brno-Královo Pole", "senateDistrict2026": 60, "cityQuarters": ["Královo Pole", "Ponava"] },
+    { "code": "14", "slug": "brno-lisen", "name": "Brno-Líšeň", "senateDistrict2026": null, "cityQuarters": ["Líšeň"] },
+    { "code": "15", "slug": "brno-malomerice-a-obrany", "name": "Brno-Maloměřice a Obřany", "senateDistrict2026": null, "cityQuarters": ["Maloměřice", "Obřany"] },
+    { "code": "16", "slug": "brno-medlanky", "name": "Brno-Medlánky", "senateDistrict2026": 60, "cityQuarters": ["Medlánky"] },
+    { "code": "17", "slug": "brno-novy-liskovec", "name": "Brno-Nový Lískovec", "senateDistrict2026": null, "cityQuarters": ["Nový Lískovec"] },
+    { "code": "18", "slug": "brno-oresin", "name": "Brno-Ořešín", "senateDistrict2026": 60, "cityQuarters": ["Ořešín"] },
+    { "code": "19", "slug": "brno-reckovice-a-mokra-hora", "name": "Brno-Řečkovice a Mokrá Hora", "senateDistrict2026": 60, "cityQuarters": ["Řečkovice", "Mokrá Hora"] },
+    { "code": "20", "slug": "brno-sever", "name": "Brno-sever", "senateDistrict2026": 60, "cityQuarters": ["Černá Pole", "Husovice", "Lesná", "Soběšice", "Zábrdovice"] },
+    { "code": "21", "slug": "brno-slatina", "name": "Brno-Slatina", "senateDistrict2026": null, "cityQuarters": ["Slatina"] },
+    { "code": "22", "slug": "brno-stary-liskovec", "name": "Brno-Starý Lískovec", "senateDistrict2026": null, "cityQuarters": ["Starý Lískovec"] },
+    { "code": "23", "slug": "brno-stred", "name": "Brno-střed", "senateDistrict2026": null, "cityQuarters": ["Brno-město", "Černá Pole", "Pisárky", "Staré Brno", "Stránice", "Štýřice", "Trnitá", "Veveří", "Zábrdovice"] },
+    { "code": "24", "slug": "brno-turany", "name": "Brno-Tuřany", "senateDistrict2026": null, "cityQuarters": ["Brněnské Ivanovice", "Dvorska", "Holásky", "Tuřany"] },
+    { "code": "25", "slug": "brno-utechov", "name": "Brno-Útěchov", "senateDistrict2026": 60, "cityQuarters": ["Útěchov"] },
+    { "code": "26", "slug": "brno-vinohrady", "name": "Brno-Vinohrady", "senateDistrict2026": null, "cityQuarters": ["Židenice"] },
+    { "code": "27", "slug": "brno-zabovresky", "name": "Brno-Žabovřesky", "senateDistrict2026": 60, "cityQuarters": ["Žabovřesky"] },
+    { "code": "28", "slug": "brno-zebetin", "name": "Brno-Žebětín", "senateDistrict2026": null, "cityQuarters": ["Žebětín"] },
+    { "code": "29", "slug": "brno-zidenice", "name": "Brno-Židenice", "senateDistrict2026": null, "cityQuarters": ["Zábrdovice", "Židenice"] }
+  ]
+}

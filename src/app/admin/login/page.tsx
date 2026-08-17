@@ -28,7 +28,7 @@ export default async function AdminLoginPage() {
 
         <aside className="panel login-card">
           <h2>Nemáš přístup?</h2>
-          <p>Požádej správce OVK o vytvoření účtu nebo o nové přihlašovací údaje.</p>
+          <p>Požádej správce OVK o vytvoření účtu.</p>
         </aside>
       </section>
     </main>

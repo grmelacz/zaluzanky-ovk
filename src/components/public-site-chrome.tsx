@@ -1,0 +1,12 @@
+import Image from "next/image";
+import Link from "next/link";
+import type { Route } from "next";
+import logo from "../../assets/logo-zaluzanky.svg";
+
+export function PublicSiteHeader() {
+  return <header className="public-header"><Link className="public-logo" href="/" aria-label="OVK 2026 – úvod"><Image alt="Za Lužánky" priority src={logo} /><span>OVK 2026</span></Link><nav aria-label="Hlavní navigace" className="public-nav"><Link href="/#registrace">Registrace</Link><Link href={"/financni-odmena" as Route}>Finanční odměna</Link></nav></header>;
+}
+
+export function PublicSiteFooter() {
+  return <footer className="public-footer"><span>OVK 2026 · Za Lužánky</span><Link href="/admin/login">Přihlášení administrátora</Link></footer>;
+}
