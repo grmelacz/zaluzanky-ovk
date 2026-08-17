@@ -1,6 +1,5 @@
 import "dotenv/config";
 
-import ExcelJS from "exceljs";
 import { expect, test } from "@playwright/test";
 import { bootstrapAdminUser } from "@/server/bootstrap/admin";
 import { getPrismaClient } from "@/server/db/client";
@@ -138,10 +137,10 @@ test("lists, opens, and releases an application", async ({
   await expect(page.getByRole("link", { name: "Otevřít" })).toBeVisible();
   await page.getByRole("link", { name: "Otevřít" }).click();
 
-  // The remote dev server may compile this dynamic route on its first request.
-  // This asserts the user-visible contract without treating that cold compile as
-  // a five-second product-performance requirement.
-  await expect(page.getByText(applicantEmail)).toBeVisible({ timeout: 15_000 });
+  // The detail view intentionally keeps applicant PII encrypted and does not
+  // render it. The detail's actionable contract is the reserved precinct and
+  // its release control.
+  await expect(page.getByRole("heading", { name: "Okrsek 1" })).toBeVisible({ timeout: 15_000 });
   await page.getByLabel("Důvod uvolnění").fill("Uchazečka se omluvila.");
   await page.getByRole("button", { name: "Uvolnit rezervaci" }).click();
   await expect(page.getByText("Aplikace · uvolněná")).toBeVisible();
@@ -154,7 +153,7 @@ test("lists, opens, and releases an application", async ({
   await expect(freeCard.getByText("2", { exact: true })).toBeVisible();
 });
 
-test("downloads authenticated CSV and XLSX exports without putting lookup PII in the URL", async ({
+test("downloads an authenticated encrypted bundle without putting lookup PII in the URL", async ({
   page,
 }) => {
   await page.goto("/admin/login");
@@ -167,26 +166,17 @@ test("downloads authenticated CSV and XLSX exports without putting lookup PII in
   const exportSection = page.getByRole("heading", { name: "Export aplikací" }).locator("..");
   await expect(page).not.toHaveURL(new RegExp(encodeURIComponent(applicantEmail)));
 
-  const [csv] = await Promise.all([
+  const [bundle] = await Promise.all([
     page.waitForEvent("download"),
-    exportSection.getByRole("button", { name: "Stáhnout export" }).click(),
+    exportSection.getByRole("button", { name: "Stáhnout šifrovaný balíček" }).click(),
   ]);
-  expect(csv.suggestedFilename()).toMatch(/^ovk-aplikace-\d{4}-\d{2}-\d{2}\.csv$/);
-  expect((await csv.createReadStream())?.readable).toBe(true);
-  const csvText = await readDownloadText(csv);
-  expect(csvText).toContain(applicantEmail);
-  expect(csvText).not.toContain("emailHash");
-
-  await exportSection.getByLabel("Formát").selectOption("xlsx");
-  const [xlsx] = await Promise.all([
-    page.waitForEvent("download"),
-    exportSection.getByRole("button", { name: "Stáhnout export" }).click(),
-  ]);
-  expect(xlsx.suggestedFilename()).toMatch(/\.xlsx$/);
-  const workbook = new ExcelJS.Workbook();
-  const xlsxBytes = await xlsx.createReadStream().then(readStreamToBuffer);
-  await workbook.xlsx.load(xlsxBytes.buffer as ArrayBuffer);
-  expect(workbook.worksheets[0]?.getCell("T2").value).toBe(applicantEmail);
+  expect(bundle.suggestedFilename()).toMatch(/^ovk-prihlasky-\d{4}-\d{2}-\d{2}\.ovkbundle\.json$/);
+  const bundleText = await readDownloadText(bundle);
+  expect(bundleText).not.toContain(applicantEmail);
+  expect(bundleText).not.toContain("emailHash");
+  const payload = JSON.parse(bundleText) as { recordCount: number; applications: Array<{ jwe: string }> };
+  expect(payload.recordCount).toBe(0);
+  expect(payload.applications).toEqual([]);
 });
 
 test("keeps export controls usable at the supported viewport widths", async ({ page }) => {
@@ -202,9 +192,7 @@ test("keeps export controls usable at the supported viewport widths", async ({ p
     const exportSection = page
       .getByRole("heading", { name: "Export aplikací" })
       .locator("..");
-    await expect(exportSection.getByLabel("E-mail nebo telefon pro přesný export (nepovinné)")).toBeVisible();
-    await expect(exportSection.getByLabel("Formát")).toBeVisible();
-    await expect(exportSection.getByRole("button", { name: "Stáhnout export" })).toBeVisible();
+    await expect(exportSection.getByRole("button", { name: "Stáhnout šifrovaný balíček" })).toBeVisible();
     expect(await page.locator("body").evaluate((body) => body.scrollWidth <= body.clientWidth)).toBe(true);
   }
 });

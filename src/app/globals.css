@@ -477,6 +477,7 @@ textarea {
   width: min(1180px, calc(100vw - 0.75rem));
   margin: 0 auto;
   padding: 1rem 0 4rem;
+  overflow-x: clip;
 }
 
 .dashboard-hero {

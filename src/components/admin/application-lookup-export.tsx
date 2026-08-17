@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useRef, useState } from "react";
+import { FormEvent, useState } from "react";
 import {
   classifyLookupValue,
   normalizeLookupValue,
@@ -25,11 +25,7 @@ export function ApplicationLookupExport({
   cityQuarterId: string | null;
   pollingPlaceId: string | null;
 }) {
-  const exportForm = useRef<HTMLFormElement>(null);
-  const exportLookupKind = useRef<HTMLInputElement>(null);
-  const exportLookupValue = useRef<HTMLInputElement>(null);
   const [lookupValue, setLookupValue] = useState("");
-  const [format, setFormat] = useState<"csv" | "xlsx">("csv");
   const [items, setItems] = useState<LookupItem[] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -67,21 +63,6 @@ export function ApplicationLookupExport({
     }
   }
 
-  async function submitExport(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setMessage(null);
-    try {
-      const lookup = await prepareLookup();
-      // Native submit intentionally bypasses this handler. Set the two opaque
-      // inputs directly so React batching cannot submit stale state.
-      if (exportLookupKind.current) exportLookupKind.current.value = lookup.kind ?? "";
-      if (exportLookupValue.current) exportLookupValue.current.value = lookup.value ?? "";
-      exportForm.current?.submit();
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Export se nepodařilo připravit.");
-    }
-  }
-
   return <>
     <section className="panel dashboard-card section">
       <h2>Přesné vyhledání</h2>
@@ -98,24 +79,9 @@ export function ApplicationLookupExport({
     </section>
     <section className="panel dashboard-card section">
       <h2>Export aplikací</h2>
-      <p>Export obsahuje všechny záznamy odpovídající filtru, ne pouze aktuální stránku.</p>
-      <form ref={exportForm} action="/api/admin/applications/export" className="admin-filter-grid" method="post" onSubmit={submitExport}>
-        <input name="status" type="hidden" value={status === "ALL" ? "ACTIVE" : status} />
-        {cityQuarterId ? <input name="cityQuarterId" type="hidden" value={cityQuarterId} /> : null}
-        {pollingPlaceId ? <input name="pollingPlaceId" type="hidden" value={pollingPlaceId} /> : null}
-        <input ref={exportLookupKind} name="lookupKind" type="hidden" defaultValue="" />
-        <input ref={exportLookupValue} name="lookupValue" type="hidden" defaultValue="" />
-        <label>
-          E-mail nebo telefon pro přesný export (nepovinné)
-          <input value={lookupValue} onChange={(event) => setLookupValue(event.target.value)} autoComplete="off" type="search" />
-        </label>
-        <label>
-          Formát
-          <select value={format} onChange={(event) => setFormat(event.target.value as "csv" | "xlsx")} name="format">
-            <option value="csv">CSV</option><option value="xlsx">XLSX</option>
-          </select>
-        </label>
-        <button className="cta" type="submit">Stáhnout export</button>
+      <p>Stáhne šifrovaný balíček aktivních přihlášek pro otevření v offline nástroji. Export neobsahuje čitelné osobní údaje.</p>
+      <form action="/api/admin/applications/export" className="admin-filter-grid" method="post">
+        <button className="cta" type="submit">Stáhnout šifrovaný balíček</button>
       </form>
     </section>
   </>;

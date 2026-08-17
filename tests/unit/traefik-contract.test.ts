@@ -19,6 +19,7 @@ describe("Phase 10 Traefik contract", () => {
     expect(compose).not.toContain("docker.sock");
     expect(staticConfig).toContain("directory: /etc/traefik/dynamic");
     expect(staticConfig).toContain('address: "127.0.0.1:8082"');
+    expect(staticConfig).toContain("ClientUsername: drop");
   });
 
   it("keeps development auth on every development rate-limit router only", async () => {
@@ -32,6 +33,15 @@ describe("Phase 10 Traefik contract", () => {
     expect(productionRouterBlocks).not.toHaveLength(0);
     for (const block of productionRouterBlocks) {
       expect(block).not.toContain("ovk-dev-basic-auth");
+    }
+  });
+
+  it("routes every sensitive endpoint through an independent limiter on both hosts", async () => {
+    const dynamic = await read("docs/traefik.dynamic.example.yml");
+    const routers = ["admin-login", "admin-create", "export", "exact-lookup", "public-registration", "import"];
+    for (const router of routers) {
+      expect(dynamic).toMatch(new RegExp(`ovk-dev-${router}:[\\s\\S]*?middlewares: \\[ovk-dev-basic-auth, ovk-dev-${router}-ratelimit\\]`));
+      expect(dynamic).toMatch(new RegExp(`ovk-prod-${router}:[\\s\\S]*?middlewares: \\[ovk-prod-${router}-ratelimit\\]`));
     }
   });
 });
