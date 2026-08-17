@@ -7,6 +7,10 @@ import { createLookupHash } from "@/lib/crypto/lookups";
 import { createLookupV2Hash } from "@/server/crypto/lookup-hash";
 import { parseApplicantJweProtectedHeader } from "@/server/crypto/applicant-jwe";
 import { getPrismaClient } from "@/server/db/client";
+import {
+  EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION,
+  publicRegistrationOutboxPayloadSchema,
+} from "@/server/email/outbox-payload";
 import { getPublicRegistrationReadModel } from "@/server/public-registration/availability";
 import {
   createRecaptchaTestOverrideHeaders,
@@ -210,14 +214,28 @@ describe("POST /api/public/applications", () => {
       "public-registration-confirmation",
     ]);
 
-    const confirmationRow = outboxRows.find(
-      (row) => row.templateKey === "public-registration-confirmation",
+    const outboxPayloads = outboxRows.map((row) =>
+      publicRegistrationOutboxPayloadSchema.parse(row.payloadJson),
     );
-    if (!confirmationRow) {
+    expect(outboxPayloads).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: "public-registration-confirmation",
+          schemaVersion: EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION,
+        }),
+        expect.objectContaining({
+          kind: "public-registration-admin-notification",
+          schemaVersion: EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION,
+        }),
+      ]),
+    );
+
+    const confirmationPayload = outboxPayloads.find(
+      (payload) => payload.kind === "public-registration-confirmation",
+    );
+    if (!confirmationPayload) {
       throw new Error("Confirmation outbox row missing.");
     }
-
-    const confirmationPayload = confirmationRow.payloadJson as { kind: string };
 
     expect(confirmationPayload.kind).toBe("public-registration-confirmation");
 

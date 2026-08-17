@@ -21,6 +21,7 @@ import { getCurrentPublicElection } from "@/server/public-registration/availabil
 import { getMunicipalPartForPrecinctNumber } from "@/lib/brno-municipal-parts";
 import { encryptApplicantPayload } from "@/server/crypto/applicant-jwe";
 import {
+  EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION,
   PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
   PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
 } from "@/server/email/outbox-payload";
@@ -311,7 +312,7 @@ export async function submitPublicApplication(
           applicationId: application.id,
           templateKey: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
           payloadJson: {
-              schemaVersion: 2,
+              schemaVersion: EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION,
               kind: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
               to: normalizedEmail,
               location: locationSnapshot,
@@ -324,7 +325,7 @@ export async function submitPublicApplication(
           applicationId: application.id,
           templateKey: PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
           payloadJson: {
-              schemaVersion: 2,
+              schemaVersion: EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION,
               kind: PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
               location: locationSnapshot,
             },

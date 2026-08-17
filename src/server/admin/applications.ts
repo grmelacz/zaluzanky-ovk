@@ -13,6 +13,7 @@ import { getServerEnv, type ServerEnv } from "@/server/config/env";
 import { getCurrentPublicElection } from "@/server/public-registration/availability";
 import {
   ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
+  EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION,
 } from "@/server/email/outbox-payload";
 
 type AdminApplicationPrisma = PrismaClient;
@@ -409,7 +410,7 @@ export async function releaseAdminApplication(
         applicationId: parsed.data.applicationId,
         templateKey: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
         payloadJson: {
-            schemaVersion: 3,
+            schemaVersion: EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION,
             kind: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
             location: {
               municipalPartName: municipalPartForPrecinct(releasedApplication.precinct)?.name ?? "—",
