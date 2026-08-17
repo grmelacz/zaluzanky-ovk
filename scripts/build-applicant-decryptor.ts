@@ -1,11 +1,10 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 const root = "tools/applicant-decryptor/dist";
 const indexPath = join(root, "index.html");
 const outputPath = join(root, "ovk-applicant-decryptor.html");
-const manifestPath = join(root, "ovk-applicant-decryptor.sha256");
 
 async function main() {
   const index = await readFile(indexPath, "utf8");
@@ -28,7 +27,16 @@ async function main() {
   }
   await mkdir(dirname(outputPath), { recursive: true });
   await writeFile(outputPath, html, { encoding: "utf8", mode: 0o644 });
-  await writeFile(manifestPath, `${createHash("sha256").update(html).digest("hex")}  ovk-applicant-decryptor.html\n`, { encoding: "utf8", mode: 0o644 });
+  await Promise.all([
+    rm(indexPath, { force: true }),
+    rm(join(root, "assets"), { force: true, recursive: true }),
+    rm(join(root, "ovk-applicant-decryptor.sha256"), { force: true }),
+  ]);
+
+  const outputs = await readdir(root);
+  if (outputs.length !== 1 || outputs[0] !== "ovk-applicant-decryptor.html") {
+    throw new Error("Decryptor build must leave exactly one distributable HTML file.");
+  }
 }
 
 void main().catch((error: unknown) => { console.error(error); process.exitCode = 1; });

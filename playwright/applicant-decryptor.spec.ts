@@ -1,11 +1,12 @@
 import { createHmac } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import ExcelJS from "exceljs";
 import { expect, test, type Page } from "@playwright/test";
 import { encryptApplicantPayload } from "@/server/crypto/applicant-jwe";
 import { encryptApplicantPrivateJwk, generateApplicantKeyMaterial } from "@/server/crypto/applicant-keygen";
 
 const artifact = `file://${process.cwd()}/tools/applicant-decryptor/dist/ovk-applicant-decryptor.html`;
+const artifactDirectory = `${process.cwd()}/tools/applicant-decryptor/dist`;
 const passphrase = "synthetic test passphrase";
 
 type RecordBundle = {
@@ -66,6 +67,10 @@ test("offline decryptor renders from a self-contained artifact without network r
   await expect(page.locator("#private-key")).toBeVisible();
   await expect(page.locator("#passphrase")).toBeVisible();
   expect(requests.filter((url) => !url.startsWith("file://"))).toEqual([]);
+});
+
+test("build leaves only the single distributable HTML file", async () => {
+  await expect(readdir(artifactDirectory)).resolves.toEqual(["ovk-applicant-decryptor.html"]);
 });
 
 test("decrypts a valid bundle locally and formula-neutralizes applicant cells", async ({ page }) => {
