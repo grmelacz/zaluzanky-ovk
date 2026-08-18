@@ -104,7 +104,7 @@ test("public landing page renders the focused election panel and registration fo
   await expect(pollingPlaceSelect).toBeDisabled();
   await expect(precinctSelect).toHaveValue("");
   await expect(precinctSelect).toBeDisabled();
-  await expect(page.getByText("Ve zvýrazněných městských částech Brna kandidujeme nebo podporujeme místní nezávislou kandidátku.")).toBeVisible();
+  await expect(page.getByText("V městských částech označených ★ kandidujeme nebo podporujeme místní nezávislou kandidátku.")).toBeVisible();
   await expect(page.getByRole("link", { name: "zásady zpracování osobních údajů" })).toBeVisible();
 
   await addressInput.fill("Stránského 14");

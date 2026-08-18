@@ -14,6 +14,6 @@ describe("2026 election information", () => {
     expect(brnoMunicipalPartMetadata.municipalParts).toHaveLength(29);
     expect(senateDistrict60MunicipalParts().every((part) => part.senateDistrict2026 === 60)).toBe(true);
     expect(["Brno-střed", "Brno-Královo Pole", "Brno-Žabovřesky", "Brno-Starý Lískovec", "Brno-Řečkovice a Mokrá Hora"].every((name) => isHighlightedMunicipalPart(brnoMunicipalPartMetadata.municipalParts.find((part) => part.name === name)!.code))).toBe(true);
-    expect(HIGHLIGHTED_MUNICIPAL_PART_NOTE).toBe("Ve zvýrazněných městských částech Brna kandidujeme nebo podporujeme místní nezávislou kandidátku.");
+    expect(HIGHLIGHTED_MUNICIPAL_PART_NOTE).toBe("V městských částech označených ★ kandidujeme nebo podporujeme místní nezávislou kandidátku.");
   });
 });

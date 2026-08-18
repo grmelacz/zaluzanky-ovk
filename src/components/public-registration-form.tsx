@@ -443,8 +443,8 @@ export function PublicRegistrationForm({
                 ) : null}
               </label>
 
-              <label className="field field-wide">
-                <span>Adresa pobytu</span>
+              <label className="field form-address-field">
+                <span>Trvalé bydliště (dle dokladů)</span>
                 <div className="address-suggester">
                   <div className="address-input-wrap">
                     <input
@@ -525,7 +525,7 @@ export function PublicRegistrationForm({
                 ) : null}
               </label>
 
-              <label className="field field-wide">
+              <label className="field form-phone-field">
                 <span>Telefon</span>
                 <div className="phone-grid">
                   <select
@@ -566,7 +566,7 @@ export function PublicRegistrationForm({
                 ) : null}
               </label>
 
-              <label className="field">
+              <label className="field municipal-part-field">
                 <span>Městská část</span>
                 <select
                   aria-label="Městská část"
@@ -582,7 +582,7 @@ export function PublicRegistrationForm({
                 <small className="field-support">{HIGHLIGHTED_MUNICIPAL_PART_NOTE}</small>
               </label>
 
-              <label className="field">
+              <label className="field polling-place-field">
                 <span>Volební místo</span>
                 <select
                   data-invalid={showFieldError("pollingPlaceId") ? "true" : "false"}
@@ -607,7 +607,7 @@ export function PublicRegistrationForm({
                 ) : null}
               </label>
 
-              <label className="field">
+              <label className="field precinct-field">
                 <span>Volební okrsek</span>
                 <select
                   data-invalid={showFieldError("precinctId") ? "true" : "false"}

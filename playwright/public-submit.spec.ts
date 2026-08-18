@@ -174,7 +174,7 @@ async function fillPublicRegistrationForm(
   await page.getByLabel("Příjmení").fill("Nováková");
   await page.getByLabel("Datum narození").fill("9. 10. 2008");
   await page.getByLabel("E-mail").fill(email);
-  await page.getByLabel("Adresa pobytu").fill("Brno, Janáčkovo náměstí 1");
+  await page.getByLabel("Trvalé bydliště (dle dokladů)").fill("Brno, Janáčkovo náměstí 1");
   await page.getByLabel("Telefonní číslo").fill(phoneNationalNumber);
   await page.locator('input[name="gdprConsent"]').check();
 }

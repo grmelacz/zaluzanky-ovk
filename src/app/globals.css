@@ -553,6 +553,27 @@ textarea {
   grid-column: 1 / -1;
 }
 
+@media (min-width: 961px) {
+  .field-grid {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+
+  .field-grid > .field {
+    grid-column: span 5;
+  }
+
+  .field-grid > .form-address-field,
+  .field-grid > .form-phone-field {
+    grid-column: span 5;
+  }
+
+  .field-grid > .municipal-part-field { grid-column: span 3; }
+  .field-grid > .polling-place-field { grid-column: span 5; }
+  .field-grid > .precinct-field { grid-column: span 2; }
+  .field-grid > .field-switch,
+  .field-grid > .field-captcha { grid-column: 1 / -1; }
+}
+
 .field-grid label,
 .field {
   display: grid;
@@ -754,6 +775,7 @@ textarea {
 }
 
 .field-switch .field-error { grid-column: 1 / -1; }
+.field-switch label { display: block; grid-template-rows: none; line-height: 1.5; }
 .privacy-link { color: var(--accent); text-decoration: underline; text-underline-offset: 0.14em; }
 .privacy-link:hover { color: var(--accent-strong); }
 
@@ -773,13 +795,15 @@ textarea {
   display: grid;
   gap: 0.65rem;
   min-width: 0;
-  overflow-x: auto;
+  overflow: hidden;
 }
 
 .recaptcha-frame {
-  min-height: 78px;
+  min-height: 140px;
   min-width: 0;
 }
+
+.recaptcha-frame iframe { display: block; max-width: 100%; }
 
 .form-actions {
   display: grid;
@@ -995,7 +1019,7 @@ textarea {
 .municipal-part-list ul, .practical-rules ul, .sources ul { margin: 0; padding-left: 1.2rem; }
 .municipal-part-list li { margin: 0.55rem 0; }
 .municipal-part-list li span { display: block; color: var(--muted); font-size: 0.9rem; margin-top: 0.15rem; }
-.highlighted-municipal-part .campaign-star { color: var(--danger); }
+.municipal-part-list .campaign-star { color: var(--danger); display: inline; margin: 0; }
 .campaign-note { margin: 1rem 0 0; color: var(--muted); line-height: 1.6; }
 .practical-rules li, .sources li { margin: 0.6rem 0; line-height: 1.6; }
 .sources a { color: var(--accent); text-decoration: underline; }
