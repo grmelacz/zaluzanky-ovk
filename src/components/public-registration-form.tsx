@@ -20,6 +20,8 @@ import {
   resetEnterpriseRecaptchaToken,
   requestEnterpriseRecaptchaToken,
 } from "@/components/recaptcha-enterprise";
+import { HIGHLIGHTED_MUNICIPAL_PART_NOTE, isHighlightedMunicipalPart } from "@/lib/election-2026";
+import Link from "next/link";
 
 interface PublicRegistrationFormProps {
   electionName: string;
@@ -346,7 +348,7 @@ export function PublicRegistrationForm({
             <p>{submitNotice ?? "Registrace byla přijata. Brzy pošleme potvrzení."}</p>
             {acceptedSubmission.applicationId ? (
               <p>
-                Evidenční ID: <code>{acceptedSubmission.applicationId}</code>
+                Číslo přihlášky: <code>{acceptedSubmission.applicationId}</code>
               </p>
             ) : null}
           </div>
@@ -574,9 +576,10 @@ export function PublicRegistrationForm({
                 >
                   <option value="">Vyber městskou část</option>
                   {municipalParts.map((part) => (
-                    <option key={part.code} value={part.code}>{part.name}</option>
+                    <option key={part.code} value={part.code}>{isHighlightedMunicipalPart(part.code) ? `★ ${part.name}` : part.name}</option>
                   ))}
                 </select>
+                <small className="field-support">{HIGHLIGHTED_MUNICIPAL_PART_NOTE}</small>
               </label>
 
               <label className="field">
@@ -632,8 +635,10 @@ export function PublicRegistrationForm({
                 ) : null}
               </label>
 
-              <label className="field field-switch">
+              <div className="field field-switch">
                 <input
+                  id="gdpr-consent"
+                  aria-describedby={showFieldError("gdprConsent") ? "gdpr-consent-error" : undefined}
                   data-invalid={showFieldError("gdprConsent") ? "true" : "false"}
                   name="gdprConsent"
                   required
@@ -642,15 +647,13 @@ export function PublicRegistrationForm({
                   onBlur={() => markTouched("gdprConsent")}
                   onChange={(event) => updateField("gdprConsent", event.currentTarget.checked)}
                 />
-                <span>
-                  Souhlasím se zpracováním údajů pro účely registrace a chápu, že formulář pracuje s citlivými osobními údaji.
-                </span>
+                <label htmlFor="gdpr-consent">Beru na vědomí <Link className="privacy-link" href="/ochrana-osobnich-udaju">zásady zpracování osobních údajů</Link></label>
                 {showFieldError("gdprConsent") ? (
-                  <p className="field-error" role="alert">
+                  <p className="field-error" id="gdpr-consent-error" role="alert">
                     {showFieldError("gdprConsent")}
                   </p>
                 ) : null}
-              </label>
+              </div>
 
               <div className="field field-captcha">
                 <RecaptchaEnterpriseScript siteKey={recaptchaSiteKey} />
@@ -673,50 +676,6 @@ export function PublicRegistrationForm({
         )}
       </article>
 
-      <aside className="panel registration-summary-card">
-        <span className="dashboard-label">Živý přehled</span>
-        <h3>Vybraný okrsek</h3>
-
-        {selectedPrecinct ? (
-          <dl className="summary-list">
-            <div>
-              <dt>Volební místo</dt>
-              <dd>{selectedPollingPlace?.name ?? "Bez názvu"}</dd>
-            </div>
-            <div>
-              <dt>Volební okrsek</dt>
-              <dd data-testid="selected-precinct-number">{selectedPrecinct.precinctNumber}</dd>
-            </div>
-            <div>
-              <dt>Adresa</dt>
-              <dd data-testid="selected-precinct-address">{selectedPollingPlace?.address ?? "—"}</dd>
-            </div>
-          </dl>
-        ) : (
-          <p className="meta-note">
-            {municipalParts.length === 0
-              ? "V tuto chvíli nejsou volné žádné okrsky."
-              : "Vyber volební místo a potom volný okrsek."}
-          </p>
-        )}
-
-        <div className="summary-stack">
-          <div className="summary-chip">
-            <strong>{electionYear}</strong>
-            <span>{electionName}</span>
-          </div>
-          <div className="summary-chip">
-            <strong>{municipalParts.length}</strong>
-            <span>městských částí s volným okrskem</span>
-          </div>
-          <div className="summary-chip">
-            <strong>{precinctOptions.length}</strong>
-            <span>volných okrsků ve volebním místě</span>
-          </div>
-        </div>
-
-        <p className="meta-note">Volné okrsky se mohou změnit, dokud přihlášku neodešleš.</p>
-      </aside>
     </section>
   );
 }

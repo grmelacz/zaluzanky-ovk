@@ -312,8 +312,9 @@ export async function submitPublicApplication(
           applicationId: application.id,
           templateKey: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
           payloadJson: {
-              schemaVersion: EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION,
-              kind: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
+            schemaVersion: EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION,
+            kind: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
+            applicationId: application.id,
               to: normalizedEmail,
               location: locationSnapshot,
             },
@@ -325,8 +326,9 @@ export async function submitPublicApplication(
           applicationId: application.id,
           templateKey: PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
           payloadJson: {
-              schemaVersion: EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION,
-              kind: PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
+            schemaVersion: EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION,
+            kind: PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
+            applicationId: application.id,
               location: locationSnapshot,
             },
         },

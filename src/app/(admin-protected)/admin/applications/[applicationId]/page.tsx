@@ -4,17 +4,10 @@ import { ReleaseApplicationForm } from "@/components/admin/release-application-f
 import { releaseApplicationAction } from "@/server/admin/actions";
 import { getAdminApplicationDetail } from "@/server/admin/applications";
 import { getActiveAdminSession } from "@/server/auth/active-admin";
+import { LocalizedTime } from "@/components/localized-time";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
-
-function formatDate(value: Date | null): string {
-  if (!value) return "—";
-  return new Intl.DateTimeFormat("cs-CZ", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(value);
-}
 
 export default async function AdminApplicationDetailPage({
   params,
@@ -55,8 +48,12 @@ export default async function AdminApplicationDetailPage({
           <span className="dashboard-label">Rezervace</span>
           <dl className="detail-list">
             <div>
+              <dt>Číslo přihlášky</dt>
+              <dd>{application.id}</dd>
+            </div>
+            <div>
               <dt>Vytvořeno</dt>
-              <dd>{formatDate(application.createdAt)}</dd>
+              <dd><LocalizedTime iso={application.createdAt.toISOString()} /></dd>
             </div>
             <div>
               <dt>Městská část</dt>
@@ -71,7 +68,7 @@ export default async function AdminApplicationDetailPage({
             </div>
             <div>
               <dt>Uvolněno</dt>
-              <dd>{formatDate(application.releasedAt)}</dd>
+              <dd><LocalizedTime iso={application.releasedAt?.toISOString() ?? null} /></dd>
             </div>
             {application.releaseReason ? (
               <div>

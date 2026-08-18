@@ -38,4 +38,14 @@ describe("anonymous email templates", () => {
     expect(message.to).toBe("eva@example.com");
     expect(message.text).not.toContain("eva@example.com");
   });
+
+  it.each<EmailOutboxPayload>([
+    { schemaVersion: 4, kind: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY, applicationId: "cmf9amrmw000008l4d4u6xqkq", to: "eva@example.com", location },
+    { schemaVersion: 4, kind: PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY, applicationId: "cmf9amrmw000008l4d4u6xqkq", location },
+    { schemaVersion: 4, kind: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY, applicationId: "cmf9amrmw000008l4d4u6xqkq", location },
+  ])("renders the immutable application ID for new $kind payloads", (payload) => {
+    const message = renderOutboxEmail("cmoutbox", payload, env);
+    expect(message.text).toContain("Číslo přihlášky: cmf9amrmw000008l4d4u6xqkq");
+    expect(message.html).toContain("cmf9amrmw000008l4d4u6xqkq");
+  });
 });

@@ -169,7 +169,7 @@ afterAll(async () => {
 
 describe("admin applications workflow", () => {
   it("lists metadata only, finds historical exact matches, isolates elections, and pages by opaque cursor", async () => {
-    await createApplication({
+    const activeApplication = await createApplication({
       email: "shared@example.com",
       phone: "+420777111111",
       status: "RELEASED",
@@ -221,6 +221,12 @@ describe("admin applications workflow", () => {
       "RELEASED",
     ]);
     expect(JSON.stringify(lookup.items)).not.toContain("shared@example.com");
+    const exactId = await listAdminApplications(
+      { applicationId: activeApplication.id, status: "RELEASED", pollingPlaceId },
+      { prisma, env },
+    );
+    expect(exactId.items.map((item) => item.id)).toEqual([activeApplication.id]);
+    expect((await listAdminApplications({ applicationId: "invalid" }, { prisma, env })).lookupError).toBe("Neplatný filtr aplikací.");
     const municipalPartFiltered = await listAdminApplications(
       { municipalPartCode: "26" },
       { prisma, env },
@@ -300,9 +306,10 @@ describe("admin applications workflow", () => {
       releaseOutboxRows[0]!.payloadJson,
     );
     expect(releasePayload).toEqual({
-      schemaVersion: 3,
+      schemaVersion: 4,
       kind: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
-      location: { municipalPartName: "—", precinctNumber: "1", pollingPlaceName: "ZŠ", pollingPlaceAddress: "Park 1" },
+      applicationId: application.id,
+      location: { municipalPartName: "Brno-Vinohrady", precinctNumber: "1", pollingPlaceName: "ZŠ", pollingPlaceAddress: "Park 1" },
     });
     expect(JSON.stringify(releasePayload)).not.toContain("Vyřešeno po domluvě.");
     expect(JSON.stringify(releasePayload)).not.toContain("release@example.com");

@@ -96,9 +96,11 @@ test("decrypts a valid bundle locally and formula-neutralizes applicant cells", 
   const xlsxBytes = Buffer.from(await readFile(downloadedPath!)) as unknown as Buffer;
   await workbook.xlsx.load(xlsxBytes as never);
   const sheet = workbook.getWorksheet("Přihlášky");
-  expect(sheet?.getRow(1).values).toEqual([, "ID přihlášky", "Datum a čas registrace", "Jméno", "Příjmení", "Datum narození", "Adresa pobytu", "Telefon", "E-mail", "Číslo okrsku", "Volební místo", "Adresa volebního místa", "Městská část"]);
-  expect(sheet?.getCell("C2").value).toBe("'=Formula");
-  expect(sheet?.getCell("F2").value).toBe("'-Dangerous 1");
+  expect(sheet?.getRow(1).values).toEqual([, "Číslo okrsku", "Jméno", "Příjmení", "Datum narození", "Adresa – trvalé bydliště", "Adresa – doručovací", "Telefon", "E-mail", "ID přihlášky", "Datum a čas registrace", "Volební místo", "Adresa volebního místa", "Městská část"]);
+  expect(sheet?.getCell("B2").value).toBe("'=Formula");
+  expect(sheet?.getCell("D2").value).toBe("02.01.1990");
+  expect(sheet?.getCell("E2").value).toBe("'-Dangerous 1");
+  expect(sheet?.getCell("F2").value).toBe("");
   await expect(page.locator("#status")).toContainText("XLSX byl vytvořen");
 });
 

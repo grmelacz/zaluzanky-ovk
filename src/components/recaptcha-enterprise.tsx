@@ -26,7 +26,9 @@ export function RecaptchaEnterpriseScript({
   onReady,
 }: RecaptchaEnterpriseScriptProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const widgetHostRef = useRef<HTMLDivElement | null>(null);
   const widgetRenderedRef = useRef(false);
+  const widgetIdRef = useRef<number | null>(null);
 
   useEffect(() => {
     window.ovkOnEnterpriseRecaptchaSolved = (token: string) => {
@@ -47,7 +49,13 @@ export function RecaptchaEnterpriseScript({
         return;
       }
 
-      const widgetId = enterprise.render(container, {
+      // Google permanently marks the exact element passed to render(). App
+      // Router/Strict Mode can remount a form while retaining that element, so
+      // always give each mounted form a fresh child host.
+      const widgetHost = document.createElement("div");
+      container.replaceChildren(widgetHost);
+
+      const widgetId = enterprise.render(widgetHost, {
         sitekey: siteKey,
         action,
         callback: window.ovkOnEnterpriseRecaptchaSolved,
@@ -55,6 +63,8 @@ export function RecaptchaEnterpriseScript({
       });
 
       widgetRenderedRef.current = true;
+      widgetHostRef.current = widgetHost;
+      widgetIdRef.current = widgetId;
       window.__ovkEnterpriseWidgetId = widgetId;
       window.ovkEnterpriseWidgetId = widgetId;
       onReady?.();
@@ -64,17 +74,29 @@ export function RecaptchaEnterpriseScript({
     renderWidget();
 
     return () => {
-      delete window.ovkOnEnterpriseRecaptchaLoad;
-      delete window.ovkOnEnterpriseRecaptchaSolved;
-      delete window.ovkOnEnterpriseRecaptchaExpired;
+      const widgetId = widgetIdRef.current;
+      if (widgetId !== null) {
+        try { window.grecaptcha?.enterprise?.reset?.(widgetId); } catch { /* Google may already have disposed it. */ }
+      }
+      if (window.__ovkEnterpriseWidgetId === widgetId) {
+        window.__ovkEnterpriseWidgetId = null;
+        window.ovkEnterpriseWidgetId = null;
+      }
+      // Keep global callbacks registered: a cached Enterprise script may invoke
+      // its onload callback after a React development remount.
       widgetRenderedRef.current = false;
-      resetEnterpriseRecaptchaToken();
+      widgetIdRef.current = null;
+      widgetHostRef.current?.remove();
+      widgetHostRef.current = null;
+      window.__ovkEnterpriseToken = "";
+      window.ovkEnterpriseToken = "";
     };
   }, [action, onReady, siteKey]);
 
   return (
     <div className="recaptcha-block">
       <Script
+        id="ovk-enterprise-recaptcha"
         src="https://www.google.com/recaptcha/enterprise.js?onload=ovkOnEnterpriseRecaptchaLoad&render=explicit&hl=cs"
         strategy="afterInteractive"
       />

@@ -11,6 +11,10 @@ export const adminApplicationStatusSchema = z.enum([
 ]);
 
 export const adminApplicationFilterShape = {
+  applicationId: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().cuid().optional(),
+  ),
   status: adminApplicationStatusSchema.optional(),
   pollingPlaceId: z.preprocess(
     (value) => (value === "" ? undefined : value),

@@ -36,6 +36,14 @@ function locationHtml(location: EmailLocationSnapshot): string {
   return `<ul><li>Městská část: ${escapeHtml(location.municipalPartName)}</li><li>Volební okrsek: ${escapeHtml(location.precinctNumber)}</li><li>Volební místo: ${escapeHtml(location.pollingPlaceName)}, ${escapeHtml(location.pollingPlaceAddress)}</li></ul>`;
 }
 
+function applicationIdLines(applicationId: string | undefined): string[] {
+  return applicationId ? [`Číslo přihlášky: ${applicationId}`] : [];
+}
+
+function applicationIdHtml(applicationId: string | undefined): string {
+  return applicationId ? `<p>Číslo přihlášky: <code>${escapeHtml(applicationId)}</code></p>` : "";
+}
+
 export function renderOutboxEmail(
   outboxId: string,
   payload: EmailOutboxPayload,
@@ -57,13 +65,14 @@ export function renderOutboxEmail(
           "Dobrý den,",
           "",
           "potvrzujeme přijetí Vaší registrace do okrskové volební komise.",
+          ...applicationIdLines(payload.applicationId),
           ...locationLines(payload.location),
           "",
           "Další informace k účasti Vám zašleme e-mailem před volbami.",
           "Děkujeme, že pomáháte chránit demokracii.",
           "Systém OVK Za Lužánky",
         ].join("\n"),
-        html: `<p>Dobrý den,</p><p>potvrzujeme přijetí Vaší registrace do okrskové volební komise.</p>${locationHtml(payload.location)}<p>Další informace k účasti Vám zašleme e-mailem před volbami.</p><p>Děkujeme, že pomáháte chránit demokracii.<br>Systém OVK Za Lužánky</p>`,
+        html: `<p>Dobrý den,</p><p>potvrzujeme přijetí Vaší registrace do okrskové volební komise.</p>${applicationIdHtml(payload.applicationId)}${locationHtml(payload.location)}<p>Další informace k účasti Vám zašleme e-mailem před volbami.</p><p>Děkujeme, že pomáháte chránit demokracii.<br>Systém OVK Za Lužánky</p>`,
       };
     case PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY:
       return {
@@ -73,11 +82,12 @@ export function renderOutboxEmail(
         text: [
           "Došlo k nové OVK registraci.",
           "",
+          ...applicationIdLines(payload.applicationId),
           ...locationLines(payload.location),
           "",
           "Systém OVK Za Lužánky",
         ].join("\n"),
-        html: `<p>Došlo k nové OVK registraci.</p>${locationHtml(payload.location)}<p>Systém OVK Za Lužánky</p>`,
+        html: `<p>Došlo k nové OVK registraci.</p>${applicationIdHtml(payload.applicationId)}${locationHtml(payload.location)}<p>Systém OVK Za Lužánky</p>`,
       };
     case ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY:
       return {
@@ -87,11 +97,12 @@ export function renderOutboxEmail(
         text: [
           "Registrace byla uvolněna.",
           "",
+          ...applicationIdLines(payload.applicationId),
           ...locationLines(payload.location),
           "",
           "Systém OVK Za Lužánky",
         ].join("\n"),
-        html: `<p>Registrace byla uvolněna.</p>${locationHtml(payload.location)}<p>Systém OVK Za Lužánky</p>`,
+        html: `<p>Registrace byla uvolněna.</p>${applicationIdHtml(payload.applicationId)}${locationHtml(payload.location)}<p>Systém OVK Za Lužánky</p>`,
       };
   }
 }

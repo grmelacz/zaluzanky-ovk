@@ -1,7 +1,6 @@
-import Link from "next/link";
-import type { Route } from "next";
 import { PublicRegistrationForm } from "@/components/public-registration-form";
 import { PublicSiteFooter, PublicSiteHeader } from "@/components/public-site-chrome";
+import { ELECTION_2026_FACTS } from "@/lib/election-2026";
 import { getServerEnv } from "@/server/config/env";
 import { getPublicRegistrationReadModel } from "@/server/public-registration/availability";
 
@@ -11,41 +10,14 @@ export const revalidate = 0;
 export default async function HomePage() {
   const env = getServerEnv();
   const readModel = await getPublicRegistrationReadModel();
-  const availablePrecinctCount = readModel.municipalParts.reduce((sum, part) => sum + part.pollingPlaces.reduce((placeSum, place) => placeSum + place.availablePrecinctCount, 0), 0);
-  const availablePollingPlaceCount = new Set(readModel.municipalParts.flatMap((part) => part.pollingPlaces.map((place) => place.id))).size;
-
   return (
     <main className="registration-shell">
       <PublicSiteHeader />
-
-      <section className="registration-hero">
-        <article className="panel hero-copy">
-          <span className="eyebrow">Komunální volby 2026</span>
-          <h1>Přidej se do okrskové volební komise.</h1>
-          <p>Vyber městskou část, volební místo a okrsek. Potom vyplň údaje a odešli přihlášku.</p>
-          <div className="hero-actions">
-            <Link className="ghost-button" href={"/financni-odmena" as Route}>Zjistit výši odměny</Link>
-          </div>
-        </article>
-
-        <aside className="panel hero-side">
-          <div className="meta-strip">
-            <div className="meta-pill">
-              <strong>{availablePollingPlaceCount}</strong>
-              <span>volebních míst</span>
-            </div>
-            <div className="meta-pill">
-              <strong>{availablePrecinctCount}</strong>
-              <span>volných okrsků</span>
-            </div>
-            <div className="meta-pill">
-              <strong>{readModel.election?.year ?? "?"}</strong>
-              <span>{readModel.election?.name ?? "Bez volebního cyklu"}</span>
-            </div>
-          </div>
-
-          <p className="meta-note">Přihlášku dokonči co nejdřív; volné okrsky se mohou mezitím obsadit.</p>
-        </aside>
+      <section className="panel election-time-panel" aria-labelledby="election-times-heading">
+        <span className="eyebrow">Komunální volby 2026 · Brno-město</span>
+        <h1 id="election-times-heading">Datum a čas komunálních voleb</h1>
+        <p><strong>Pátek 9. října 2026, {ELECTION_2026_FACTS.fridayHours}</strong><br /><strong>Sobota 10. října 2026, {ELECTION_2026_FACTS.saturdayHours}</strong></p>
+        <p>Ve všech brněnských okrscích probíhají komunální volby. Okrsky ve volebním obvodu č. 60 Brno-město zároveň zajišťují první kolo senátních voleb. Pokud bude druhé kolo potřeba, koná se v pátek 16. října a sobotu 17. října ve stejných časech.</p>
       </section>
 
       <div id="registrace" />
@@ -64,24 +36,6 @@ export default async function HomePage() {
         </section>
       )}
 
-      <section className="section" id="dostupnost">
-        <h2>Dostupnost okrsků</h2>
-        <p>Aktuální přehled volných volebních míst a okrsků.</p>
-        <div className="kpi-grid">
-          <article className="panel kpi-card">
-            <span>Volební místa</span>
-            <strong>{availablePollingPlaceCount}</strong>
-          </article>
-          <article className="panel kpi-card">
-            <span>Volné okrsky</span>
-            <strong>{availablePrecinctCount}</strong>
-          </article>
-          <article className="panel kpi-card">
-            <span>Volební rok</span>
-            <strong>{readModel.election?.year ?? "—"}</strong>
-          </article>
-        </div>
-      </section>
       <PublicSiteFooter />
     </main>
   );

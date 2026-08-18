@@ -7,7 +7,7 @@ const PRIVATE_TYP = "ovk-applicant-private+jwe";
 const APPLICANT_ALG = "ECDH-ES+A256KW";
 const APPLICANT_TYP = "ovk-applicant+jwe";
 const P2C = 220_000;
-const XLSX_COLUMNS = ["ID přihlášky", "Datum a čas registrace", "Jméno", "Příjmení", "Datum narození", "Adresa pobytu", "Telefon", "E-mail", "Číslo okrsku", "Volební místo", "Adresa volebního místa", "Městská část"];
+const XLSX_COLUMNS = ["Číslo okrsku", "Jméno", "Příjmení", "Datum narození", "Adresa – trvalé bydliště", "Adresa – doručovací", "Telefon", "E-mail", "ID přihlášky", "Datum a čas registrace", "Volební místo", "Adresa volebního místa", "Městská část"];
 
 type RecordBundle = { applicationId: string; createdAt: string; precinctId: string; pollingPlaceId: string; precinctNumber: string; pollingPlaceName: string; pollingPlaceAddress: string; municipalPartName: string; encryptionKeyId: string; jwe: string };
 type Bundle = { schemaVersion: 1 | 2; election: { id: string; name: string; year: number }; exportedAt: string; recordCount: number; keyIds: string[]; applications: RecordBundle[] };
@@ -69,6 +69,7 @@ async function decryptPrivateKey(compact: string, passphrase: string): Promise<J
 }
 function neutralize(value: string): string { return /^[=+\-@\t\r\n]/.test(value) ? `'${value}` : value; }
 function pragueTimestamp(value: string): string { return new Intl.DateTimeFormat("cs-CZ", { dateStyle: "short", timeStyle: "medium", timeZone: "Europe/Prague" }).format(new Date(value)); }
+function czechBirthDate(value: string): string { const match = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(value); if (!match) return fail("Neplatné datum narození v přihlášce."); const date = new Date(`${value}T00:00:00.000Z`); if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) return fail("Neplatné datum narození v přihlášce."); return `${match[3]}.${match[2]}.${match[1]}`; }
 async function makeWorkbook(bundle: Bundle, key: JWK): Promise<Blob> {
   const cryptoKey = await importJWK(key, APPLICANT_ALG);
   const workbook = new ExcelJS.Workbook(); const sheet = workbook.addWorksheet("Přihlášky"); sheet.addRow(XLSX_COLUMNS);
@@ -78,7 +79,7 @@ async function makeWorkbook(bundle: Bundle, key: JWK): Promise<Blob> {
     const decrypted = await compactDecrypt(record.jwe, cryptoKey, { keyManagementAlgorithms: [APPLICANT_ALG], contentEncryptionAlgorithms: [ENC] });
     const applicant = parseApplicant(JSON.parse(new TextDecoder().decode(decrypted.plaintext)));
     if (applicant.precinctId !== record.precinctId || applicant.pollingPlaceId !== record.pollingPlaceId) fail("Neplatná vazba přihlášky na volební místo.");
-    sheet.addRow([record.applicationId, pragueTimestamp(record.createdAt), applicant.firstName, applicant.lastName, applicant.dateOfBirth, applicant.residenceAddress, applicant.phoneE164, applicant.email, record.precinctNumber, record.pollingPlaceName, record.pollingPlaceAddress, record.municipalPartName].map(neutralize));
+    sheet.addRow([record.precinctNumber, applicant.firstName, applicant.lastName, czechBirthDate(applicant.dateOfBirth), applicant.residenceAddress, "", applicant.phoneE164, applicant.email, record.applicationId, pragueTimestamp(record.createdAt), record.pollingPlaceName, record.pollingPlaceAddress, record.municipalPartName].map(neutralize));
   }
   return new Blob([await workbook.xlsx.writeBuffer()], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
 }

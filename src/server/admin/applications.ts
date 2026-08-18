@@ -181,6 +181,7 @@ export async function listAdminApplications(
 
   const where: Prisma.ApplicationWhereInput = {
     electionId: election.id,
+    ...(filters.applicationId ? { id: filters.applicationId } : {}),
     lookupHashVersion: env.APPLICANT_LOOKUP_HASH_VERSION,
     ...(filters.status === "ALL" ? {} : { status: filters.status }),
     ...(filters.municipalPartCode || pollingPlaceId
@@ -412,6 +413,7 @@ export async function releaseAdminApplication(
         payloadJson: {
             schemaVersion: EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION,
             kind: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
+            applicationId: parsed.data.applicationId,
             location: {
               municipalPartName: municipalPartForPrecinct(releasedApplication.precinct)?.name ?? "—",
               precinctNumber: releasedApplication.precinct.precinctNumber,

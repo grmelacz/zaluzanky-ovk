@@ -6,7 +6,8 @@ export const PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY =
   "public-registration-admin-notification";
 export const ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY =
   "admin-application-released";
-export const EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION = 3 as const;
+export const EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION = 4 as const;
+export const PREVIOUS_EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION = 3 as const;
 
 export interface EmailLocationSnapshot {
   municipalPartName: string;
@@ -16,19 +17,22 @@ export interface EmailLocationSnapshot {
 }
 
 export interface PublicRegistrationConfirmationEmailPayload {
-  schemaVersion: typeof EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION;
+  schemaVersion: 3 | 4;
   kind: typeof PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY;
+  applicationId?: string | undefined;
   to: string;
   location: EmailLocationSnapshot;
 }
 export interface PublicRegistrationAdminNotificationEmailPayload {
-  schemaVersion: typeof EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION;
+  schemaVersion: 3 | 4;
   kind: typeof PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY;
+  applicationId?: string | undefined;
   location: EmailLocationSnapshot;
 }
 export interface AdminApplicationReleasedEmailPayload {
-  schemaVersion: typeof EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION;
+  schemaVersion: 3 | 4;
   kind: typeof ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY;
+  applicationId?: string | undefined;
   location: EmailLocationSnapshot;
 }
 export type EmailOutboxPayload =
@@ -53,48 +57,31 @@ const locationSchema = z
   })
   .strict();
 
+const payloadBase = z.object({
+  schemaVersion: z.union([z.literal(PREVIOUS_EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION), z.literal(EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION)]),
+  applicationId: z.string().cuid().optional(),
+  location: locationSchema,
+}).superRefine((value, context) => {
+  if (value.schemaVersion === EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION && !value.applicationId) context.addIssue({ code: "custom", message: "Application ID is required for v4 payloads." });
+});
+
 export const emailOutboxPayloadSchema = z.discriminatedUnion("kind", [
   z
     .object({
-      schemaVersion: z.literal(EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION),
       kind: z.literal(PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY),
       to: z.email(),
-      location: locationSchema,
     })
-    .strict(),
+    .extend(payloadBase.shape).strict().superRefine((value, context) => { if (value.schemaVersion === 4 && !value.applicationId) context.addIssue({ code: "custom", message: "Application ID is required for v4 payloads." }); }),
   z
     .object({
-      schemaVersion: z.literal(EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION),
       kind: z.literal(PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY),
-      location: locationSchema,
     })
-    .strict(),
+    .extend(payloadBase.shape).strict().superRefine((value, context) => { if (value.schemaVersion === 4 && !value.applicationId) context.addIssue({ code: "custom", message: "Application ID is required for v4 payloads." }); }),
   z
     .object({
-      schemaVersion: z.literal(EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION),
       kind: z.literal(ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY),
-      location: locationSchema,
     })
-    .strict(),
+    .extend(payloadBase.shape).strict().superRefine((value, context) => { if (value.schemaVersion === 4 && !value.applicationId) context.addIssue({ code: "custom", message: "Application ID is required for v4 payloads." }); }),
 ]);
 
-export const publicRegistrationOutboxPayloadSchema = z.discriminatedUnion(
-  "kind",
-  [
-    z
-      .object({
-        schemaVersion: z.literal(EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION),
-        kind: z.literal(PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY),
-        to: z.email(),
-        location: locationSchema,
-      })
-      .strict(),
-    z
-      .object({
-        schemaVersion: z.literal(EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION),
-        kind: z.literal(PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY),
-        location: locationSchema,
-      })
-      .strict(),
-  ],
-);
+export const publicRegistrationOutboxPayloadSchema = emailOutboxPayloadSchema;

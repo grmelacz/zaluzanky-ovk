@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Route } from "next";
 import { ApplicationLookupExport } from "@/components/admin/application-lookup-export";
+import { LocalizedTime } from "@/components/localized-time";
 import { listAdminApplications } from "@/server/admin/applications";
 
 export const dynamic = "force-dynamic";
@@ -12,16 +13,6 @@ function firstValue(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
-function formatDate(value: Date | null): string {
-  if (!value) {
-    return "—";
-  }
-  return new Intl.DateTimeFormat("cs-CZ", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(value);
-}
-
 export default async function AdminApplicationsPage({
   searchParams,
 }: {
@@ -29,6 +20,7 @@ export default async function AdminApplicationsPage({
 }) {
   const params = await searchParams;
   const applications = await listAdminApplications({
+    applicationId: firstValue(params.applicationId),
     status: firstValue(params.status),
     pollingPlaceId: firstValue(params.pollingPlaceId),
     municipalPartCode: firstValue(params.municipalPartCode),
@@ -55,6 +47,10 @@ export default async function AdminApplicationsPage({
 
       <section className="panel dashboard-card section">
         <form className="admin-filter-grid" method="get">
+          <label>
+            Číslo přihlášky
+            <input defaultValue={filters.applicationId ?? ""} name="applicationId" placeholder="Přesné celé číslo" />
+          </label>
           <label>
             Stav
             <select defaultValue={filters.status} name="status">
@@ -100,6 +96,7 @@ export default async function AdminApplicationsPage({
             <thead>
               <tr>
                 <th>Stav</th>
+                <th>Číslo přihlášky</th>
                 <th>Městská část</th>
                 <th>Volební místo</th>
                 <th>Volební okrsek</th>
@@ -118,6 +115,7 @@ export default async function AdminApplicationsPage({
                       {application.status === "ACTIVE" ? "Aktivní" : "Uvolněná"}
                     </span>
                   </td>
+                  <td aria-label={`Číslo přihlášky ${application.id}`}>…{application.id.slice(-4)}</td>
                   <td>{application.pollingPlace.municipalPart?.name ?? "—"}</td>
                   <td>
                     {application.pollingPlace.name}
@@ -127,8 +125,8 @@ export default async function AdminApplicationsPage({
                   <td>
                     {application.precinctNumber}
                   </td>
-                  <td>{formatDate(application.createdAt)}</td>
-                  <td>{formatDate(application.releasedAt)}</td>
+                  <td><LocalizedTime iso={application.createdAt.toISOString()} /></td>
+                  <td><LocalizedTime iso={application.releasedAt?.toISOString() ?? null} /></td>
                   <td>
                     <Link
                       className="inline-button"
@@ -141,7 +139,7 @@ export default async function AdminApplicationsPage({
               ))}
               {applications.items.length === 0 ? (
                 <tr>
-                  <td colSpan={7}>Tomuto filtru neodpovídá žádná přihláška.</td>
+                  <td colSpan={8}>Tomuto filtru neodpovídá žádná přihláška.</td>
                 </tr>
               ) : null}
             </tbody>
@@ -157,6 +155,7 @@ export default async function AdminApplicationsPage({
                   ? { pollingPlaceId: filters.pollingPlaceId }
                   : {}),
                 ...(filters.municipalPartCode ? { municipalPartCode: filters.municipalPartCode } : {}),
+                ...(filters.applicationId ? { applicationId: filters.applicationId } : {}),
                 cursor: applications.nextCursor,
               }).toString()}`}
             >

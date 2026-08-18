@@ -8,5 +8,5 @@ export function PublicSiteHeader() {
 }
 
 export function PublicSiteFooter() {
-  return <footer className="public-footer"><span>OVK 2026 · Za Lužánky</span><a href="https://www.za-luzanky.cz" rel="noopener noreferrer" target="_blank">Hnutí Za Lužánky</a><Link href="/admin/login">Přihlášení administrátora</Link></footer>;
+  return <footer className="public-footer"><span>OVK 2026 · Za Lužánky</span><Link href={"/statistika" as Route}>Statistika</Link><Link href={"/ochrana-osobnich-udaju" as Route}>Ochrana osobních údajů</Link><Link href="/admin/login">Přihlášení administrátora</Link></footer>;
 }

@@ -14,8 +14,8 @@ const isSmokeAutomationEnabled =
   process.env.RECAPTCHA_SMOKE_E2E_ENABLED === "true";
 
 const prisma = getPrismaClient();
-const electionSlug = "playwright-recaptcha-smoke-test";
 const uniqueRunId = `${Date.now()}-${process.pid}-${randomInt(1000, 9999)}`;
+const electionSlug = `playwright-recaptcha-smoke-${uniqueRunId}`;
 const smokeEmail = `eva.${uniqueRunId}@example.com`;
 const smokePhoneNationalNumber = `777 888 ${String(randomInt(100, 1000)).padStart(3, "0")}`;
 let previousDefaultElectionIds: string[] = [];
@@ -51,6 +51,7 @@ async function cleanupTestElection() {
 }
 
 async function fillPublicRegistrationForm(page: Page, email: string) {
+  await page.getByLabel("Městská část").selectOption({ index: 1 });
   await page.locator('select[name="pollingPlaceId"]').selectOption({ index: 1 });
   await page.locator('select[name="precinctId"]').selectOption({ index: 1 });
   await page.getByLabel("Jméno").fill("Eva");
@@ -129,7 +130,7 @@ test.describe("reCAPTCHA Enterprise smoke", () => {
     await page.goto("/");
     await enterpriseScriptResponsePromise;
     await expect(
-      page.getByRole("heading", { name: /přidej se do okrskové volební komise/i }),
+      page.getByRole("heading", { name: "Datum a čas komunálních voleb" }),
     ).toBeVisible();
     await expect(page.locator('select[name="pollingPlaceId"]')).toBeDisabled();
     await expect(page.locator('select[name="precinctId"]')).toBeDisabled();

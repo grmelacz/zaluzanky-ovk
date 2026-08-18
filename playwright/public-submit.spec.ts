@@ -59,12 +59,17 @@ async function installEnterpriseStub(
       contentType: "application/javascript",
       body: `
         window.__ovkEnterpriseCalls = [];
+        window.__ovkEnterpriseRenderedHosts = new WeakSet();
         window.__ovkEnterpriseStubToken = ${JSON.stringify(token)};
         window.__ovkEnterpriseToken = "";
         window.ovkEnterpriseToken = "";
         window.grecaptcha = {
           enterprise: {
-            render: function(_, options) {
+            render: function(host, options) {
+              if (window.__ovkEnterpriseRenderedHosts.has(host)) {
+                throw new Error("reCAPTCHA has already been rendered in this element");
+              }
+              window.__ovkEnterpriseRenderedHosts.add(host);
               window.__ovkEnterpriseCalls.push({ method: "render" });
               window.__ovkEnterpriseWidgetOptions = options;
               if (options && typeof options.callback === "function") {
@@ -104,6 +109,34 @@ async function installEnterpriseStub(
     });
   });
 }
+
+test("Enterprise widget survives App Router navigation without reusing a rendered host", async ({
+  page,
+}) => {
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  await installEnterpriseStub(page);
+
+  await page.goto("/");
+  await expect(page.locator(".recaptcha-frame > div")).toHaveCount(1);
+
+  await page.getByRole("link", { name: "Finanční odměna" }).click();
+  await expect(page).toHaveURL(/financni-odmena$/);
+  await page.getByRole("link", { name: "Registrace" }).click();
+  await expect(page).toHaveURL(/\/#registrace$/);
+  await expect(page.locator(".recaptcha-frame > div")).toHaveCount(1);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/financni-odmena$/);
+  await page.getByRole("link", { name: "OVK 2026 – úvod" }).click();
+  await expect(page.locator(".recaptcha-frame > div")).toHaveCount(1);
+
+  const enterpriseCalls = await page.evaluate(() => (
+    window as Window & { __ovkEnterpriseCalls?: Array<{ method: string }> }
+  ).__ovkEnterpriseCalls ?? []);
+  expect(enterpriseCalls.filter((call) => call.method === "render").length).toBeGreaterThanOrEqual(2);
+  expect(pageErrors).toEqual([]);
+});
 
 async function setRecaptchaOverride(
   page: Page,
@@ -184,7 +217,7 @@ test("public registration succeeds, then handles conflict and precinct loss with
 
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: /přidej se do okrskové volební komise/i }),
+    page.getByRole("heading", { name: "Datum a čas komunálních voleb" }),
   ).toBeVisible();
   await expect(page.locator('iframe[title*="reCAPTCHA"]')).toHaveCount(0);
 
