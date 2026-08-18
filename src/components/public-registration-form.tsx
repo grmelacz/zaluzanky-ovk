@@ -315,7 +315,7 @@ export function PublicRegistrationForm({
         setAcceptedSubmission({
           applicationId: payload.applicationId ?? null,
         });
-        setSubmitNotice("Registrace byla přijata. Brzy pošleme potvrzení.");
+        setSubmitNotice("Děkujeme za registraci. Potvrzení posíláme emailem.");
         setServerFieldErrors(EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS);
         return;
       }
@@ -345,7 +345,7 @@ export function PublicRegistrationForm({
 
         {acceptedSubmission ? (
           <div className="registration-form status-note" role="status">
-            <p>{submitNotice ?? "Registrace byla přijata. Brzy pošleme potvrzení."}</p>
+            <p>{submitNotice ?? "Děkujeme za registraci. Potvrzení posíláme emailem."}</p>
             {acceptedSubmission.applicationId ? (
               <p>
                 Číslo přihlášky: <code>{acceptedSubmission.applicationId}</code>
@@ -655,7 +655,7 @@ export function PublicRegistrationForm({
                 ) : null}
               </div>
 
-              <div className="field field-captcha">
+              <div className="field-captcha">
                 <RecaptchaEnterpriseScript siteKey={recaptchaSiteKey} />
               </div>
             </div>

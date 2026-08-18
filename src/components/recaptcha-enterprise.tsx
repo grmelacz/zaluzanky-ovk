@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Script from "next/script";
 import { PUBLIC_REGISTRATION_RECAPTCHA_ACTION } from "@/lib/recaptcha/public-registration";
 import {
@@ -14,6 +14,16 @@ interface RecaptchaEnterpriseScriptProps {
   onReady?: () => void;
 }
 
+type EnterpriseWidgetSize = "compact" | "normal";
+const compactWidgetMediaQuery = "(max-width: 360px)";
+
+function getEnterpriseWidgetSize(): EnterpriseWidgetSize {
+  return typeof window !== "undefined" &&
+    window.matchMedia(compactWidgetMediaQuery).matches
+    ? "compact"
+    : "normal";
+}
+
 declare global {
   interface Window {
     ovkOnEnterpriseRecaptchaLoad?: () => void;
@@ -25,10 +35,22 @@ export function RecaptchaEnterpriseScript({
   action = PUBLIC_REGISTRATION_RECAPTCHA_ACTION,
   onReady,
 }: RecaptchaEnterpriseScriptProps) {
+  const [widgetSize, setWidgetSize] = useState<EnterpriseWidgetSize>(
+    getEnterpriseWidgetSize,
+  );
   const containerRef = useRef<HTMLDivElement | null>(null);
   const widgetHostRef = useRef<HTMLDivElement | null>(null);
   const widgetRenderedRef = useRef(false);
   const widgetIdRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia(compactWidgetMediaQuery);
+    const updateWidgetSize = () => setWidgetSize(getEnterpriseWidgetSize());
+
+    updateWidgetSize();
+    mediaQuery.addEventListener("change", updateWidgetSize);
+    return () => mediaQuery.removeEventListener("change", updateWidgetSize);
+  }, []);
 
   useEffect(() => {
     window.ovkOnEnterpriseRecaptchaSolved = (token: string) => {
@@ -53,11 +75,13 @@ export function RecaptchaEnterpriseScript({
       // Router/Strict Mode can remount a form while retaining that element, so
       // always give each mounted form a fresh child host.
       const widgetHost = document.createElement("div");
+      widgetHost.className = "recaptcha-widget-host";
       container.replaceChildren(widgetHost);
 
       const widgetId = enterprise.render(widgetHost, {
         sitekey: siteKey,
         action,
+        size: widgetSize,
         callback: window.ovkOnEnterpriseRecaptchaSolved,
         "expired-callback": window.ovkOnEnterpriseRecaptchaExpired,
       });
@@ -91,7 +115,7 @@ export function RecaptchaEnterpriseScript({
       window.__ovkEnterpriseToken = "";
       window.ovkEnterpriseToken = "";
     };
-  }, [action, onReady, siteKey]);
+  }, [action, onReady, siteKey, widgetSize]);
 
   return (
     <div className="recaptcha-block">

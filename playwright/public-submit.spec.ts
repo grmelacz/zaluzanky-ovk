@@ -72,6 +72,11 @@ async function installEnterpriseStub(
               window.__ovkEnterpriseRenderedHosts.add(host);
               window.__ovkEnterpriseCalls.push({ method: "render" });
               window.__ovkEnterpriseWidgetOptions = options;
+              const widget = document.createElement("div");
+              widget.dataset.testid = "enterprise-widget";
+              widget.style.width = options.size === "compact" ? "164px" : "304px";
+              widget.style.height = "78px";
+              host.appendChild(widget);
               if (options && typeof options.callback === "function") {
                 window.__ovkEnterpriseCallback = options.callback;
               }
@@ -109,6 +114,44 @@ async function installEnterpriseStub(
     });
   });
 }
+
+test("Enterprise checkbox uses its natural size without reserving blank form space", async ({
+  page,
+}) => {
+  await installEnterpriseStub(page);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await expect.poll(async () => page.evaluate(() => (
+    window as Window & { __ovkEnterpriseWidgetOptions?: { size?: string } }
+  ).__ovkEnterpriseWidgetOptions?.size)).toBe("normal");
+
+  const frame = page.locator(".recaptcha-frame");
+  const action = page.locator(".form-actions");
+  const [frameBox, actionBox] = await Promise.all([
+    frame.boundingBox(),
+    action.boundingBox(),
+  ]);
+  expect(frameBox?.height).toBe(78);
+  expect((actionBox?.y ?? 0) - ((frameBox?.y ?? 0) + (frameBox?.height ?? 0))).toBeLessThanOrEqual(24);
+
+  await page.setViewportSize({ width: 320, height: 900 });
+  await expect.poll(async () => page.evaluate(() => (
+    window as Window & { __ovkEnterpriseWidgetOptions?: { size?: string } }
+  ).__ovkEnterpriseWidgetOptions?.size)).toBe("compact");
+  await expect(page.locator(".recaptcha-frame > .recaptcha-widget-host")).toHaveCount(1);
+  const dimensions = await page.locator("html").evaluate((html) => ({
+    clientWidth: html.clientWidth,
+    scrollWidth: html.scrollWidth,
+  }));
+  expect(dimensions.scrollWidth).toBe(dimensions.clientWidth);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect.poll(async () => page.evaluate(() => (
+    window as Window & { __ovkEnterpriseWidgetOptions?: { size?: string } }
+  ).__ovkEnterpriseWidgetOptions?.size)).toBe("normal");
+  await expect(page.locator(".recaptcha-frame > .recaptcha-widget-host")).toHaveCount(1);
+});
 
 test("Enterprise widget survives App Router navigation without reusing a rendered host", async ({
   page,

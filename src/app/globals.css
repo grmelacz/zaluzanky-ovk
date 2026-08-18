@@ -789,21 +789,20 @@ textarea {
 
 .field-captcha {
   grid-column: 1 / -1;
+  min-width: 0;
 }
 
 .recaptcha-block {
-  display: grid;
-  gap: 0.65rem;
   min-width: 0;
-  overflow: hidden;
 }
 
 .recaptcha-frame {
-  min-height: 140px;
+  width: fit-content;
+  max-width: 100%;
   min-width: 0;
 }
 
-.recaptcha-frame iframe { display: block; max-width: 100%; }
+.recaptcha-widget-host { width: fit-content; max-width: 100%; }
 
 .form-actions {
   display: grid;
