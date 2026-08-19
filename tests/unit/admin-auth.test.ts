@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { ADMIN_PASSWORD_MIN_LENGTH, adminLoginSchema } from "@/lib/validation/admin-auth";
+import {
+  ADMIN_PASSWORD_MIN_LENGTH,
+  adminLoginSchema,
+} from "@/lib/validation/admin-auth";
 import { ADMIN_LOGIN_INVALID_MESSAGE } from "@/lib/admin/messages";
 import { adminCreateSchema } from "@/lib/validation/admin-user";
 

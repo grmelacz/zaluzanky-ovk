@@ -27,7 +27,12 @@ describe("email worker lifecycle", () => {
     controller.abort();
     finishBatch?.();
 
-    await expect(shutdownWorker(run, { transporter: { sendMail: vi.fn(), close }, disconnect })).resolves.toBe(0);
+    await expect(
+      shutdownWorker(run, {
+        transporter: { sendMail: vi.fn(), close },
+        disconnect,
+      }),
+    ).resolves.toBe(0);
     expect(close).toHaveBeenCalledOnce();
     expect(disconnect).toHaveBeenCalledOnce();
   });

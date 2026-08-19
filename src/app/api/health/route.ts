@@ -1,9 +1,5 @@
-import { NextResponse } from "next/server";
+export const dynamic = "force-dynamic";
 
-export async function GET() {
-  return NextResponse.json({
-    status: "ok",
-    service: "ovk-2026",
-    timestamp: new Date().toISOString(),
-  });
+export function GET(): Response {
+  return Response.json({ status: "ok" });
 }

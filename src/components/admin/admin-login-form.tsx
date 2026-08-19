@@ -47,7 +47,12 @@ export function AdminLoginForm() {
       </label>
       <label>
         Heslo
-        <input autoComplete="current-password" name="password" required type="password" />
+        <input
+          autoComplete="current-password"
+          name="password"
+          required
+          type="password"
+        />
       </label>
       <button className="cta" disabled={isPending} type="submit">
         {isPending ? "Přihlašuji..." : "Přihlásit"}

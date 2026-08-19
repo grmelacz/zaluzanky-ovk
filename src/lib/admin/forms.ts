@@ -1,4 +1,5 @@
-export type AdminCreateFieldName = "email" | "password" | "confirmPassword" | "form";
+export type AdminCreateFieldName =
+  "email" | "password" | "confirmPassword" | "form";
 
 export interface AdminCreateFieldErrors {
   email?: string;

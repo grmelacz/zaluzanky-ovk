@@ -18,7 +18,6 @@ import {
 
 type AdminApplicationPrisma = PrismaClient;
 
-
 export interface AdminApplicationListItem {
   id: string;
   status: "ACTIVE" | "RELEASED";
@@ -117,24 +116,52 @@ export async function listAdminApplications(
   const pollingPlaces = await prisma.pollingPlace.findMany({
     where: { electionId: election.id },
     orderBy: [{ name: "asc" }, { id: "asc" }],
-    select: { id: true, name: true, address: true, precincts: { select: { precinctNumber: true, sourcePayload: true } } },
+    select: {
+      id: true,
+      name: true,
+      address: true,
+      precincts: { select: { precinctNumber: true, sourcePayload: true } },
+    },
   });
-  const municipalParts = [...new Map(pollingPlaces.flatMap((place) => place.precincts.map(municipalPartForPrecinct)).filter((part): part is NonNullable<typeof part> => part !== null).map((part) => [part.code, part])).values()].sort(compareMunicipalParts);
-  const presentationPollingPlaces = pollingPlaces.map((place) => ({ ...place, municipalPartCodes: [...new Set(place.precincts.map((precinct) => municipalPartForPrecinct(precinct)?.code).filter((code): code is string => code !== undefined))].sort() }));
+  const municipalParts = [
+    ...new Map(
+      pollingPlaces
+        .flatMap((place) => place.precincts.map(municipalPartForPrecinct))
+        .filter((part): part is NonNullable<typeof part> => part !== null)
+        .map((part) => [part.code, part]),
+    ).values(),
+  ].sort(compareMunicipalParts);
+  const presentationPollingPlaces = pollingPlaces.map((place) => ({
+    ...place,
+    municipalPartCodes: [
+      ...new Set(
+        place.precincts
+          .map((precinct) => municipalPartForPrecinct(precinct)?.code)
+          .filter((code): code is string => code !== undefined),
+      ),
+    ].sort(),
+  }));
   const pollingPlace = filters.pollingPlaceId
-    ? presentationPollingPlaces.find((place) => place.id === filters.pollingPlaceId)
+    ? presentationPollingPlaces.find(
+        (place) => place.id === filters.pollingPlaceId,
+      )
     : undefined;
   const pollingPlaceId = pollingPlace?.id;
   const filterInvalid =
     (!!filters.municipalPartCode &&
-      !municipalParts.some((part) => part.code === filters.municipalPartCode)) ||
+      !municipalParts.some(
+        (part) => part.code === filters.municipalPartCode,
+      )) ||
     (!!filters.pollingPlaceId &&
       (!pollingPlace ||
         (!!filters.municipalPartCode &&
-          !pollingPlace.municipalPartCodes.includes(filters.municipalPartCode))));
-  const lookup = filters.lookupKind && filters.lookupValue
-    ? resolveLookupFilter(filters.lookupKind, filters.lookupValue, env)
-    : { filter: null, error: null };
+          !pollingPlace.municipalPartCodes.includes(
+            filters.municipalPartCode,
+          ))));
+  const lookup =
+    filters.lookupKind && filters.lookupValue
+      ? resolveLookupFilter(filters.lookupKind, filters.lookupValue, env)
+      : { filter: null, error: null };
 
   if (lookup.error || (!parsed.success && input) || filterInvalid) {
     return {
@@ -226,7 +253,13 @@ export async function listAdminApplications(
       },
     },
   });
-  const matchingRows = filters.municipalPartCode ? rows.filter((row) => municipalPartForPrecinct(row.precinct)?.code === filters.municipalPartCode) : rows;
+  const matchingRows = filters.municipalPartCode
+    ? rows.filter(
+        (row) =>
+          municipalPartForPrecinct(row.precinct)?.code ===
+          filters.municipalPartCode,
+      )
+    : rows;
   const hasNextPage = matchingRows.length > filters.pageSize;
   const pageRows = hasNextPage ? matchingRows.slice(0, -1) : matchingRows;
 
@@ -240,7 +273,10 @@ export async function listAdminApplications(
       createdAt: row.createdAt,
       releasedAt: row.releasedAt,
       precinctNumber: row.precinct.precinctNumber,
-      pollingPlace: { ...row.precinct.pollingPlace, municipalPart: municipalPartForPrecinct(row.precinct) },
+      pollingPlace: {
+        ...row.precinct.pollingPlace,
+        municipalPart: municipalPartForPrecinct(row.precinct),
+      },
     })),
     nextCursor: hasNextPage ? encodeCursor(pageRows.at(-1)!.id) : null,
     filters: { ...filters, pollingPlaceId },
@@ -309,7 +345,13 @@ export async function getAdminApplicationDetail(
     createdAt: row.createdAt,
     releasedAt: row.releasedAt,
     releaseReason: row.releaseReason,
-    precinct: { ...row.precinct, pollingPlace: { ...row.precinct.pollingPlace, municipalPart: municipalPartForPrecinct(row.precinct) } },
+    precinct: {
+      ...row.precinct,
+      pollingPlace: {
+        ...row.precinct.pollingPlace,
+        municipalPart: municipalPartForPrecinct(row.precinct),
+      },
+    },
   };
 }
 
@@ -411,16 +453,19 @@ export async function releaseAdminApplication(
         applicationId: parsed.data.applicationId,
         templateKey: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
         payloadJson: {
-            schemaVersion: EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION,
-            kind: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
-            applicationId: parsed.data.applicationId,
-            location: {
-              municipalPartName: municipalPartForPrecinct(releasedApplication.precinct)?.name ?? "—",
-              precinctNumber: releasedApplication.precinct.precinctNumber,
-              pollingPlaceName: releasedApplication.precinct.pollingPlace.name,
-              pollingPlaceAddress: releasedApplication.precinct.pollingPlace.address,
-            },
+          schemaVersion: EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION,
+          kind: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
+          applicationId: parsed.data.applicationId,
+          location: {
+            municipalPartName:
+              municipalPartForPrecinct(releasedApplication.precinct)?.name ??
+              "—",
+            precinctNumber: releasedApplication.precinct.precinctNumber,
+            pollingPlaceName: releasedApplication.precinct.pollingPlace.name,
+            pollingPlaceAddress:
+              releasedApplication.precinct.pollingPlace.address,
           },
+        },
       },
     });
     return { ok: true as const };
@@ -463,7 +508,13 @@ export async function getAdminApplicationStats(
     },
   });
   const pollingPlaceStats = pollingPlaces.flatMap((pollingPlace) => {
-    const byMunicipalPart = new Map<string, { part: { code: string; name: string }; precincts: typeof pollingPlace.precincts }>();
+    const byMunicipalPart = new Map<
+      string,
+      {
+        part: { code: string; name: string };
+        precincts: typeof pollingPlace.precincts;
+      }
+    >();
     for (const precinct of pollingPlace.precincts) {
       const part = municipalPartForPrecinct(precinct);
       if (!part) continue;
@@ -472,9 +523,19 @@ export async function getAdminApplicationStats(
       byMunicipalPart.set(part.code, group);
     }
     return [...byMunicipalPart.values()].map(({ part, precincts }) => {
-      const occupiedPrecincts = precincts.filter((precinct) => precinct.applications.length > 0).length;
+      const occupiedPrecincts = precincts.filter(
+        (precinct) => precinct.applications.length > 0,
+      ).length;
       const totalPrecincts = precincts.length;
-      return { id: `${pollingPlace.id}:${part.code}`, name: pollingPlace.name, address: pollingPlace.address, municipalPart: part, occupiedPrecincts, freePrecincts: totalPrecincts - occupiedPrecincts, totalPrecincts };
+      return {
+        id: `${pollingPlace.id}:${part.code}`,
+        name: pollingPlace.name,
+        address: pollingPlace.address,
+        municipalPart: part,
+        occupiedPrecincts,
+        freePrecincts: totalPrecincts - occupiedPrecincts,
+        totalPrecincts,
+      };
     });
   });
   const occupiedPrecincts = pollingPlaceStats.reduce(
@@ -508,15 +569,32 @@ function emptyApplicationList(
   };
 }
 
-function municipalPartForPrecinct(precinct: { precinctNumber: string; sourcePayload?: Prisma.JsonValue | null }): { code: string; name: string } | null {
+function municipalPartForPrecinct(precinct: {
+  precinctNumber: string;
+  sourcePayload?: Prisma.JsonValue | null;
+}): { code: string; name: string } | null {
   const payload = precinct.sourcePayload;
-  const sourceNumber = payload && typeof payload === "object" && !Array.isArray(payload) && typeof payload.voc === "string" ? payload.voc : precinct.precinctNumber;
+  const sourceNumber =
+    payload &&
+    typeof payload === "object" &&
+    !Array.isArray(payload) &&
+    typeof payload.voc === "string"
+      ? payload.voc
+      : precinct.precinctNumber;
   const part = getMunicipalPartForPrecinctNumber(sourceNumber);
   return part ? { code: part.code, name: part.name } : null;
 }
 
-function compareMunicipalParts(left: { code: string; name: string }, right: { code: string; name: string }): number {
-  return new Intl.Collator("cs-CZ", { usage: "sort", sensitivity: "variant" }).compare(left.name, right.name) || left.code.localeCompare(right.code);
+function compareMunicipalParts(
+  left: { code: string; name: string },
+  right: { code: string; name: string },
+): number {
+  return (
+    new Intl.Collator("cs-CZ", {
+      usage: "sort",
+      sensitivity: "variant",
+    }).compare(left.name, right.name) || left.code.localeCompare(right.code)
+  );
 }
 
 function resolveLookupFilter(
@@ -525,9 +603,24 @@ function resolveLookupFilter(
   env: ServerEnv,
 ): { filter: LookupFilter | null; error: string | null } {
   return {
-    filter: kind === "email"
-      ? { emailHash: createRuntimeLookupHash(kind, value, env.APPLICANT_LOOKUP_HMAC_KEY, env.APPLICANT_LOOKUP_HASH_VERSION) }
-      : { phoneHash: createRuntimeLookupHash(kind, value, env.APPLICANT_LOOKUP_HMAC_KEY, env.APPLICANT_LOOKUP_HASH_VERSION) },
+    filter:
+      kind === "email"
+        ? {
+            emailHash: createRuntimeLookupHash(
+              kind,
+              value,
+              env.APPLICANT_LOOKUP_HMAC_KEY,
+              env.APPLICANT_LOOKUP_HASH_VERSION,
+            ),
+          }
+        : {
+            phoneHash: createRuntimeLookupHash(
+              kind,
+              value,
+              env.APPLICANT_LOOKUP_HMAC_KEY,
+              env.APPLICANT_LOOKUP_HASH_VERSION,
+            ),
+          },
     error: null,
   };
 }

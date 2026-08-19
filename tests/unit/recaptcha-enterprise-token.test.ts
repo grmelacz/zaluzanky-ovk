@@ -24,7 +24,9 @@ describe("requestEnterpriseRecaptchaToken", () => {
       },
     });
 
-    await expect(requestEnterpriseRecaptchaToken()).resolves.toBe("enterprise-token");
+    await expect(requestEnterpriseRecaptchaToken()).resolves.toBe(
+      "enterprise-token",
+    );
     expect(ready).toHaveBeenCalledOnce();
     expect(execute).toHaveBeenCalledOnce();
     expect(execute).toHaveBeenCalledWith(7);
@@ -47,7 +49,9 @@ describe("requestEnterpriseRecaptchaToken", () => {
       },
     });
 
-    await expect(requestEnterpriseRecaptchaToken()).resolves.toBe("fallback-enterprise-token");
+    await expect(requestEnterpriseRecaptchaToken()).resolves.toBe(
+      "fallback-enterprise-token",
+    );
     expect(execute).toHaveBeenCalledWith(9);
     expect(getResponse).toHaveBeenNthCalledWith(1, 9);
     expect(getResponse).toHaveBeenNthCalledWith(2, 9);
@@ -67,7 +71,9 @@ describe("requestEnterpriseRecaptchaToken", () => {
       },
     });
 
-    await expect(requestEnterpriseRecaptchaToken()).resolves.toBe("existing-enterprise-token");
+    await expect(requestEnterpriseRecaptchaToken()).resolves.toBe(
+      "existing-enterprise-token",
+    );
     expect(getResponse).toHaveBeenCalledWith(11);
     expect(execute).not.toHaveBeenCalled();
   });
@@ -85,7 +91,9 @@ describe("requestEnterpriseRecaptchaToken", () => {
       },
     });
 
-    await expect(requestEnterpriseRecaptchaToken()).rejects.toThrow("reCAPTCHA Enterprise token is not ready.");
+    await expect(requestEnterpriseRecaptchaToken()).rejects.toThrow(
+      "reCAPTCHA Enterprise token is not ready.",
+    );
   });
 
   it("swallows Enterprise reset errors during teardown after clearing globals", () => {

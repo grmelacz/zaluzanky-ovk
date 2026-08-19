@@ -30,7 +30,10 @@ export default async function AdminUsersPage() {
         <article className="panel dashboard-card">
           <span className="dashboard-label">Nový účet</span>
           <h2>Nový admin účet</h2>
-          <p>Nový správce se po vytvoření může ihned přihlásit. Heslo mu předej bezpečným způsobem.</p>
+          <p>
+            Nový správce se po vytvoření může ihned přihlásit. Heslo mu předej
+            bezpečným způsobem.
+          </p>
           <AdminCreateForm action={createAdminUserAction} />
         </article>
 

@@ -14,18 +14,24 @@ describe("worker database health check", () => {
       $disconnect: vi.fn().mockResolvedValue(undefined),
     };
 
-    await expect(checkWorkerDatabaseHealth(prisma, () => undefined)).resolves.toBe(true);
+    await expect(
+      checkWorkerDatabaseHealth(prisma, () => undefined),
+    ).resolves.toBe(true);
     expect(prisma.$queryRawUnsafe).toHaveBeenCalledWith("SELECT 1");
     expect(prisma.$disconnect).toHaveBeenCalledOnce();
   });
 
   it("reports unhealthy without exposing the database error and disconnects", async () => {
     const prisma = {
-      $queryRawUnsafe: vi.fn().mockRejectedValue(new Error("database unavailable")),
+      $queryRawUnsafe: vi
+        .fn()
+        .mockRejectedValue(new Error("database unavailable")),
       $disconnect: vi.fn().mockResolvedValue(undefined),
     };
 
-    await expect(checkWorkerDatabaseHealth(prisma, () => undefined)).resolves.toBe(false);
+    await expect(
+      checkWorkerDatabaseHealth(prisma, () => undefined),
+    ).resolves.toBe(false);
     expect(prisma.$disconnect).toHaveBeenCalledOnce();
   });
 

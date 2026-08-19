@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { ArcGisImportError, buildBrnoPrecinctQueryUrl, fetchBrnoPrecinctSnapshot, mapBrnoPrecinctFeature } from "@/server/imports/arcgis/brno-precincts";
+import {
+  ArcGisImportError,
+  buildBrnoPrecinctQueryUrl,
+  fetchBrnoPrecinctSnapshot,
+  mapBrnoPrecinctFeature,
+} from "@/server/imports/arcgis/brno-precincts";
 
 describe("buildBrnoPrecinctQueryUrl", () => {
   it("builds a query URL without geometry and with explicit fields", () => {
@@ -14,10 +19,39 @@ describe("buildBrnoPrecinctQueryUrl", () => {
   });
 
   it("canonicalizes the explicit allow-listed fields and rejects malformed source identifiers", () => {
-    expect(mapBrnoPrecinctFeature({ attributes: { objectid: 3, vok: "12", voc: "3005", nazev: " Škola ", adr: " Adresa 1 (Test) ", datum_aktualizace: 1_700_000_000_000 } })).toMatchObject({ sourceFeatureId: "3", precinctNumber: "3005", pollingPlaceName: "Škola", pollingPlaceAddress: "Adresa 1 (Test)" });
-    expect(() => mapBrnoPrecinctFeature({ attributes: { objectid: "x", vok: "12", voc: "4", adr: "A (Test)" } })).toThrow(ArcGisImportError);
+    expect(
+      mapBrnoPrecinctFeature({
+        attributes: {
+          objectid: 3,
+          vok: "12",
+          voc: "3005",
+          nazev: " Škola ",
+          adr: " Adresa 1 (Test) ",
+          datum_aktualizace: 1_700_000_000_000,
+        },
+      }),
+    ).toMatchObject({
+      sourceFeatureId: "3",
+      precinctNumber: "3005",
+      pollingPlaceName: "Škola",
+      pollingPlaceAddress: "Adresa 1 (Test)",
+    });
+    expect(() =>
+      mapBrnoPrecinctFeature({
+        attributes: { objectid: "x", vok: "12", voc: "4", adr: "A (Test)" },
+      }),
+    ).toThrow(ArcGisImportError);
     try {
-      mapBrnoPrecinctFeature({ attributes: { objectid: 3, vok: 12, voc: "4", nazev: "ZŠ", adr: "A (Test)", datum_aktualizace: "not-a-date" } });
+      mapBrnoPrecinctFeature({
+        attributes: {
+          objectid: 3,
+          vok: 12,
+          voc: "4",
+          nazev: "ZŠ",
+          adr: "A (Test)",
+          datum_aktualizace: "not-a-date",
+        },
+      });
       throw new Error("Expected malformed source date to fail.");
     } catch (error) {
       expect(error).toMatchObject({ code: "source_validation_failed" });
@@ -25,19 +59,62 @@ describe("buildBrnoPrecinctQueryUrl", () => {
   });
 
   it("rejects a real-format precinct whose municipal part and locality disagree", () => {
-    expect(() => mapBrnoPrecinctFeature({ attributes: { objectid: 3, vok: 30001, voc: "06001", nazev: "ZŠ", adr: "A (Židenice)", datum_aktualizace: null } })).toThrow(ArcGisImportError);
+    expect(() =>
+      mapBrnoPrecinctFeature({
+        attributes: {
+          objectid: 3,
+          vok: 30001,
+          voc: "06001",
+          nazev: "ZŠ",
+          adr: "A (Židenice)",
+          datum_aktualizace: null,
+        },
+      }),
+    ).toThrow(ArcGisImportError);
   });
 
   it("paginates, retries transient failures, and rejects ArcGIS error payloads", async () => {
     let calls = 0;
-    const snapshot = await fetchBrnoPrecinctSnapshot({ fetchFn: async () => { calls += 1; if (calls === 1) return new Response("", { status: 503 }); return Response.json({ features: [{ attributes: { objectid: 1, vok: 1, voc: 1, nazev: "ZŠ", adr: "A (Test)", datum_aktualizace: null } }] }); }, sleep: async () => undefined });
+    const snapshot = await fetchBrnoPrecinctSnapshot({
+      fetchFn: async () => {
+        calls += 1;
+        if (calls === 1) return new Response("", { status: 503 });
+        return Response.json({
+          features: [
+            {
+              attributes: {
+                objectid: 1,
+                vok: 1,
+                voc: 1,
+                nazev: "ZŠ",
+                adr: "A (Test)",
+                datum_aktualizace: null,
+              },
+            },
+          ],
+        });
+      },
+      sleep: async () => undefined,
+    });
     expect(snapshot).toHaveLength(1);
-    await expect(fetchBrnoPrecinctSnapshot({ fetchFn: async () => Response.json({ error: { message: "no" } }) })).rejects.toMatchObject({ code: "arcgis_invalid_response" });
+    await expect(
+      fetchBrnoPrecinctSnapshot({
+        fetchFn: async () => Response.json({ error: { message: "no" } }),
+      }),
+    ).rejects.toMatchObject({ code: "arcgis_invalid_response" });
   });
 
   it("retries network and timeout failures exactly three times", async () => {
     let calls = 0;
-    await expect(fetchBrnoPrecinctSnapshot({ fetchFn: async () => { calls += 1; throw new Error("network timeout"); }, sleep: async () => undefined })).rejects.toMatchObject({ code: "arcgis_unavailable" });
+    await expect(
+      fetchBrnoPrecinctSnapshot({
+        fetchFn: async () => {
+          calls += 1;
+          throw new Error("network timeout");
+        },
+        sleep: async () => undefined,
+      }),
+    ).rejects.toMatchObject({ code: "arcgis_unavailable" });
     expect(calls).toBe(3);
   });
 
@@ -57,7 +134,9 @@ describe("buildBrnoPrecinctQueryUrl", () => {
       fetchFn: async (input) => {
         const url = new URL(String(input));
         offsets.push(url.searchParams.get("resultOffset") ?? "");
-        return Response.json({ features: offsets.length === 1 ? fullPage : [] });
+        return Response.json({
+          features: offsets.length === 1 ? fullPage : [],
+        });
       },
       sleep: async () => undefined,
     });

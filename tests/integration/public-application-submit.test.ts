@@ -1,6 +1,14 @@
 import "dotenv/config";
 
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { POST } from "@/app/api/public/applications/route";
 import { bootstrapDatabase } from "@/server/bootstrap/bootstrap";
 import { createLookupHash } from "@/lib/crypto/lookups";
@@ -14,18 +22,23 @@ import {
 import { getPublicRegistrationReadModel } from "@/server/public-registration/availability";
 import { PUBLIC_REGISTRATION_RECAPTCHA_ACTION } from "@/lib/recaptcha/public-registration";
 
-const recaptchaFixture = vi.hoisted(() => ({ mode: "ok" as "ok" | "low_score" | "hostname_mismatch" }));
+const recaptchaFixture = vi.hoisted(() => ({
+  mode: "ok" as "ok" | "low_score" | "hostname_mismatch",
+}));
 
 const testEnv = {
   NODE_ENV: "test",
-  DATABASE_URL: process.env.DATABASE_URL ?? "postgresql://ovk:ovk@127.0.0.1:5433/ovk_2026",
+  DATABASE_URL:
+    process.env.DATABASE_URL ?? "postgresql://ovk:ovk@127.0.0.1:5433/ovk_2026",
   AUTH_SECRET: "0123456789abcdef0123456789abcdef",
   AUTH_TRUST_HOST: "true",
   OVK_BASE_URL: "https://dev.example.org",
-  APPLICANT_LOOKUP_HMAC_KEY: "integration-test-lookup-secret-with-enough-length",
+  APPLICANT_LOOKUP_HMAC_KEY:
+    "integration-test-lookup-secret-with-enough-length",
   APPLICANT_LOOKUP_HASH_VERSION: 2,
   APPLICANT_ENCRYPTION_KEY_ID: "T-L8E73y_YlCGsXpOxIoJoyTLnpYRheB9BRD3-xf1Pk",
-  APPLICANT_ENCRYPTION_PUBLIC_JWK_B64URL: "eyJjcnYiOiJYMjU1MTkiLCJ4IjoiNGFWZXFGWkFXRi16b2d6YlFBWXk2U3ZqMmp1dXBCbEd6Mlo3WFR2bmxuSSIsImt0eSI6Ik9LUCJ9",
+  APPLICANT_ENCRYPTION_PUBLIC_JWK_B64URL:
+    "eyJjcnYiOiJYMjU1MTkiLCJ4IjoiNGFWZXFGWkFXRi16b2d6YlFBWXk2U3ZqMmp1dXBCbEd6Mlo3WFR2bmxuSSIsImt0eSI6Ik9LUCJ9",
   RECAPTCHA_SITE_KEY: "integration-site-key",
   RECAPTCHA_PROJECT_ID: "integration-project",
   RECAPTCHA_API_KEY: "integration-api-key",
@@ -41,19 +54,29 @@ const testEnv = {
 
 vi.mock("@/server/config/env", () => ({
   getServerEnv: () => testEnv,
+  getDatabaseUrl: () => testEnv.DATABASE_URL,
 }));
 
 vi.mock("@/server/recaptcha/verification", () => ({
   createRecaptchaEnterpriseVerifier: () => async () => {
     if (recaptchaFixture.mode === "ok") {
-      return { ok: true as const, hostname: "dev.example.org", action: PUBLIC_REGISTRATION_RECAPTCHA_ACTION, score: 0.8, challengeTimestamp: new Date() };
+      return {
+        ok: true as const,
+        hostname: "dev.example.org",
+        action: PUBLIC_REGISTRATION_RECAPTCHA_ACTION,
+        score: 0.8,
+        challengeTimestamp: new Date(),
+      };
     }
     return {
       ok: false as const,
       code: recaptchaFixture.mode,
       reason: recaptchaFixture.mode,
       errorCodes: ["synthetic-test-result"],
-      hostname: recaptchaFixture.mode === "hostname_mismatch" ? "invalid.example" : "dev.example.org",
+      hostname:
+        recaptchaFixture.mode === "hostname_mismatch"
+          ? "invalid.example"
+          : "dev.example.org",
       action: PUBLIC_REGISTRATION_RECAPTCHA_ACTION,
       score: 0.1,
     };
@@ -190,17 +213,31 @@ describe("POST /api/public/applications", () => {
       createLookupHash("203.0.113.10", testEnv.APPLICANT_LOOKUP_HMAC_KEY),
     );
     expect(application.emailHash).toBe(
-      createLookupV2Hash("email", "eva@example.com", testEnv.APPLICANT_LOOKUP_HMAC_KEY),
+      createLookupV2Hash(
+        "email",
+        "eva@example.com",
+        testEnv.APPLICANT_LOOKUP_HMAC_KEY,
+      ),
     );
     expect(application.phoneHash).toBe(
-      createLookupV2Hash("phone", "+420777888999", testEnv.APPLICANT_LOOKUP_HMAC_KEY),
+      createLookupV2Hash(
+        "phone",
+        "+420777888999",
+        testEnv.APPLICANT_LOOKUP_HMAC_KEY,
+      ),
     );
     expect(application.encryptionVersion).toBe(2);
-    expect(application.encryptionKeyId).toBe(testEnv.APPLICANT_ENCRYPTION_KEY_ID);
+    expect(application.encryptionKeyId).toBe(
+      testEnv.APPLICANT_ENCRYPTION_KEY_ID,
+    );
 
     expect(application.encryptedPayload).toBeTruthy();
-    expect(parseApplicantJweProtectedHeader(application.encryptedPayload, testEnv.APPLICANT_ENCRYPTION_KEY_ID))
-      .toMatchObject({ kid: testEnv.APPLICANT_ENCRYPTION_KEY_ID });
+    expect(
+      parseApplicantJweProtectedHeader(
+        application.encryptedPayload,
+        testEnv.APPLICANT_ENCRYPTION_KEY_ID,
+      ),
+    ).toMatchObject({ kid: testEnv.APPLICANT_ENCRYPTION_KEY_ID });
 
     const outboxRows = await prisma.emailOutbox.findMany({
       where: {
@@ -269,9 +306,18 @@ describe("POST /api/public/applications", () => {
   });
 
   it("returns the shared conflict response for duplicate applicant data", async () => {
-    const { pollingPlace, precinct, alternatePrecinct } = await getFixtureSelection();
-    const emailHash = createLookupV2Hash("email", "eva@example.com", testEnv.APPLICANT_LOOKUP_HMAC_KEY);
-    const phoneHash = createLookupV2Hash("phone", "+420777888999", testEnv.APPLICANT_LOOKUP_HMAC_KEY);
+    const { pollingPlace, precinct, alternatePrecinct } =
+      await getFixtureSelection();
+    const emailHash = createLookupV2Hash(
+      "email",
+      "eva@example.com",
+      testEnv.APPLICANT_LOOKUP_HMAC_KEY,
+    );
+    const phoneHash = createLookupV2Hash(
+      "phone",
+      "+420777888999",
+      testEnv.APPLICANT_LOOKUP_HMAC_KEY,
+    );
     await prisma.application.create({
       data: {
         electionId: (
@@ -330,8 +376,14 @@ describe("POST /api/public/applications", () => {
         encryptedPayload: "test-jwe",
         encryptionVersion: 2,
         encryptionKeyId: testEnv.APPLICANT_ENCRYPTION_KEY_ID,
-        emailHash: createLookupHash("other@example.com", testEnv.APPLICANT_LOOKUP_HMAC_KEY),
-        phoneHash: createLookupHash("+420777888111", testEnv.APPLICANT_LOOKUP_HMAC_KEY),
+        emailHash: createLookupHash(
+          "other@example.com",
+          testEnv.APPLICANT_LOOKUP_HMAC_KEY,
+        ),
+        phoneHash: createLookupHash(
+          "+420777888111",
+          testEnv.APPLICANT_LOOKUP_HMAC_KEY,
+        ),
       },
     });
 

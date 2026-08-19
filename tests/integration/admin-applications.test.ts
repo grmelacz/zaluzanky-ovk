@@ -27,7 +27,8 @@ const env = {
   APPLICANT_LOOKUP_HMAC_KEY: "phase6-admin-lookup-secret-with-enough-length",
   APPLICANT_LOOKUP_HASH_VERSION: 2,
   APPLICANT_ENCRYPTION_KEY_ID: "phase6-admin-k1",
-  APPLICANT_ENCRYPTION_PUBLIC_JWK_B64URL: "eyJjcnYiOiJYMjU1MTkiLCJ4IjoiNGFWZXFGWkFXRi16b2d6YlFBWXk2U3ZqMmp1dXBCbEd6Mlo3WFR2bmxuSSIsImt0eSI6Ik9LUCJ9",
+  APPLICANT_ENCRYPTION_PUBLIC_JWK_B64URL:
+    "eyJjcnYiOiJYMjU1MTkiLCJ4IjoiNGFWZXFGWkFXRi16b2d6YlFBWXk2U3ZqMmp1dXBCbEd6Mlo3WFR2bmxuSSIsImt0eSI6Ik9LUCJ9",
   RECAPTCHA_SITE_KEY: "test-site-key",
   RECAPTCHA_API_KEY: "test-api-key",
   RECAPTCHA_EXPECTED_ACTION: "public_registration_submit",
@@ -47,6 +48,8 @@ vi.mock("@/server/config/env", () => ({
       process.env.DATABASE_URL ??
       "postgresql://ovk:ovk@127.0.0.1:5433/ovk_2026",
   }),
+  getDatabaseUrl: () =>
+    process.env.DATABASE_URL ?? "postgresql://ovk:ovk@127.0.0.1:5433/ovk_2026",
 }));
 
 let electionId: string;
@@ -81,8 +84,16 @@ async function createApplication(options: {
       encryptedPayload: "test-jwe-fixture",
       encryptionVersion: 2,
       encryptionKeyId: env.APPLICANT_ENCRYPTION_KEY_ID,
-      emailHash: createLookupV2Hash("email", options.email, env.APPLICANT_LOOKUP_HMAC_KEY),
-      phoneHash: createLookupV2Hash("phone", options.phone, env.APPLICANT_LOOKUP_HMAC_KEY),
+      emailHash: createLookupV2Hash(
+        "email",
+        options.email,
+        env.APPLICANT_LOOKUP_HMAC_KEY,
+      ),
+      phoneHash: createLookupV2Hash(
+        "phone",
+        options.phone,
+        env.APPLICANT_LOOKUP_HMAC_KEY,
+      ),
       lookupHashVersion: 2,
       ...(status === "RELEASED"
         ? {
@@ -220,17 +231,33 @@ describe("admin applications workflow", () => {
     ]);
     expect(JSON.stringify(lookup.items)).not.toContain("shared@example.com");
     const exactId = await listAdminApplications(
-      { applicationId: activeApplication.id, status: "RELEASED", pollingPlaceId },
+      {
+        applicationId: activeApplication.id,
+        status: "RELEASED",
+        pollingPlaceId,
+      },
       { prisma, env },
     );
-    expect(exactId.items.map((item) => item.id)).toEqual([activeApplication.id]);
-    expect((await listAdminApplications({ applicationId: "invalid" }, { prisma, env })).lookupError).toBe("Neplatný filtr aplikací.");
+    expect(exactId.items.map((item) => item.id)).toEqual([
+      activeApplication.id,
+    ]);
+    expect(
+      (
+        await listAdminApplications(
+          { applicationId: "invalid" },
+          { prisma, env },
+        )
+      ).lookupError,
+    ).toBe("Neplatný filtr aplikací.");
     const municipalPartFiltered = await listAdminApplications(
       { municipalPartCode: "26" },
       { prisma, env },
     );
     expect(municipalPartFiltered.items).toHaveLength(1);
-    expect(municipalPartFiltered.items[0]?.pollingPlace.municipalPart).toEqual({ code: "26", name: "Brno-Vinohrady" });
+    expect(municipalPartFiltered.items[0]?.pollingPlace.municipalPart).toEqual({
+      code: "26",
+      name: "Brno-Vinohrady",
+    });
 
     await prisma.application.deleteMany({ where: { electionId } });
     for (let index = 0; index < 26; index += 1) {
@@ -270,7 +297,6 @@ describe("admin applications workflow", () => {
       },
     });
     expect(audit?.payloadJson).toEqual({ electionId });
-
   });
 
   it("releases exactly once with audit history and immediately frees the precinct", async () => {
@@ -307,9 +333,16 @@ describe("admin applications workflow", () => {
       schemaVersion: 4,
       kind: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
       applicationId: application.id,
-      location: { municipalPartName: "Brno-Vinohrady", precinctNumber: "1", pollingPlaceName: "ZŠ", pollingPlaceAddress: "Park 1" },
+      location: {
+        municipalPartName: "Brno-Vinohrady",
+        precinctNumber: "1",
+        pollingPlaceName: "ZŠ",
+        pollingPlaceAddress: "Park 1",
+      },
     });
-    expect(JSON.stringify(releasePayload)).not.toContain("Vyřešeno po domluvě.");
+    expect(JSON.stringify(releasePayload)).not.toContain(
+      "Vyřešeno po domluvě.",
+    );
     expect(JSON.stringify(releasePayload)).not.toContain("release@example.com");
     expect(
       await prisma.auditLog.count({
@@ -382,7 +415,9 @@ describe("admin applications workflow", () => {
         "DROP FUNCTION IF EXISTS phase8_fail_release_outbox_insert();",
       );
     }
-    await expect(prisma.application.findUnique({ where: { id: application.id } })).resolves.toMatchObject({
+    await expect(
+      prisma.application.findUnique({ where: { id: application.id } }),
+    ).resolves.toMatchObject({
       status: "ACTIVE",
       releasedAt: null,
       releasedByAdminId: null,
@@ -390,12 +425,14 @@ describe("admin applications workflow", () => {
     });
     await expect(
       prisma.auditLog.count({
-        where: { action: "admin_application_released", entityId: application.id },
+        where: {
+          action: "admin_application_released",
+          entityId: application.id,
+        },
       }),
     ).resolves.toBe(0);
     await expect(
       prisma.emailOutbox.count({ where: { applicationId: application.id } }),
     ).resolves.toBe(0);
   });
-
 });

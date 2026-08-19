@@ -41,7 +41,6 @@ export const PUBLIC_REGISTRATION_VALIDATION_MESSAGE =
 export const PUBLIC_REGISTRATION_INTERNAL_MESSAGE =
   "Registraci se nepodařilo zpracovat.";
 
-
 export interface PublicApplicationSuccessResponse {
   applicationId: string;
   status: typeof PUBLIC_REGISTRATION_ACCEPTED_STATUS;
@@ -247,21 +246,24 @@ export async function submitPublicApplication(
         normalizedEmail,
         normalizedPhone,
       );
-      const encryptedPayload = await encryptApplicantPayload({
-        schemaVersion: 2,
-        firstName: applicationPayload.firstName,
-        lastName: applicationPayload.lastName,
-        dateOfBirth: applicationPayload.dateOfBirth,
-        residenceAddress: applicationPayload.residenceAddress,
-        phoneE164: applicationPayload.phoneE164,
-        email: applicationPayload.email,
-        pollingPlaceId: applicationPayload.pollingPlaceId,
-        precinctId: applicationPayload.precinctId,
-        gdprConsent: true,
-      }, {
-        keyId: env.APPLICANT_ENCRYPTION_KEY_ID,
-        publicJwkB64url: env.APPLICANT_ENCRYPTION_PUBLIC_JWK_B64URL,
-      });
+      const encryptedPayload = await encryptApplicantPayload(
+        {
+          schemaVersion: 2,
+          firstName: applicationPayload.firstName,
+          lastName: applicationPayload.lastName,
+          dateOfBirth: applicationPayload.dateOfBirth,
+          residenceAddress: applicationPayload.residenceAddress,
+          phoneE164: applicationPayload.phoneE164,
+          email: applicationPayload.email,
+          pollingPlaceId: applicationPayload.pollingPlaceId,
+          precinctId: applicationPayload.precinctId,
+          gdprConsent: true,
+        },
+        {
+          keyId: env.APPLICANT_ENCRYPTION_KEY_ID,
+          publicJwkB64url: env.APPLICANT_ENCRYPTION_PUBLIC_JWK_B64URL,
+        },
+      );
       const application = await tx.application.create({
         data: {
           electionId: election.id,
@@ -313,9 +315,9 @@ export async function submitPublicApplication(
             schemaVersion: EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION,
             kind: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
             applicationId: application.id,
-              to: normalizedEmail,
-              location: locationSnapshot,
-            },
+            to: normalizedEmail,
+            location: locationSnapshot,
+          },
         },
       });
 
@@ -327,8 +329,8 @@ export async function submitPublicApplication(
             schemaVersion: EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION,
             kind: PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
             applicationId: application.id,
-              location: locationSnapshot,
-            },
+            location: locationSnapshot,
+          },
         },
       });
 
@@ -492,9 +494,19 @@ function isUniqueConstraintError(error: unknown): boolean {
   return "code" in error && (error as { code?: string }).code === "P2002";
 }
 
-function municipalPartName(precinct: { precinctNumber: string; sourcePayload: unknown }): string {
+function municipalPartName(precinct: {
+  precinctNumber: string;
+  sourcePayload: unknown;
+}): string {
   const payload = precinct.sourcePayload;
-  const sourceNumber = payload && typeof payload === "object" && !Array.isArray(payload) && "voc" in payload && typeof payload.voc === "string" ? payload.voc : precinct.precinctNumber;
+  const sourceNumber =
+    payload &&
+    typeof payload === "object" &&
+    !Array.isArray(payload) &&
+    "voc" in payload &&
+    typeof payload.voc === "string"
+      ? payload.voc
+      : precinct.precinctNumber;
   const part = getMunicipalPartForPrecinctNumber(sourceNumber);
   if (!part) throw new Error("Precinct has no municipal-part mapping.");
   return part.name;

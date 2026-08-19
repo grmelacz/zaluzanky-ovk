@@ -117,9 +117,18 @@ test("Enterprise checkbox uses its natural size without reserving blank form spa
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  await expect.poll(async () => page.evaluate(() => (
-    window as Window & { __ovkEnterpriseWidgetOptions?: { size?: string } }
-  ).__ovkEnterpriseWidgetOptions?.size)).toBe("normal");
+  await expect
+    .poll(async () =>
+      page.evaluate(
+        () =>
+          (
+            window as Window & {
+              __ovkEnterpriseWidgetOptions?: { size?: string };
+            }
+          ).__ovkEnterpriseWidgetOptions?.size,
+      ),
+    )
+    .toBe("normal");
 
   const frame = page.locator(".recaptcha-frame");
   const action = page.locator(".form-actions");
@@ -128,13 +137,26 @@ test("Enterprise checkbox uses its natural size without reserving blank form spa
     action.boundingBox(),
   ]);
   expect(frameBox?.height).toBe(78);
-  expect((actionBox?.y ?? 0) - ((frameBox?.y ?? 0) + (frameBox?.height ?? 0))).toBeLessThanOrEqual(24);
+  expect(
+    (actionBox?.y ?? 0) - ((frameBox?.y ?? 0) + (frameBox?.height ?? 0)),
+  ).toBeLessThanOrEqual(24);
 
   await page.setViewportSize({ width: 320, height: 900 });
-  await expect.poll(async () => page.evaluate(() => (
-    window as Window & { __ovkEnterpriseWidgetOptions?: { size?: string } }
-  ).__ovkEnterpriseWidgetOptions?.size)).toBe("compact");
-  await expect(page.locator(".recaptcha-frame > .recaptcha-widget-host")).toHaveCount(1);
+  await expect
+    .poll(async () =>
+      page.evaluate(
+        () =>
+          (
+            window as Window & {
+              __ovkEnterpriseWidgetOptions?: { size?: string };
+            }
+          ).__ovkEnterpriseWidgetOptions?.size,
+      ),
+    )
+    .toBe("compact");
+  await expect(
+    page.locator(".recaptcha-frame > .recaptcha-widget-host"),
+  ).toHaveCount(1);
   const dimensions = await page.locator("html").evaluate((html) => ({
     clientWidth: html.clientWidth,
     scrollWidth: html.scrollWidth,
@@ -142,10 +164,21 @@ test("Enterprise checkbox uses its natural size without reserving blank form spa
   expect(dimensions.scrollWidth).toBe(dimensions.clientWidth);
 
   await page.setViewportSize({ width: 1440, height: 900 });
-  await expect.poll(async () => page.evaluate(() => (
-    window as Window & { __ovkEnterpriseWidgetOptions?: { size?: string } }
-  ).__ovkEnterpriseWidgetOptions?.size)).toBe("normal");
-  await expect(page.locator(".recaptcha-frame > .recaptcha-widget-host")).toHaveCount(1);
+  await expect
+    .poll(async () =>
+      page.evaluate(
+        () =>
+          (
+            window as Window & {
+              __ovkEnterpriseWidgetOptions?: { size?: string };
+            }
+          ).__ovkEnterpriseWidgetOptions?.size,
+      ),
+    )
+    .toBe("normal");
+  await expect(
+    page.locator(".recaptcha-frame > .recaptcha-widget-host"),
+  ).toHaveCount(1);
 });
 
 test("Enterprise widget survives App Router navigation without reusing a rendered host", async ({
@@ -169,10 +202,14 @@ test("Enterprise widget survives App Router navigation without reusing a rendere
   await page.getByRole("link", { name: "OVK 2026 – úvod" }).click();
   await expect(page.locator(".recaptcha-frame > div")).toHaveCount(1);
 
-  const enterpriseCalls = await page.evaluate(() => (
-    window as Window & { __ovkEnterpriseCalls?: Array<{ method: string }> }
-  ).__ovkEnterpriseCalls ?? []);
-  expect(enterpriseCalls.filter((call) => call.method === "render").length).toBeGreaterThanOrEqual(2);
+  const enterpriseCalls = await page.evaluate(
+    () =>
+      (window as Window & { __ovkEnterpriseCalls?: Array<{ method: string }> })
+        .__ovkEnterpriseCalls ?? [],
+  );
+  expect(
+    enterpriseCalls.filter((call) => call.method === "render").length,
+  ).toBeGreaterThanOrEqual(2);
   expect(pageErrors).toEqual([]);
 });
 
@@ -199,13 +236,17 @@ async function fillPublicRegistrationForm(
 ) {
   const municipalPart = page.getByLabel("Městská část");
   await municipalPart.selectOption({ index: 1 });
-  await page.locator('select[name="pollingPlaceId"]').selectOption({ index: 1 });
+  await page
+    .locator('select[name="pollingPlaceId"]')
+    .selectOption({ index: 1 });
   await page.locator('select[name="precinctId"]').selectOption({ index: 1 });
   await page.getByLabel("Jméno").fill("Eva");
   await page.getByLabel("Příjmení").fill("Nováková");
   await page.getByLabel("Datum narození").fill("9. 10. 2008");
   await page.getByLabel("E-mail").fill(email);
-  await page.getByLabel("Trvalé bydliště (dle dokladů)").fill("Brno, Janáčkovo náměstí 1");
+  await page
+    .getByLabel("Trvalé bydliště (dle dokladů)")
+    .fill("Brno, Janáčkovo náměstí 1");
   await page.getByLabel("Telefonní číslo").fill(phoneNationalNumber);
   await page.locator('input[name="gdprConsent"]').check();
 }

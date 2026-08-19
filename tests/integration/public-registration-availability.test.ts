@@ -91,7 +91,15 @@ describe("public registration availability", () => {
       data: {
         electionId: election.id,
         name: "Testovací škola",
-        cityQuarterId: (await prisma.cityQuarter.create({ data: { electionId: election.id, name: "Test", normalizedKey: "test" } })).id,
+        cityQuarterId: (
+          await prisma.cityQuarter.create({
+            data: {
+              electionId: election.id,
+              name: "Test",
+              normalizedKey: "test",
+            },
+          })
+        ).id,
         address: "U Testu 1, Brno",
       },
       select: {
@@ -103,7 +111,15 @@ describe("public registration availability", () => {
       data: {
         electionId: election.id,
         name: "Testovací gymnázium",
-        cityQuarterId: (await prisma.cityQuarter.create({ data: { electionId: election.id, name: "Test 2", normalizedKey: "test-2" } })).id,
+        cityQuarterId: (
+          await prisma.cityQuarter.create({
+            data: {
+              electionId: election.id,
+              name: "Test 2",
+              normalizedKey: "test-2",
+            },
+          })
+        ).id,
         address: "U Testu 3, Brno",
       },
       select: {
@@ -148,7 +164,11 @@ describe("public registration availability", () => {
     expect(pollingPlaces[0]?.id).toBe(availablePollingPlace.id);
     expect(pollingPlaces[0]?.availablePrecinctCount).toBe(1);
 
-    const precincts = await listAvailablePrecincts(prisma, election.id, availablePollingPlace.id);
+    const precincts = await listAvailablePrecincts(
+      prisma,
+      election.id,
+      availablePollingPlace.id,
+    );
     expect(precincts).toHaveLength(1);
     expect(precincts[0]?.id).toBe(precinct1002.id);
     expect(precincts[0]?.precinctNumber).toBe("1002");
@@ -177,7 +197,15 @@ describe("public registration availability", () => {
       data: {
         electionId: election.id,
         name: "Obsazena skola",
-        cityQuarterId: (await prisma.cityQuarter.create({ data: { electionId: election.id, name: "Obsazeno", normalizedKey: "obsazeno" } })).id,
+        cityQuarterId: (
+          await prisma.cityQuarter.create({
+            data: {
+              electionId: election.id,
+              name: "Obsazeno",
+              normalizedKey: "obsazeno",
+            },
+          })
+        ).id,
         address: "U Testu 30, Brno",
       },
       select: {
@@ -202,7 +230,11 @@ describe("public registration availability", () => {
     const pollingPlaces = await listAvailablePollingPlaces(prisma, election.id);
     expect(pollingPlaces).toEqual([]);
 
-    const precincts = await listAvailablePrecincts(prisma, election.id, pollingPlace.id);
+    const precincts = await listAvailablePrecincts(
+      prisma,
+      election.id,
+      pollingPlace.id,
+    );
     expect(precincts).toEqual([]);
 
     const readModel = await getPublicRegistrationReadModel(prisma);

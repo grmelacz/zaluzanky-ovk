@@ -38,8 +38,8 @@
     "secrets:generate": "tsx scripts/generate-secrets.ts",
     "worker": "tsx --env-file=.env src/worker/index.ts",
     "outbox:requeue": "tsx --env-file=.env scripts/requeue-email-outbox.ts",
-    "email:smoke:gmail": "tsx --env-file=.env scripts/smoke-gmail-smtp.ts"
-    ,"applicants:purge": "tsx --env-file=.env scripts/purge-applicant-data.ts"
+    "email:smoke:gmail": "tsx --env-file=.env scripts/smoke-gmail-smtp.ts",
+    "applicants:purge": "tsx --env-file=.env scripts/purge-applicant-data.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.9.1",

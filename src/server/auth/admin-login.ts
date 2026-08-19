@@ -4,7 +4,10 @@ import { normalizeEmail } from "@/lib/normalization/email";
 import { getServerEnv, type ServerEnv } from "@/server/config/env";
 import { verifyPassword } from "@/server/auth/password";
 import { getTrustedClientIp } from "@/server/public-registration/request-ip";
-import { adminLoginSchema, type AdminLoginInput } from "@/lib/validation/admin-auth";
+import {
+  adminLoginSchema,
+  type AdminLoginInput,
+} from "@/lib/validation/admin-auth";
 import { findAdminUserByEmail } from "@/server/repositories/admin-users";
 import { getPrismaClient } from "@/server/db/client";
 
@@ -23,12 +26,14 @@ export interface AdminLoginAttemptFailure {
   reason: "validation_error" | "invalid_credentials";
 }
 
-export type AdminLoginAttemptResult = AdminLoginAttemptSuccess | AdminLoginAttemptFailure;
+export type AdminLoginAttemptResult =
+  AdminLoginAttemptSuccess | AdminLoginAttemptFailure;
 
 export interface AuthenticateAdminLoginOptions {
   prisma?: PrismaClient;
   env?: ServerEnv;
-  requestHeaders?: Headers | Record<string, string | string[] | undefined | null>;
+  requestHeaders?:
+    Headers | Record<string, string | string[] | undefined | null>;
 }
 
 export async function authenticateAdminLogin(
@@ -52,7 +57,13 @@ export async function authenticateAdminLogin(
   const admin = await findAdminUserByEmail(parsed.data.email, prisma);
 
   if (!admin || !admin.isActive) {
-    await recordAdminLoginRejected(prisma, env, parsed.data, clientIp, "invalid_credentials");
+    await recordAdminLoginRejected(
+      prisma,
+      env,
+      parsed.data,
+      clientIp,
+      "invalid_credentials",
+    );
 
     return {
       ok: false,
@@ -76,7 +87,13 @@ export async function authenticateAdminLogin(
     };
   }
 
-  await recordAdminLoginSuccess(prisma, env, admin.id, normalizedEmail, clientIp);
+  await recordAdminLoginSuccess(
+    prisma,
+    env,
+    admin.id,
+    normalizedEmail,
+    clientIp,
+  );
 
   return {
     ok: true,
@@ -100,7 +117,10 @@ async function recordAdminLoginSuccess(
     return;
   }
 
-  const emailHash = createLookupHash(normalizedEmail, env.APPLICANT_LOOKUP_HMAC_KEY);
+  const emailHash = createLookupHash(
+    normalizedEmail,
+    env.APPLICANT_LOOKUP_HMAC_KEY,
+  );
   const clientIpHash = clientIp
     ? createLookupHash(clientIp, env.APPLICANT_LOOKUP_HMAC_KEY)
     : null;
@@ -133,7 +153,10 @@ async function recordAdminLoginRejected(
   }
 
   const normalizedEmail = normalizeEmail(input.email);
-  const emailHash = createLookupHash(normalizedEmail, env.APPLICANT_LOOKUP_HMAC_KEY);
+  const emailHash = createLookupHash(
+    normalizedEmail,
+    env.APPLICANT_LOOKUP_HMAC_KEY,
+  );
   const clientIpHash = clientIp
     ? createLookupHash(clientIp, env.APPLICANT_LOOKUP_HMAC_KEY)
     : null;

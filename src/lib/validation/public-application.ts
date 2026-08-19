@@ -1,8 +1,13 @@
-import { isValidPhoneNumber, parsePhoneNumberFromString } from "libphonenumber-js/max";
+import {
+  isValidPhoneNumber,
+  parsePhoneNumberFromString,
+} from "libphonenumber-js/max";
 import { z } from "zod";
 import { normalizePhone } from "@/lib/normalization/phone";
 
-export const PUBLIC_REGISTRATION_BIRTH_DATE_REFERENCE = new Date(Date.UTC(2026, 9, 9));
+export const PUBLIC_REGISTRATION_BIRTH_DATE_REFERENCE = new Date(
+  Date.UTC(2026, 9, 9),
+);
 const PUBLIC_REGISTRATION_LEGAL_BIRTH_DATE = new Date(Date.UTC(2008, 9, 9));
 
 export const publicPhoneCountryCodes = ["+420", "+421"] as const;
@@ -38,13 +43,29 @@ export interface PublicApplicationClientInput {
 }
 
 const basePublicApplicationSchema = z.object({
-  firstName: z.string().trim().min(1, "Zadej jméno.").max(120, "Jméno je příliš dlouhé."),
-  lastName: z.string().trim().min(1, "Zadej příjmení.").max(120, "Příjmení je příliš dlouhé."),
+  firstName: z
+    .string()
+    .trim()
+    .min(1, "Zadej jméno.")
+    .max(120, "Jméno je příliš dlouhé."),
+  lastName: z
+    .string()
+    .trim()
+    .min(1, "Zadej příjmení.")
+    .max(120, "Příjmení je příliš dlouhé."),
   dateOfBirth: z.string().trim().min(1, "Zadej datum narození."),
-  residenceAddress: z.string().trim().min(1, "Zadej adresu pobytu.").max(400, "Adresa je příliš dlouhá."),
+  residenceAddress: z
+    .string()
+    .trim()
+    .min(1, "Zadej adresu pobytu.")
+    .max(400, "Adresa je příliš dlouhá."),
   phoneCountryCode: phoneCountryCodeSchema,
   phoneNationalNumber: z.string().trim().min(3, "Zadej telefonní číslo."),
-  email: z.string().trim().toLowerCase().email("Zadej platnou e-mailovou adresu."),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .email("Zadej platnou e-mailovou adresu."),
   pollingPlaceId: z.string().trim().min(1, "Vyber volební místo."),
   precinctId: z.string().trim().min(1, "Vyber okrsek."),
   gdprConsent: z.boolean().refine((value) => value, {
@@ -53,84 +74,102 @@ const basePublicApplicationSchema = z.object({
   recaptchaToken: z.string().trim(),
 });
 
-export const publicApplicationSchema = basePublicApplicationSchema.superRefine((value, ctx) => {
-  const birthDate = parsePublicDateOfBirth(value.dateOfBirth);
+export const publicApplicationSchema = basePublicApplicationSchema.superRefine(
+  (value, ctx) => {
+    const birthDate = parsePublicDateOfBirth(value.dateOfBirth);
 
-  if (!birthDate) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["dateOfBirth"],
-      message: "Zadej datum ve formátu den.měsíc.rok.",
-    });
-  } else if (!isAllowedBirthDate(birthDate)) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["dateOfBirth"],
-      message: "K účasti musíš mít nejméně 18 let k 9. 10. 2026.",
-    });
-  }
+    if (!birthDate) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["dateOfBirth"],
+        message: "Zadej datum ve formátu den.měsíc.rok.",
+      });
+    } else if (!isAllowedBirthDate(birthDate)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["dateOfBirth"],
+        message: "K účasti musíš mít nejméně 18 let k 9. 10. 2026.",
+      });
+    }
 
-  const canonicalPhone = normalizePhone(`${value.phoneCountryCode}${value.phoneNationalNumber}`);
-  const parsedPhone = parsePhoneNumberFromString(canonicalPhone);
+    const canonicalPhone = normalizePhone(
+      `${value.phoneCountryCode}${value.phoneNationalNumber}`,
+    );
+    const parsedPhone = parsePhoneNumberFromString(canonicalPhone);
 
-  if (!parsedPhone || !isValidPhoneNumber(canonicalPhone)) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["phoneNationalNumber"],
-      message: "Zadej platné telefonní číslo pro zvolenou předvolbu.",
-    });
-  }
-});
+    if (!parsedPhone || !isValidPhoneNumber(canonicalPhone)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["phoneNationalNumber"],
+        message: "Zadej platné telefonní číslo pro zvolenou předvolbu.",
+      });
+    }
+  },
+);
 
-export type PublicApplicationFormInput = z.input<typeof publicApplicationSchema>;
-export type PublicApplicationFormValues = z.output<typeof publicApplicationSchema>;
-export type PublicApplicationClientFormInput = z.input<typeof publicApplicationClientSchema>;
+export type PublicApplicationFormInput = z.input<
+  typeof publicApplicationSchema
+>;
+export type PublicApplicationFormValues = z.output<
+  typeof publicApplicationSchema
+>;
+export type PublicApplicationClientFormInput = z.input<
+  typeof publicApplicationClientSchema
+>;
 
 export type PublicApplicationFieldName = keyof PublicApplicationInput;
-export type PublicApplicationFieldErrors = Record<PublicApplicationFieldName, string | undefined>;
+export type PublicApplicationFieldErrors = Record<
+  PublicApplicationFieldName,
+  string | undefined
+>;
 
-export const EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS: PublicApplicationFieldErrors = {
-  firstName: undefined,
-  lastName: undefined,
-  dateOfBirth: undefined,
-  residenceAddress: undefined,
-  phoneCountryCode: undefined,
-  phoneNationalNumber: undefined,
-  email: undefined,
-  pollingPlaceId: undefined,
-  precinctId: undefined,
-  gdprConsent: undefined,
-  recaptchaToken: undefined,
-};
+export const EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS: PublicApplicationFieldErrors =
+  {
+    firstName: undefined,
+    lastName: undefined,
+    dateOfBirth: undefined,
+    residenceAddress: undefined,
+    phoneCountryCode: undefined,
+    phoneNationalNumber: undefined,
+    email: undefined,
+    pollingPlaceId: undefined,
+    precinctId: undefined,
+    gdprConsent: undefined,
+    recaptchaToken: undefined,
+  };
 
-const publicApplicationClientSchema = basePublicApplicationSchema.superRefine((value, ctx) => {
-  const birthDate = parsePublicDateOfBirth(value.dateOfBirth);
+const publicApplicationClientSchema = basePublicApplicationSchema.superRefine(
+  (value, ctx) => {
+    const birthDate = parsePublicDateOfBirth(value.dateOfBirth);
 
-  if (!birthDate) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["dateOfBirth"],
-      message: "Zadej datum ve formátu den.měsíc.rok.",
-    });
-  } else if (!isAllowedBirthDate(birthDate)) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["dateOfBirth"],
-      message: "K účasti musíš mít nejméně 18 let k 9. 10. 2026.",
-    });
-  }
+    if (!birthDate) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["dateOfBirth"],
+        message: "Zadej datum ve formátu den.měsíc.rok.",
+      });
+    } else if (!isAllowedBirthDate(birthDate)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["dateOfBirth"],
+        message: "K účasti musíš mít nejméně 18 let k 9. 10. 2026.",
+      });
+    }
 
-  const canonicalPhone = normalizePhone(`${value.phoneCountryCode}${value.phoneNationalNumber}`);
-  const parsedPhone = parsePhoneNumberFromString(canonicalPhone);
+    const canonicalPhone = normalizePhone(
+      `${value.phoneCountryCode}${value.phoneNationalNumber}`,
+    );
+    const parsedPhone = parsePhoneNumberFromString(canonicalPhone);
 
-  if (!parsedPhone || !isValidPhoneNumber(canonicalPhone)) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      path: ["phoneNationalNumber"],
-      message: "Zadej platné telefonní číslo pro zvolenou předvolbu.",
-    });
-  }
-});
+    if (!parsedPhone || !isValidPhoneNumber(canonicalPhone)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["phoneNationalNumber"],
+        message: "Zadej platné telefonní číslo pro zvolenou předvolbu.",
+      });
+    }
+  },
+);
 
 export function parsePublicDateOfBirth(value: string): Date | null {
   const compact = value.trim();
@@ -178,7 +217,11 @@ export function validatePublicApplicationForm(
   for (const issue of parsed.error.issues) {
     const fieldName = issue.path[0];
 
-    if (typeof fieldName === "string" && fieldName in errors && !errors[fieldName as PublicApplicationFieldName]) {
+    if (
+      typeof fieldName === "string" &&
+      fieldName in errors &&
+      !errors[fieldName as PublicApplicationFieldName]
+    ) {
       errors[fieldName as PublicApplicationFieldName] = issue.message;
     }
   }

@@ -112,13 +112,26 @@ function mapSuggestions(
   return [...deduplicated.values()];
 }
 
-function formatSuggestionValue(item: z.infer<typeof mapySuggestionItemSchema>): string {
-  const streetName = findRegionalStructureName(item.regionalStructure, "regional.street");
-  const streetNumber = findRegionalStructureName(item.regionalStructure, "regional.address");
-  const cityDistrict = findRegionalStructureName(item.regionalStructure, "regional.municipality_part");
+function formatSuggestionValue(
+  item: z.infer<typeof mapySuggestionItemSchema>,
+): string {
+  const streetName = findRegionalStructureName(
+    item.regionalStructure,
+    "regional.street",
+  );
+  const streetNumber = findRegionalStructureName(
+    item.regionalStructure,
+    "regional.address",
+  );
+  const cityDistrict = findRegionalStructureName(
+    item.regionalStructure,
+    "regional.municipality_part",
+  );
   const city =
-    findRegionalStructureName(item.regionalStructure, "regional.municipality") ??
-    findRegionalStructureName(item.regionalStructure, "regional.city");
+    findRegionalStructureName(
+      item.regionalStructure,
+      "regional.municipality",
+    ) ?? findRegionalStructureName(item.regionalStructure, "regional.city");
   const street = [streetName, streetNumber].filter(Boolean).join(" ");
   const streetPart = street || item.name;
   const zip = item.zip?.trim();
@@ -130,5 +143,8 @@ function findRegionalStructureName(
   regionalStructure: ReadonlyArray<{ name: string; type: string }> | undefined,
   type: string,
 ): string | undefined {
-  return regionalStructure?.find((entry) => entry.type === type)?.name.trim() || undefined;
+  return (
+    regionalStructure?.find((entry) => entry.type === type)?.name.trim() ||
+    undefined
+  );
 }

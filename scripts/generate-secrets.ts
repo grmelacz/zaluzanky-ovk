@@ -5,7 +5,9 @@ import { link, open, rm } from "node:fs/promises";
 function outputPath(args: readonly string[]): string {
   const forwarded = args[0] === "--" ? args.slice(1) : args;
   if (forwarded.length !== 2 || forwarded[0] !== "--output" || !forwarded[1]) {
-    throw new Error("Usage: pnpm secrets:generate -- --output /absolute/path/to/runtime-secrets.env");
+    throw new Error(
+      "Usage: pnpm secrets:generate -- --output /absolute/path/to/runtime-secrets.env",
+    );
   }
   const path = resolve(forwarded[1]);
   if (path.startsWith(`${resolve(".")}/`)) {
@@ -14,8 +16,14 @@ function outputPath(args: readonly string[]): string {
   return path;
 }
 
-async function writeNewSecretFile(path: string, contents: string): Promise<void> {
-  const temporary = resolve(dirname(path), `.${randomBytes(16).toString("hex")}.tmp`);
+async function writeNewSecretFile(
+  path: string,
+  contents: string,
+): Promise<void> {
+  const temporary = resolve(
+    dirname(path),
+    `.${randomBytes(16).toString("hex")}.tmp`,
+  );
   let created = false;
   try {
     const handle = await open(temporary, "wx", 0o600);

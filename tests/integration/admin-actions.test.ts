@@ -12,13 +12,17 @@ import { getPrismaClient } from "@/server/db/client";
 const { testEnv } = vi.hoisted(() => ({
   testEnv: {
     NODE_ENV: "test",
-    DATABASE_URL: process.env.DATABASE_URL ?? "postgresql://ovk:ovk@127.0.0.1:5433/ovk_2026",
+    DATABASE_URL:
+      process.env.DATABASE_URL ??
+      "postgresql://ovk:ovk@127.0.0.1:5433/ovk_2026",
     AUTH_SECRET: "0123456789abcdef0123456789abcdef",
     AUTH_TRUST_HOST: "true",
     OVK_BASE_URL: "https://dev.example.org",
-    APPLICANT_LOOKUP_HMAC_KEY: "integration-admin-actions-secret-with-enough-length",
+    APPLICANT_LOOKUP_HMAC_KEY:
+      "integration-admin-actions-secret-with-enough-length",
     APPLICANT_ENCRYPTION_KEY_ID: "integration-admin-actions-k1",
-    APPLICANT_ENCRYPTION_PUBLIC_JWK_B64URL: "eyJjcnYiOiJYMjU1MTkiLCJ4IjoiNGFWZXFGWkFXRi16b2d6YlFBWXk2U3ZqMmp1dXBCbEd6Mlo3WFR2bmxuSSIsImt0eSI6Ik9LUCJ9",
+    APPLICANT_ENCRYPTION_PUBLIC_JWK_B64URL:
+      "eyJjcnYiOiJYMjU1MTkiLCJ4IjoiNGFWZXFGWkFXRi16b2d6YlFBWXk2U3ZqMmp1dXBCbEd6Mlo3WFR2bmxuSSIsImt0eSI6Ik9LUCJ9",
     RECAPTCHA_SITE_KEY: "integration-site-key",
     RECAPTCHA_PROJECT_ID: "integration-project",
     RECAPTCHA_API_KEY: "integration-api-key",
@@ -35,6 +39,7 @@ const { testEnv } = vi.hoisted(() => ({
 
 vi.mock("@/server/config/env", () => ({
   getServerEnv: () => testEnv,
+  getDatabaseUrl: () => testEnv.DATABASE_URL,
 }));
 
 vi.mock("next-auth", () => ({

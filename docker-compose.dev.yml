@@ -16,13 +16,5 @@ services:
     volumes:
       - dev_postgres_data:/var/lib/postgresql/data
 
-  web:
-    env_file:
-      - .env
-
-  worker:
-    env_file:
-      - .env
-
 volumes:
   dev_postgres_data:

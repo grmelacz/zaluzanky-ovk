@@ -25,25 +25,43 @@ export async function POST(request: Request) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ code: "invalid_filter", message: "Neplatný filtr aplikací." }, { status: 400, headers: noStoreHeaders });
+    return NextResponse.json(
+      { code: "invalid_filter", message: "Neplatný filtr aplikací." },
+      { status: 400, headers: noStoreHeaders },
+    );
   }
   const parsed = adminApplicationListSchema.safeParse(body);
   if (!parsed.success || !parsed.data.lookupKind || !parsed.data.lookupValue) {
-    return NextResponse.json({ code: "invalid_filter", message: "Neplatný filtr aplikací." }, { status: 400, headers: noStoreHeaders });
+    return NextResponse.json(
+      { code: "invalid_filter", message: "Neplatný filtr aplikací." },
+      { status: 400, headers: noStoreHeaders },
+    );
   }
-  const lookupValue = normalizeLookupValue(parsed.data.lookupKind, parsed.data.lookupValue);
-  if (!lookupValue) return NextResponse.json({ code: "invalid_filter", message: "Neplatný filtr aplikací." }, { status: 400, headers: noStoreHeaders });
+  const lookupValue = normalizeLookupValue(
+    parsed.data.lookupKind,
+    parsed.data.lookupValue,
+  );
+  if (!lookupValue)
+    return NextResponse.json(
+      { code: "invalid_filter", message: "Neplatný filtr aplikací." },
+      { status: 400, headers: noStoreHeaders },
+    );
   const result = await listAdminApplications({ ...parsed.data, lookupValue });
-  return NextResponse.json({
-    election: result.election,
-    items: result.items,
-    nextCursor: result.nextCursor,
-  }, { headers: noStoreHeaders });
+  return NextResponse.json(
+    {
+      election: result.election,
+      items: result.items,
+      nextCursor: result.nextCursor,
+    },
+    { headers: noStoreHeaders },
+  );
 }
 
 function isSameOrigin(request: Request): boolean {
   const origin = request.headers.get("origin");
   const fetchSite = request.headers.get("sec-fetch-site");
-  return origin === new URL(getServerEnv().OVK_BASE_URL).origin
-    && (fetchSite === null || fetchSite === "same-origin");
+  return (
+    origin === new URL(getServerEnv().OVK_BASE_URL).origin &&
+    (fetchSite === null || fetchSite === "same-origin")
+  );
 }

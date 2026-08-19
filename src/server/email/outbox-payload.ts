@@ -57,13 +57,25 @@ const locationSchema = z
   })
   .strict();
 
-const payloadBase = z.object({
-  schemaVersion: z.union([z.literal(PREVIOUS_EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION), z.literal(EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION)]),
-  applicationId: z.string().cuid().optional(),
-  location: locationSchema,
-}).superRefine((value, context) => {
-  if (value.schemaVersion === EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION && !value.applicationId) context.addIssue({ code: "custom", message: "Application ID is required for v4 payloads." });
-});
+const payloadBase = z
+  .object({
+    schemaVersion: z.union([
+      z.literal(PREVIOUS_EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION),
+      z.literal(EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION),
+    ]),
+    applicationId: z.string().cuid().optional(),
+    location: locationSchema,
+  })
+  .superRefine((value, context) => {
+    if (
+      value.schemaVersion === EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION &&
+      !value.applicationId
+    )
+      context.addIssue({
+        code: "custom",
+        message: "Application ID is required for v4 payloads.",
+      });
+  });
 
 export const emailOutboxPayloadSchema = z.discriminatedUnion("kind", [
   z
@@ -71,17 +83,41 @@ export const emailOutboxPayloadSchema = z.discriminatedUnion("kind", [
       kind: z.literal(PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY),
       to: z.email(),
     })
-    .extend(payloadBase.shape).strict().superRefine((value, context) => { if (value.schemaVersion === 4 && !value.applicationId) context.addIssue({ code: "custom", message: "Application ID is required for v4 payloads." }); }),
+    .extend(payloadBase.shape)
+    .strict()
+    .superRefine((value, context) => {
+      if (value.schemaVersion === 4 && !value.applicationId)
+        context.addIssue({
+          code: "custom",
+          message: "Application ID is required for v4 payloads.",
+        });
+    }),
   z
     .object({
       kind: z.literal(PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY),
     })
-    .extend(payloadBase.shape).strict().superRefine((value, context) => { if (value.schemaVersion === 4 && !value.applicationId) context.addIssue({ code: "custom", message: "Application ID is required for v4 payloads." }); }),
+    .extend(payloadBase.shape)
+    .strict()
+    .superRefine((value, context) => {
+      if (value.schemaVersion === 4 && !value.applicationId)
+        context.addIssue({
+          code: "custom",
+          message: "Application ID is required for v4 payloads.",
+        });
+    }),
   z
     .object({
       kind: z.literal(ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY),
     })
-    .extend(payloadBase.shape).strict().superRefine((value, context) => { if (value.schemaVersion === 4 && !value.applicationId) context.addIssue({ code: "custom", message: "Application ID is required for v4 payloads." }); }),
+    .extend(payloadBase.shape)
+    .strict()
+    .superRefine((value, context) => {
+      if (value.schemaVersion === 4 && !value.applicationId)
+        context.addIssue({
+          code: "custom",
+          message: "Application ID is required for v4 payloads.",
+        });
+    }),
 ]);
 
 export const publicRegistrationOutboxPayloadSchema = emailOutboxPayloadSchema;

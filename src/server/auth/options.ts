@@ -8,78 +8,83 @@ export function createAuthOptions(): NextAuthOptions {
   const secureCookies = env.NODE_ENV === "production";
 
   return {
-  session: {
-    strategy: "jwt",
-    maxAge: 60 * 60 * 8,
-    updateAge: 60 * 15,
-  },
-  jwt: {
-    maxAge: 60 * 60 * 8,
-  },
-  useSecureCookies: secureCookies,
-  cookies: {
-    sessionToken: {
-      name: `${secureCookies ? "__Secure-" : ""}next-auth.session-token`,
-      options: {
-        httpOnly: true,
-        sameSite: "lax",
-        path: "/",
-        secure: secureCookies,
-      },
+    session: {
+      strategy: "jwt",
+      maxAge: 60 * 60 * 8,
+      updateAge: 60 * 15,
     },
-  },
-  pages: {
-    signIn: "/admin/login",
-  },
-  providers: [
-    CredentialsProvider({
-      name: "Admin login",
-      credentials: {
-        email: {
-          label: "E-mail",
-          type: "email",
-        },
-        password: {
-          label: "Heslo",
-          type: "password",
+    jwt: {
+      maxAge: 60 * 60 * 8,
+    },
+    useSecureCookies: secureCookies,
+    cookies: {
+      sessionToken: {
+        name: `${secureCookies ? "__Secure-" : ""}next-auth.session-token`,
+        options: {
+          httpOnly: true,
+          sameSite: "lax",
+          path: "/",
+          secure: secureCookies,
         },
       },
-      async authorize(rawCredentials, req) {
-        const authOptions = req.headers ? { requestHeaders: req.headers } : {};
-        const result = await authenticateAdminLogin(rawCredentials, authOptions);
+    },
+    pages: {
+      signIn: "/admin/login",
+    },
+    providers: [
+      CredentialsProvider({
+        name: "Admin login",
+        credentials: {
+          email: {
+            label: "E-mail",
+            type: "email",
+          },
+          password: {
+            label: "Heslo",
+            type: "password",
+          },
+        },
+        async authorize(rawCredentials, req) {
+          const authOptions = req.headers
+            ? { requestHeaders: req.headers }
+            : {};
+          const result = await authenticateAdminLogin(
+            rawCredentials,
+            authOptions,
+          );
 
-        if (!result.ok) {
-          return null;
+          if (!result.ok) {
+            return null;
+          }
+
+          return result.admin;
+        },
+      }),
+    ],
+    callbacks: {
+      async jwt({ token, user }) {
+        if (user?.id) {
+          token.sub = user.id;
         }
 
-        return result.admin;
+        if (user?.role !== undefined) {
+          token.role = user.role;
+        }
+
+        return token;
       },
-    }),
-  ],
-  callbacks: {
-    async jwt({ token, user }) {
-      if (user?.id) {
-        token.sub = user.id;
-      }
-
-      if (user?.role !== undefined) {
-        token.role = user.role;
-      }
-
-      return token;
-    },
-    async session({ session, token }) {
-      if (session.user) {
-        session.user.id = token.sub ?? "";
-        if (token.role !== undefined) {
-          session.user.role = token.role;
+      async session({ session, token }) {
+        if (session.user) {
+          session.user.id = token.sub ?? "";
+          if (token.role !== undefined) {
+            session.user.role = token.role;
+          }
         }
-      }
 
-      return session;
+        return session;
+      },
     },
-  },
-  secret: env.AUTH_SECRET,
+    secret: env.AUTH_SECRET,
   } satisfies NextAuthOptions;
 }
 

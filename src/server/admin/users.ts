@@ -33,16 +33,20 @@ export interface AdminUserCreateFailure {
   ok: false;
   reason: "validation_error" | "duplicate_email";
   message: string;
-  fieldErrors: Partial<Record<"email" | "password" | "confirmPassword" | "form", string>>;
+  fieldErrors: Partial<
+    Record<"email" | "password" | "confirmPassword" | "form", string>
+  >;
 }
 
-export type AdminUserCreateResult = AdminUserCreateSuccess | AdminUserCreateFailure;
+export type AdminUserCreateResult =
+  AdminUserCreateSuccess | AdminUserCreateFailure;
 
 export interface CreateAdminUserOptions {
   prisma?: AdminClient;
   env?: ServerEnv;
   actorAdminId: string;
-  requestHeaders?: Headers | Record<string, string | string[] | undefined | null>;
+  requestHeaders?:
+    Headers | Record<string, string | string[] | undefined | null>;
 }
 
 export interface BootstrapAdminUserOptions {
@@ -52,7 +56,9 @@ export interface BootstrapAdminUserOptions {
   password: string;
 }
 
-export async function listAdminUsers(prisma: AdminClient = getPrismaClient()): Promise<AdminUserListItem[]> {
+export async function listAdminUsers(
+  prisma: AdminClient = getPrismaClient(),
+): Promise<AdminUserListItem[]> {
   const admins = await prisma.adminUser.findMany({
     orderBy: [
       {
@@ -129,7 +135,10 @@ export async function createAdminUser(
   }
 
   const passwordHash = await hashPassword(parsed.data.password);
-  const emailHash = createLookupHash(normalizedEmail, env.APPLICANT_LOOKUP_HMAC_KEY);
+  const emailHash = createLookupHash(
+    normalizedEmail,
+    env.APPLICANT_LOOKUP_HMAC_KEY,
+  );
   const clientIpHash = clientIp
     ? createLookupHash(clientIp, env.APPLICANT_LOOKUP_HMAC_KEY)
     : null;
@@ -221,7 +230,10 @@ export async function bootstrapAdminUser(
       createdByAdminId: true,
     },
   });
-  const emailHash = createLookupHash(normalizedEmail, env.APPLICANT_LOOKUP_HMAC_KEY);
+  const emailHash = createLookupHash(
+    normalizedEmail,
+    env.APPLICANT_LOOKUP_HMAC_KEY,
+  );
 
   const admin = await prisma.adminUser.upsert({
     where: {
@@ -281,18 +293,29 @@ export async function bootstrapAdminUser(
 }
 
 function isUniqueConstraintError(error: unknown): boolean {
-  return typeof error === "object" && error !== null && "code" in error && (error as { code?: string }).code === "P2002";
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    (error as { code?: string }).code === "P2002"
+  );
 }
 
 function flattenAdminCreateIssues(
   issues: ReadonlyArray<{ path: ReadonlyArray<PropertyKey>; message: string }>,
 ): Partial<Record<"email" | "password" | "confirmPassword" | "form", string>> {
-  const fieldErrors: Partial<Record<"email" | "password" | "confirmPassword" | "form", string>> = {};
+  const fieldErrors: Partial<
+    Record<"email" | "password" | "confirmPassword" | "form", string>
+  > = {};
 
   for (const issue of issues) {
     const field = issue.path[0];
 
-    if (field === "email" || field === "password" || field === "confirmPassword") {
+    if (
+      field === "email" ||
+      field === "password" ||
+      field === "confirmPassword"
+    ) {
       fieldErrors[field] ??= issue.message;
       continue;
     }

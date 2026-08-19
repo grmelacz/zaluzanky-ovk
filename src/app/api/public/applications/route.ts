@@ -31,7 +31,9 @@ export async function POST(request: Request) {
         },
       });
     } catch {
-      console.error("Failed to persist public registration invalid JSON audit log.");
+      console.error(
+        "Failed to persist public registration invalid JSON audit log.",
+      );
     }
 
     return NextResponse.json(

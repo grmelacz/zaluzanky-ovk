@@ -7,25 +7,60 @@ import {
 import { renderOutboxEmail } from "@/server/email/templates";
 import type { EmailOutboxPayload } from "@/server/email/outbox-payload";
 
-const env = { GMAIL_EMAIL_FROM: "sender@example.com", GMAIL_EMAIL_ADMIN_RECIPIENT: "admin@example.com" } as const;
-const location = { municipalPartName: "Brno-Žabovřesky", precinctNumber: "12", pollingPlaceName: "ZŠ Test", pollingPlaceAddress: "Park 1" };
-const pii = ["Eva Nováková", "eva@example.com", "+420777888999", "2000-01-02", "Secret 42", "cmsecret"];
+const env = {
+  GMAIL_EMAIL_FROM: "sender@example.com",
+  GMAIL_EMAIL_ADMIN_RECIPIENT: "admin@example.com",
+} as const;
+const location = {
+  municipalPartName: "Brno-Žabovřesky",
+  precinctNumber: "12",
+  pollingPlaceName: "ZŠ Test",
+  pollingPlaceAddress: "Park 1",
+};
+const pii = [
+  "Eva Nováková",
+  "eva@example.com",
+  "+420777888999",
+  "2000-01-02",
+  "Secret 42",
+  "cmsecret",
+];
 
 describe("anonymous email templates", () => {
   it.each<EmailOutboxPayload>([
-    { schemaVersion: 3 as const, kind: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY, to: "eva@example.com", location },
-    { schemaVersion: 3 as const, kind: PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY, location },
-    { schemaVersion: 3 as const, kind: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY, location },
+    {
+      schemaVersion: 3 as const,
+      kind: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
+      to: "eva@example.com",
+      location,
+    },
+    {
+      schemaVersion: 3 as const,
+      kind: PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
+      location,
+    },
+    {
+      schemaVersion: 3 as const,
+      kind: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
+      location,
+    },
   ])("renders $kind with only its location snapshot", (payload) => {
     const message = renderOutboxEmail("cmoutbox", payload, env);
-    expect(message.from).toEqual({ name: "Okrskové volební komise Za Lužánky", address: env.GMAIL_EMAIL_FROM });
+    expect(message.from).toEqual({
+      name: "Okrskové volební komise Za Lužánky",
+      address: env.GMAIL_EMAIL_FROM,
+    });
     expect(message.text).toContain("Městská část: Brno-Žabovřesky");
     expect(message.text).toContain("Volební okrsek: 12");
     expect(message.text).toContain("ZŠ Test, Park 1");
     expect(message.html).toContain("Žabovřesky");
     if (payload.kind === PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY) {
-      expect(message.text).toContain("Děkujeme, že pomáháte chránit demokracii.");
-      expect(message.html).toContain("Děkujeme, že pomáháte chránit demokracii.");
+      expect(message.text).toContain(
+        "Děkujeme, že pomáháte chránit demokracii.",
+      );
+      expect(message.html).toContain(
+        "Děkujeme, že pomáháte chránit demokracii.",
+      );
     }
     for (const value of pii) {
       expect(message.subject).not.toContain(value);
@@ -34,26 +69,70 @@ describe("anonymous email templates", () => {
     }
   });
   it("uses applicant address only as confirmation recipient", () => {
-    const message = renderOutboxEmail("cmoutbox", { schemaVersion: 3, kind: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY, to: "eva@example.com", location }, env);
+    const message = renderOutboxEmail(
+      "cmoutbox",
+      {
+        schemaVersion: 3,
+        kind: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
+        to: "eva@example.com",
+        location,
+      },
+      env,
+    );
     expect(message.to).toBe("eva@example.com");
     expect(message.text).not.toContain("eva@example.com");
   });
 
   it("encodes hostile location text as HTML text nodes", () => {
-    const hostileLocation = { municipalPartName: `<tag>&\"'`, precinctNumber: "12", pollingPlaceName: "<img src=x>", pollingPlaceAddress: "&copy;\nBrno" };
-    const message = renderOutboxEmail("cmoutbox", { schemaVersion: 3, kind: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY, to: "eva@example.com", location: hostileLocation }, env);
+    const hostileLocation = {
+      municipalPartName: `<tag>&\"'`,
+      precinctNumber: "12",
+      pollingPlaceName: "<img src=x>",
+      pollingPlaceAddress: "&copy;\nBrno",
+    };
+    const message = renderOutboxEmail(
+      "cmoutbox",
+      {
+        schemaVersion: 3,
+        kind: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
+        to: "eva@example.com",
+        location: hostileLocation,
+      },
+      env,
+    );
     expect(message.html).toContain("&lt;tag&gt;&amp;&quot;&#39;");
     expect(message.html).toContain("&lt;img src=x&gt;");
     expect(message.html).not.toContain("<img src=x>");
   });
 
   it.each<EmailOutboxPayload>([
-    { schemaVersion: 4, kind: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY, applicationId: "cmf9amrmw000008l4d4u6xqkq", to: "eva@example.com", location },
-    { schemaVersion: 4, kind: PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY, applicationId: "cmf9amrmw000008l4d4u6xqkq", location },
-    { schemaVersion: 4, kind: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY, applicationId: "cmf9amrmw000008l4d4u6xqkq", location },
-  ])("renders the immutable application ID for new $kind payloads", (payload) => {
-    const message = renderOutboxEmail("cmoutbox", payload, env);
-    expect(message.text).toContain("Číslo přihlášky: cmf9amrmw000008l4d4u6xqkq");
-    expect(message.html).toContain("cmf9amrmw000008l4d4u6xqkq");
-  });
+    {
+      schemaVersion: 4,
+      kind: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
+      applicationId: "cmf9amrmw000008l4d4u6xqkq",
+      to: "eva@example.com",
+      location,
+    },
+    {
+      schemaVersion: 4,
+      kind: PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
+      applicationId: "cmf9amrmw000008l4d4u6xqkq",
+      location,
+    },
+    {
+      schemaVersion: 4,
+      kind: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
+      applicationId: "cmf9amrmw000008l4d4u6xqkq",
+      location,
+    },
+  ])(
+    "renders the immutable application ID for new $kind payloads",
+    (payload) => {
+      const message = renderOutboxEmail("cmoutbox", payload, env);
+      expect(message.text).toContain(
+        "Číslo přihlášky: cmf9amrmw000008l4d4u6xqkq",
+      );
+      expect(message.html).toContain("cmf9amrmw000008l4d4u6xqkq");
+    },
+  );
 });

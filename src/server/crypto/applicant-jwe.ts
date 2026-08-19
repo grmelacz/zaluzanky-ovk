@@ -76,10 +76,14 @@ function parsePublicX25519Jwk(value: unknown): ApplicantPublicJwk {
   return jwk;
 }
 
-export function parseApplicantPublicJwkB64url(value: string): ApplicantPublicJwk {
+export function parseApplicantPublicJwkB64url(
+  value: string,
+): ApplicantPublicJwk {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(Buffer.from(decodeCanonicalBase64url(value)).toString("utf8"));
+    parsed = JSON.parse(
+      Buffer.from(decodeCanonicalBase64url(value)).toString("utf8"),
+    );
   } catch (error) {
     if (error instanceof z.ZodError) throw error;
     throw new Error("Invalid applicant public JWK environment value.");
@@ -93,7 +97,9 @@ export async function assertApplicantJweContext(
   const publicJwk = parseApplicantPublicJwkB64url(context.publicJwkB64url);
   const thumbprint = await calculateJwkThumbprint(publicJwk);
   if (thumbprint !== context.keyId) {
-    throw new Error("Applicant encryption key ID must equal the public JWK thumbprint.");
+    throw new Error(
+      "Applicant encryption key ID must equal the public JWK thumbprint.",
+    );
   }
   return publicJwk;
 }
@@ -104,7 +110,11 @@ export async function encryptApplicantPayload(
 ): Promise<string> {
   const publicJwk = await assertApplicantJweContext(context);
   const publicKey = await importJWK(publicJwk, APPLICANT_JWE_ALG);
-  return new CompactEncrypt(new TextEncoder().encode(JSON.stringify(applicantPayloadV2Schema.parse(payload))))
+  return new CompactEncrypt(
+    new TextEncoder().encode(
+      JSON.stringify(applicantPayloadV2Schema.parse(payload)),
+    ),
+  )
     .setProtectedHeader({
       alg: APPLICANT_JWE_ALG,
       enc: APPLICANT_JWE_ENC,

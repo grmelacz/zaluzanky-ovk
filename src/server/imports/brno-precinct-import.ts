@@ -84,7 +84,8 @@ export type BrnoImportResult =
       summary?: ImportSummary;
     };
 
-type DisplayImportSummary = ImportSummary | Version2ImportSummary | LegacyImportSummary;
+type DisplayImportSummary =
+  ImportSummary | Version2ImportSummary | LegacyImportSummary;
 
 export interface AdminImportRunList {
   items: Array<{
@@ -178,13 +179,9 @@ function isImportSummary(value: unknown): value is DisplayImportSummary {
   const keys =
     record.version === 3
       ? [
-          "fetchedRows", "createdCityQuarters", "updatedCityQuarters",
-          "createdPollingPlaces", "updatedPollingPlaces", "createdPrecincts",
-          "updatedPrecincts", "unchangedPrecincts", "missingSourceFeatures", "conflicts",
-        ]
-      : record.version === 2
-      ? [
           "fetchedRows",
+          "createdCityQuarters",
+          "updatedCityQuarters",
           "createdPollingPlaces",
           "updatedPollingPlaces",
           "createdPrecincts",
@@ -193,18 +190,29 @@ function isImportSummary(value: unknown): value is DisplayImportSummary {
           "missingSourceFeatures",
           "conflicts",
         ]
-      : record.version === 1
+      : record.version === 2
         ? [
             "fetchedRows",
-            "createdDistricts",
-            "updatedDistricts",
+            "createdPollingPlaces",
+            "updatedPollingPlaces",
             "createdPrecincts",
             "updatedPrecincts",
             "unchangedPrecincts",
             "missingSourceFeatures",
             "conflicts",
           ]
-        : [];
+        : record.version === 1
+          ? [
+              "fetchedRows",
+              "createdDistricts",
+              "updatedDistricts",
+              "createdPrecincts",
+              "updatedPrecincts",
+              "unchangedPrecincts",
+              "missingSourceFeatures",
+              "conflicts",
+            ]
+          : [];
   return (
     keys.length > 0 &&
     keys.every((key) => {
@@ -426,8 +434,19 @@ export async function runBrnoPrecinctImport(options: {
   for (const row of sourceRows) {
     const existingName = quarterNames.get(row.cityQuarterNormalizedKey);
     if (existingName && existingName !== row.cityQuarterName) {
-      await failRun(prisma, runId, actor.id, election.id, "source_validation_failed");
-      return { ok: false, runId, status: "FAILED", code: "source_validation_failed" };
+      await failRun(
+        prisma,
+        runId,
+        actor.id,
+        election.id,
+        "source_validation_failed",
+      );
+      return {
+        ok: false,
+        runId,
+        status: "FAILED",
+        code: "source_validation_failed",
+      };
     }
     quarterNames.set(row.cityQuarterNormalizedKey, row.cityQuarterName);
   }
@@ -606,7 +625,10 @@ async function applySnapshot(
     if (old.pollingPlace.address !== row.pollingPlaceAddress) {
       changedFields.push("pollingPlaceAddress");
     }
-    if (old.pollingPlace.cityQuarter?.normalizedKey ?? "" !== row.cityQuarterNormalizedKey) {
+    if (
+      old.pollingPlace.cityQuarter?.normalizedKey ??
+      "" !== row.cityQuarterNormalizedKey
+    ) {
       changedFields.push("cityQuarterName");
     }
     if (changedFields.length) {
@@ -630,7 +652,10 @@ async function applySnapshot(
   for (const row of rows) {
     const existingName = cityQuarters.get(row.cityQuarterNormalizedKey);
     if (existingName && existingName !== row.cityQuarterName) {
-      throw new ArcGisImportError("source_validation_failed", "Zdroj obsahuje nejednoznačnou městskou čtvrť.");
+      throw new ArcGisImportError(
+        "source_validation_failed",
+        "Zdroj obsahuje nejednoznačnou městskou čtvrť.",
+      );
     }
     cityQuarters.set(row.cityQuarterNormalizedKey, row.cityQuarterName);
   }
@@ -640,13 +665,19 @@ async function applySnapshot(
       select: { id: true, name: true },
     });
     if (!current) {
-      const created = await tx.cityQuarter.create({ data: { electionId, normalizedKey, name }, select: { id: true } });
+      const created = await tx.cityQuarter.create({
+        data: { electionId, normalizedKey, name },
+        select: { id: true },
+      });
       cityQuarterIds.set(normalizedKey, created.id);
       summary.createdCityQuarters += 1;
     } else {
       cityQuarterIds.set(normalizedKey, current.id);
       if (current.name !== name) {
-        await tx.cityQuarter.update({ where: { id: current.id }, data: { name } });
+        await tx.cityQuarter.update({
+          where: { id: current.id },
+          data: { name },
+        });
         summary.updatedCityQuarters += 1;
       }
     }
@@ -655,7 +686,8 @@ async function applySnapshot(
   for (const row of rows) {
     const key = `${row.pollingPlaceName}\u001f${row.pollingPlaceAddress}`;
     const cityQuarterId = cityQuarterIds.get(row.cityQuarterNormalizedKey);
-    if (!cityQuarterId) throw new Error("City-quarter import invariant failed.");
+    if (!cityQuarterId)
+      throw new Error("City-quarter import invariant failed.");
     if (pollingPlaceIds.has(key)) continue;
     const current = await tx.pollingPlace.findUnique({
       where: {
@@ -670,7 +702,10 @@ async function applySnapshot(
     if (current) {
       pollingPlaceIds.set(key, current.id);
       if (current.cityQuarterId !== cityQuarterId) {
-        await tx.pollingPlace.update({ where: { id: current.id }, data: { cityQuarterId } });
+        await tx.pollingPlace.update({
+          where: { id: current.id },
+          data: { cityQuarterId },
+        });
         summary.updatedPollingPlaces += 1;
       }
     } else {

@@ -10,7 +10,10 @@ declare global {
     ovkOnEnterpriseRecaptchaExpired?: () => void;
     grecaptcha?: {
       enterprise?: {
-        render: (container: string | HTMLElement, parameters: Record<string, unknown>) => number;
+        render: (
+          container: string | HTMLElement,
+          parameters: Record<string, unknown>,
+        ) => number;
         execute: (widgetId?: number) => Promise<string>;
         getResponse: (widgetId?: number) => string;
         reset?: (widgetId?: number) => void;
@@ -50,7 +53,8 @@ export async function requestEnterpriseRecaptchaToken(): Promise<string> {
     throw new Error("reCAPTCHA Enterprise is not ready.");
   }
 
-  const widgetId = window.__ovkEnterpriseWidgetId ?? window.ovkEnterpriseWidgetId ?? null;
+  const widgetId =
+    window.__ovkEnterpriseWidgetId ?? window.ovkEnterpriseWidgetId ?? null;
 
   return new Promise<string>((resolve, reject) => {
     let settled = false;
@@ -105,7 +109,11 @@ export async function requestEnterpriseRecaptchaToken(): Promise<string> {
 
     const executeWidget = async () => {
       try {
-        if (typeof enterprise.getResponse === "function" && widgetId !== null && widgetId !== undefined) {
+        if (
+          typeof enterprise.getResponse === "function" &&
+          widgetId !== null &&
+          widgetId !== undefined
+        ) {
           const existingResponse = enterprise.getResponse(widgetId).trim();
 
           if (existingResponse) {
@@ -125,7 +133,9 @@ export async function requestEnterpriseRecaptchaToken(): Promise<string> {
         readResponse();
       } catch (error) {
         rejectToken(
-          error instanceof Error ? error : new Error("reCAPTCHA Enterprise token is not ready."),
+          error instanceof Error
+            ? error
+            : new Error("reCAPTCHA Enterprise token is not ready."),
         );
       }
     };
@@ -146,7 +156,8 @@ export function resetEnterpriseRecaptchaToken() {
     return;
   }
 
-  const widgetId = window.__ovkEnterpriseWidgetId ?? window.ovkEnterpriseWidgetId ?? undefined;
+  const widgetId =
+    window.__ovkEnterpriseWidgetId ?? window.ovkEnterpriseWidgetId ?? undefined;
   const reset = window.grecaptcha?.enterprise?.reset;
 
   window.__ovkEnterpriseToken = "";
@@ -154,7 +165,11 @@ export function resetEnterpriseRecaptchaToken() {
   window.__ovkEnterpriseWidgetId = null;
   window.ovkEnterpriseWidgetId = null;
 
-  if (typeof reset !== "function" || widgetId === undefined || widgetId === null) {
+  if (
+    typeof reset !== "function" ||
+    widgetId === undefined ||
+    widgetId === null
+  ) {
     return;
   }
 

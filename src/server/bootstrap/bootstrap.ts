@@ -1,6 +1,9 @@
 import type { Prisma, PrismaClient } from "../../generated/prisma/client";
 
-type BootstrapDbClient = Pick<PrismaClient, "election" | "cityQuarter" | "pollingPlace" | "precinct">;
+type BootstrapDbClient = Pick<
+  PrismaClient,
+  "election" | "cityQuarter" | "pollingPlace" | "precinct"
+>;
 
 export interface ElectionSeed {
   slug: string;
@@ -152,7 +155,10 @@ export const LOCAL_BOOTSTRAP_FIXTURES: readonly DistrictSeed[] = [
   },
 ];
 
-export async function ensureElection(client: BootstrapDbClient, seed: ElectionSeed) {
+export async function ensureElection(
+  client: BootstrapDbClient,
+  seed: ElectionSeed,
+) {
   return client.election.upsert({
     where: {
       slug: seed.slug,
@@ -188,9 +194,18 @@ export async function seedBootstrapFixtures(
 
   for (const districtSeed of districtSeeds) {
     const cityQuarter = await client.cityQuarter.upsert({
-      where: { electionId_normalizedKey: { electionId, normalizedKey: districtSeed.slug } },
+      where: {
+        electionId_normalizedKey: {
+          electionId,
+          normalizedKey: districtSeed.slug,
+        },
+      },
       update: { name: districtSeed.name },
-      create: { electionId, normalizedKey: districtSeed.slug, name: districtSeed.name },
+      create: {
+        electionId,
+        normalizedKey: districtSeed.slug,
+        name: districtSeed.name,
+      },
       select: { id: true },
     });
     for (const precinctSeed of districtSeed.precincts) {
@@ -257,7 +272,10 @@ export async function bootstrapDatabase(
   client: BootstrapDbClient,
   options: BootstrapDatabaseOptions = {},
 ): Promise<BootstrapDatabaseResult> {
-  const election = await ensureElection(client, options.electionSeed ?? DEFAULT_ELECTION_SEED);
+  const election = await ensureElection(
+    client,
+    options.electionSeed ?? DEFAULT_ELECTION_SEED,
+  );
   const fixtureCounts = options.includeLocalFixtures
     ? await seedBootstrapFixtures(client, election.id)
     : {

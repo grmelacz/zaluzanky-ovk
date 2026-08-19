@@ -44,10 +44,13 @@ describe("searchMapyAddressSuggestions", () => {
       );
     });
 
-    const suggestions = await searchMapyAddressSuggestions("Janackovo namesti 1", {
-      apiKey: "test-api-key",
-      fetchImpl,
-    });
+    const suggestions = await searchMapyAddressSuggestions(
+      "Janackovo namesti 1",
+      {
+        apiKey: "test-api-key",
+        fetchImpl,
+      },
+    );
 
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     expect(suggestions).toEqual([
@@ -60,8 +63,7 @@ describe("searchMapyAddressSuggestions", () => {
     ]);
 
     const firstCall = fetchImpl.mock.calls[0] as
-      | [RequestInfo | URL, RequestInit?]
-      | undefined;
+      [RequestInfo | URL, RequestInit?] | undefined;
 
     if (!firstCall) {
       throw new Error("Fetch was not called.");

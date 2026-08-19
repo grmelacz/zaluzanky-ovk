@@ -10,7 +10,8 @@ const siteFont = Montserrat({
 
 export const metadata: Metadata = {
   title: "OVK 2026 | Za Lužánky",
-  description: "Přihlášení do okrskové volební komise pro komunální volby v Brně 2026.",
+  description:
+    "Přihlášení do okrskové volební komise pro komunální volby v Brně 2026.",
 };
 
 export default function RootLayout({

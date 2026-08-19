@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import {
   EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS,
   type PublicApplicationFieldErrors,
@@ -10,17 +17,22 @@ import {
   type PublicPhoneCountryCode,
   validatePublicApplicationForm,
 } from "@/lib/validation/public-application";
-import {
-  PUBLIC_REGISTRATION_RECAPTCHA_MESSAGE,
-} from "@/lib/recaptcha/public-registration";
-import type { PublicMunicipalPartOption, PublicPollingPlaceOption, PublicPrecinctOption } from "@/server/public-registration/availability";
+import { PUBLIC_REGISTRATION_RECAPTCHA_MESSAGE } from "@/lib/recaptcha/public-registration";
+import type {
+  PublicMunicipalPartOption,
+  PublicPollingPlaceOption,
+  PublicPrecinctOption,
+} from "@/server/public-registration/availability";
 import type { PublicAddressSuggestion } from "@/server/public-registration/mapy-suggestions";
 import {
   RecaptchaEnterpriseScript,
   resetEnterpriseRecaptchaToken,
   requestEnterpriseRecaptchaToken,
 } from "@/components/recaptcha-enterprise";
-import { HIGHLIGHTED_MUNICIPAL_PART_NOTE, isHighlightedMunicipalPart } from "@/lib/election-2026";
+import {
+  HIGHLIGHTED_MUNICIPAL_PART_NOTE,
+  isHighlightedMunicipalPart,
+} from "@/lib/election-2026";
 import Link from "next/link";
 
 interface PublicRegistrationFormProps {
@@ -85,28 +97,48 @@ export function PublicRegistrationForm({
   municipalParts,
 }: PublicRegistrationFormProps) {
   const hasAvailablePollingPlaces = municipalParts.length > 0;
-  const [form, setForm] = useState<PublicApplicationFormInput>(createInitialFormState);
+  const [form, setForm] = useState<PublicApplicationFormInput>(
+    createInitialFormState,
+  );
   const [municipalPartCode, setMunicipalPartCode] = useState("");
   const [touched, setTouched] = useState<FormTouchState>(EMPTY_TOUCH_STATE);
   const [submitAttempted, setSubmitAttempted] = useState(false);
   const [submitNotice, setSubmitNotice] = useState<string | null>(null);
-  const [acceptedSubmission, setAcceptedSubmission] = useState<AcceptedSubmissionState | null>(null);
-  const [serverFieldErrors, setServerFieldErrors] = useState<PublicApplicationFieldErrors>(
-    EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS,
-  );
+  const [acceptedSubmission, setAcceptedSubmission] =
+    useState<AcceptedSubmissionState | null>(null);
+  const [serverFieldErrors, setServerFieldErrors] =
+    useState<PublicApplicationFieldErrors>(
+      EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS,
+    );
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [addressSuggestions, setAddressSuggestions] = useState<PublicAddressSuggestion[]>([]);
-  const [addressSuggestionsPending, setAddressSuggestionsPending] = useState(false);
-  const [addressSuggestionsVisible, setAddressSuggestionsVisible] = useState(false);
+  const [addressSuggestions, setAddressSuggestions] = useState<
+    PublicAddressSuggestion[]
+  >([]);
+  const [addressSuggestionsPending, setAddressSuggestionsPending] =
+    useState(false);
+  const [addressSuggestionsVisible, setAddressSuggestionsVisible] =
+    useState(false);
   const addressSuggestionsHideTimerRef = useRef<number | null>(null);
   const addressSuggestionsListId = useId();
 
-  const selectedMunicipalPart = useMemo(() => municipalParts.find((part) => part.code === municipalPartCode) ?? null, [municipalPartCode, municipalParts]);
+  const selectedMunicipalPart = useMemo(
+    () =>
+      municipalParts.find((part) => part.code === municipalPartCode) ?? null,
+    [municipalPartCode, municipalParts],
+  );
   const pollingPlaces = selectedMunicipalPart?.pollingPlaces ?? [];
-  const selectedPollingPlace = useMemo(() => pollingPlaces.find((pollingPlace) => pollingPlace.id === form.pollingPlaceId) ?? null, [pollingPlaces, form.pollingPlaceId]);
+  const selectedPollingPlace = useMemo(
+    () =>
+      pollingPlaces.find(
+        (pollingPlace) => pollingPlace.id === form.pollingPlaceId,
+      ) ?? null,
+    [pollingPlaces, form.pollingPlaceId],
+  );
   const precinctOptions = selectedPollingPlace?.precincts ?? [];
   const selectedPrecinct = useMemo(
-    () => precinctOptions.find((precinct) => precinct.id === form.precinctId) ?? null,
+    () =>
+      precinctOptions.find((precinct) => precinct.id === form.precinctId) ??
+      null,
     [form.precinctId, precinctOptions],
   );
   const validationErrors: PublicApplicationFieldErrors = useMemo(
@@ -132,10 +164,13 @@ export function PublicRegistrationForm({
     setAddressSuggestions([]);
 
     const timeout = window.setTimeout(() => {
-      void fetch(`/api/public/address-suggestions?query=${encodeURIComponent(query)}`, {
-        cache: "no-store",
-        signal: controller.signal,
-      })
+      void fetch(
+        `/api/public/address-suggestions?query=${encodeURIComponent(query)}`,
+        {
+          cache: "no-store",
+          signal: controller.signal,
+        },
+      )
         .then(async (response) => {
           const payload = (await response.json()) as {
             suggestions?: PublicAddressSuggestion[];
@@ -198,7 +233,9 @@ export function PublicRegistrationForm({
     }));
   }
 
-  function showFieldError(fieldName: PublicApplicationFieldName): string | undefined {
+  function showFieldError(
+    fieldName: PublicApplicationFieldName,
+  ): string | undefined {
     if (!isTouchVisible(fieldName, touched, submitAttempted)) {
       return undefined;
     }
@@ -209,14 +246,17 @@ export function PublicRegistrationForm({
   function selectMunicipalPart(nextMunicipalPartCode: string) {
     setMunicipalPartCode(nextMunicipalPartCode);
     setForm((current) => ({ ...current, pollingPlaceId: "", precinctId: "" }));
-    setTouched((current) => ({ ...current, pollingPlaceId: false, precinctId: false }));
+    setTouched((current) => ({
+      ...current,
+      pollingPlaceId: false,
+      precinctId: false,
+    }));
     setServerFieldErrors(EMPTY_PUBLIC_APPLICATION_FIELD_ERRORS);
     setSubmitNotice(null);
     setAcceptedSubmission(null);
   }
 
   function selectPollingPlace(nextPollingPlaceId: string) {
-
     setForm((current) => ({
       ...current,
       pollingPlaceId: nextPollingPlaceId,
@@ -341,11 +381,16 @@ export function PublicRegistrationForm({
       <article className="panel registration-form-card">
         <span className="eyebrow">Veřejná registrace</span>
         <h2>{electionName}</h2>
-        <p className="meta-note">Vyplň údaje pečlivě. Před odesláním zkontroluj vybraný okrsek.</p>
+        <p className="meta-note">
+          Vyplň údaje pečlivě. Před odesláním zkontroluj vybraný okrsek.
+        </p>
 
         {acceptedSubmission ? (
           <div className="registration-form status-note" role="status">
-            <p>{submitNotice ?? "Děkujeme za registraci. Potvrzení posíláme emailem."}</p>
+            <p>
+              {submitNotice ??
+                "Děkujeme za registraci. Potvrzení posíláme emailem."}
+            </p>
             {acceptedSubmission.applicationId ? (
               <p>
                 Číslo přihlášky: <code>{acceptedSubmission.applicationId}</code>
@@ -374,7 +419,9 @@ export function PublicRegistrationForm({
                   type="text"
                   value={form.firstName}
                   onBlur={() => markTouched("firstName")}
-                  onChange={(event) => updateField("firstName", event.currentTarget.value)}
+                  onChange={(event) =>
+                    updateField("firstName", event.currentTarget.value)
+                  }
                 />
                 {showFieldError("firstName") ? (
                   <p className="field-error" role="alert">
@@ -394,7 +441,9 @@ export function PublicRegistrationForm({
                   type="text"
                   value={form.lastName}
                   onBlur={() => markTouched("lastName")}
-                  onChange={(event) => updateField("lastName", event.currentTarget.value)}
+                  onChange={(event) =>
+                    updateField("lastName", event.currentTarget.value)
+                  }
                 />
                 {showFieldError("lastName") ? (
                   <p className="field-error" role="alert">
@@ -406,7 +455,9 @@ export function PublicRegistrationForm({
               <label className="field">
                 <span>Datum narození</span>
                 <input
-                  data-invalid={showFieldError("dateOfBirth") ? "true" : "false"}
+                  data-invalid={
+                    showFieldError("dateOfBirth") ? "true" : "false"
+                  }
                   inputMode="numeric"
                   name="dateOfBirth"
                   placeholder="9. 10. 2008"
@@ -414,7 +465,9 @@ export function PublicRegistrationForm({
                   type="text"
                   value={form.dateOfBirth}
                   onBlur={() => markTouched("dateOfBirth")}
-                  onChange={(event) => updateField("dateOfBirth", event.currentTarget.value)}
+                  onChange={(event) =>
+                    updateField("dateOfBirth", event.currentTarget.value)
+                  }
                 />
                 {showFieldError("dateOfBirth") ? (
                   <p className="field-error" role="alert">
@@ -434,7 +487,9 @@ export function PublicRegistrationForm({
                   type="email"
                   value={form.email}
                   onBlur={() => markTouched("email")}
-                  onChange={(event) => updateField("email", event.currentTarget.value)}
+                  onChange={(event) =>
+                    updateField("email", event.currentTarget.value)
+                  }
                 />
                 {showFieldError("email") ? (
                   <p className="field-error" role="alert">
@@ -451,9 +506,17 @@ export function PublicRegistrationForm({
                       autoComplete="street-address"
                       aria-autocomplete="list"
                       aria-controls={addressSuggestionsListId}
-                      aria-expanded={addressSuggestionsVisible && (addressSuggestionsPending || addressSuggestions.length > 0)}
-                      data-has-indicator={addressSuggestionsPending ? "true" : "false"}
-                      data-invalid={showFieldError("residenceAddress") ? "true" : "false"}
+                      aria-expanded={
+                        addressSuggestionsVisible &&
+                        (addressSuggestionsPending ||
+                          addressSuggestions.length > 0)
+                      }
+                      data-has-indicator={
+                        addressSuggestionsPending ? "true" : "false"
+                      }
+                      data-invalid={
+                        showFieldError("residenceAddress") ? "true" : "false"
+                      }
                       name="residenceAddress"
                       placeholder="Brno, Janáčkovo náměstí 1"
                       required
@@ -465,28 +528,34 @@ export function PublicRegistrationForm({
                       }}
                       onFocus={() => {
                         if (addressSuggestionsHideTimerRef.current !== null) {
-                          window.clearTimeout(addressSuggestionsHideTimerRef.current);
+                          window.clearTimeout(
+                            addressSuggestionsHideTimerRef.current,
+                          );
                           addressSuggestionsHideTimerRef.current = null;
                         }
                         setAddressSuggestionsVisible(true);
                       }}
                       onChange={(event) => {
                         if (addressSuggestionsHideTimerRef.current !== null) {
-                          window.clearTimeout(addressSuggestionsHideTimerRef.current);
+                          window.clearTimeout(
+                            addressSuggestionsHideTimerRef.current,
+                          );
                           addressSuggestionsHideTimerRef.current = null;
                         }
-                        updateField("residenceAddress", event.currentTarget.value);
+                        updateField(
+                          "residenceAddress",
+                          event.currentTarget.value,
+                        );
                         setAddressSuggestionsVisible(true);
                       }}
                     />
                     {addressSuggestionsPending ? (
-                      <span
-                        aria-hidden="true"
-                        className="input-spinner"
-                      />
+                      <span aria-hidden="true" className="input-spinner" />
                     ) : null}
                   </div>
-                  {addressSuggestionsVisible && (addressSuggestionsPending || addressSuggestions.length > 0) ? (
+                  {addressSuggestionsVisible &&
+                  (addressSuggestionsPending ||
+                    addressSuggestions.length > 0) ? (
                     <div className="suggestion-stack">
                       {addressSuggestions.length > 0 ? (
                         <ul
@@ -502,12 +571,20 @@ export function PublicRegistrationForm({
                                 type="button"
                                 onMouseDown={(event) => {
                                   event.preventDefault();
-                                  if (addressSuggestionsHideTimerRef.current !== null) {
-                                    window.clearTimeout(addressSuggestionsHideTimerRef.current);
-                                    addressSuggestionsHideTimerRef.current = null;
+                                  if (
+                                    addressSuggestionsHideTimerRef.current !==
+                                    null
+                                  ) {
+                                    window.clearTimeout(
+                                      addressSuggestionsHideTimerRef.current,
+                                    );
+                                    addressSuggestionsHideTimerRef.current =
+                                      null;
                                   }
                                 }}
-                                onClick={() => chooseAddressSuggestion(suggestion)}
+                                onClick={() =>
+                                  chooseAddressSuggestion(suggestion)
+                                }
                               >
                                 {suggestion.value}
                               </button>
@@ -529,13 +606,18 @@ export function PublicRegistrationForm({
                 <span>Telefon</span>
                 <div className="phone-grid">
                   <select
-                    data-invalid={showFieldError("phoneNationalNumber") ? "true" : "false"}
+                    data-invalid={
+                      showFieldError("phoneNationalNumber") ? "true" : "false"
+                    }
                     aria-label="Předvolba"
                     name="phoneCountryCode"
                     value={form.phoneCountryCode}
                     onBlur={() => markTouched("phoneNationalNumber")}
                     onChange={(event) => {
-                      updateField("phoneCountryCode", event.currentTarget.value as PublicPhoneCountryCode);
+                      updateField(
+                        "phoneCountryCode",
+                        event.currentTarget.value as PublicPhoneCountryCode,
+                      );
                       markTouched("phoneNationalNumber");
                     }}
                   >
@@ -547,7 +629,9 @@ export function PublicRegistrationForm({
                   </select>
                   <input
                     autoComplete="tel-national"
-                    data-invalid={showFieldError("phoneNationalNumber") ? "true" : "false"}
+                    data-invalid={
+                      showFieldError("phoneNationalNumber") ? "true" : "false"
+                    }
                     aria-label="Telefonní číslo"
                     inputMode="tel"
                     name="phoneNationalNumber"
@@ -556,7 +640,12 @@ export function PublicRegistrationForm({
                     type="tel"
                     value={form.phoneNationalNumber}
                     onBlur={() => markTouched("phoneNationalNumber")}
-                    onChange={(event) => updateField("phoneNationalNumber", event.currentTarget.value)}
+                    onChange={(event) =>
+                      updateField(
+                        "phoneNationalNumber",
+                        event.currentTarget.value,
+                      )
+                    }
                   />
                 </div>
                 {showFieldError("phoneNationalNumber") ? (
@@ -572,28 +661,44 @@ export function PublicRegistrationForm({
                   aria-label="Městská část"
                   name="municipalPartCode"
                   value={municipalPartCode}
-                  onChange={(event) => selectMunicipalPart(event.currentTarget.value)}
+                  onChange={(event) =>
+                    selectMunicipalPart(event.currentTarget.value)
+                  }
                 >
                   <option value="">Vyber městskou část</option>
                   {municipalParts.map((part) => (
-                    <option key={part.code} value={part.code}>{isHighlightedMunicipalPart(part.code) ? `★ ${part.name}` : part.name}</option>
+                    <option key={part.code} value={part.code}>
+                      {isHighlightedMunicipalPart(part.code)
+                        ? `★ ${part.name}`
+                        : part.name}
+                    </option>
                   ))}
                 </select>
-                <small className="field-support">{HIGHLIGHTED_MUNICIPAL_PART_NOTE}</small>
+                <small className="field-support">
+                  {HIGHLIGHTED_MUNICIPAL_PART_NOTE}
+                </small>
               </label>
 
               <label className="field polling-place-field">
                 <span>Volební místo</span>
                 <select
-                  data-invalid={showFieldError("pollingPlaceId") ? "true" : "false"}
+                  data-invalid={
+                    showFieldError("pollingPlaceId") ? "true" : "false"
+                  }
                   disabled={!municipalPartCode}
                   name="pollingPlaceId"
                   required
                   value={form.pollingPlaceId}
                   onBlur={() => markTouched("pollingPlaceId")}
-                  onChange={(event) => selectPollingPlace(event.currentTarget.value)}
+                  onChange={(event) =>
+                    selectPollingPlace(event.currentTarget.value)
+                  }
                 >
-                  <option value="">{municipalPartCode ? "Vyber volební místo" : "Nejprve vyber městskou část"}</option>
+                  <option value="">
+                    {municipalPartCode
+                      ? "Vyber volební místo"
+                      : "Nejprve vyber městskou část"}
+                  </option>
                   {pollingPlaces.map((pollingPlace) => (
                     <option key={pollingPlace.id} value={pollingPlace.id}>
                       {pollingPlace.label}
@@ -621,7 +726,11 @@ export function PublicRegistrationForm({
                     markTouched("precinctId");
                   }}
                 >
-                  <option value="">{form.pollingPlaceId ? "Vyber volební okrsek" : "Nejprve vyber volební místo"}</option>
+                  <option value="">
+                    {form.pollingPlaceId
+                      ? "Vyber volební okrsek"
+                      : "Nejprve vyber volební místo"}
+                  </option>
                   {precinctOptions.map((precinct) => (
                     <option key={precinct.id} value={precinct.id}>
                       {formatPrecinctText(precinct)}
@@ -638,18 +747,35 @@ export function PublicRegistrationForm({
               <div className="field field-switch">
                 <input
                   id="gdpr-consent"
-                  aria-describedby={showFieldError("gdprConsent") ? "gdpr-consent-error" : undefined}
-                  data-invalid={showFieldError("gdprConsent") ? "true" : "false"}
+                  aria-describedby={
+                    showFieldError("gdprConsent")
+                      ? "gdpr-consent-error"
+                      : undefined
+                  }
+                  data-invalid={
+                    showFieldError("gdprConsent") ? "true" : "false"
+                  }
                   name="gdprConsent"
                   required
                   type="checkbox"
                   checked={form.gdprConsent}
                   onBlur={() => markTouched("gdprConsent")}
-                  onChange={(event) => updateField("gdprConsent", event.currentTarget.checked)}
+                  onChange={(event) =>
+                    updateField("gdprConsent", event.currentTarget.checked)
+                  }
                 />
-                <label htmlFor="gdpr-consent">Beru na vědomí <Link className="privacy-link" href="/ochrana-osobnich-udaju">zásady zpracování osobních údajů</Link></label>
+                <label htmlFor="gdpr-consent">
+                  Beru na vědomí{" "}
+                  <Link className="privacy-link" href="/ochrana-osobnich-udaju">
+                    zásady zpracování osobních údajů
+                  </Link>
+                </label>
                 {showFieldError("gdprConsent") ? (
-                  <p className="field-error" id="gdpr-consent-error" role="alert">
+                  <p
+                    className="field-error"
+                    id="gdpr-consent-error"
+                    role="alert"
+                  >
                     {showFieldError("gdprConsent")}
                   </p>
                 ) : null}
@@ -664,7 +790,9 @@ export function PublicRegistrationForm({
               <button className="cta" disabled={isSubmitting} type="submit">
                 {isSubmitting ? "Odesílám..." : "Odeslat registraci"}
               </button>
-              <p className="hint">Po úspěšném odeslání ti potvrdíme přijetí přihlášky.</p>
+              <p className="hint">
+                Po úspěšném odeslání ti potvrdíme přijetí přihlášky.
+              </p>
             </div>
 
             {submitNotice ? (
@@ -675,7 +803,6 @@ export function PublicRegistrationForm({
           </form>
         )}
       </article>
-
     </section>
   );
 }

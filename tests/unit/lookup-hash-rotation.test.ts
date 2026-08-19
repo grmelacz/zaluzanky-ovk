@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { createLookupV3Hash, parseLookupHmacKey } from "@/server/crypto/lookup-hash";
+import {
+  createLookupV3Hash,
+  parseLookupHmacKey,
+} from "@/server/crypto/lookup-hash";
 
 describe("Phase 9.8 lookup HMAC contract", () => {
   const key = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8";

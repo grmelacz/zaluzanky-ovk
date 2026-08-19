@@ -52,13 +52,17 @@ async function cleanupTestElection() {
 
 async function fillPublicRegistrationForm(page: Page, email: string) {
   await page.getByLabel("Městská část").selectOption({ index: 1 });
-  await page.locator('select[name="pollingPlaceId"]').selectOption({ index: 1 });
+  await page
+    .locator('select[name="pollingPlaceId"]')
+    .selectOption({ index: 1 });
   await page.locator('select[name="precinctId"]').selectOption({ index: 1 });
   await page.getByLabel("Jméno").fill("Eva");
   await page.getByLabel("Příjmení").fill("Nováková");
   await page.getByLabel("Datum narození").fill("9. 10. 2008");
   await page.getByLabel("E-mail").fill(email);
-  await page.getByLabel("Trvalé bydliště (dle dokladů)").fill("Brno, Janáčkovo náměstí 1");
+  await page
+    .getByLabel("Trvalé bydliště (dle dokladů)")
+    .fill("Brno, Janáčkovo náměstí 1");
   await page.getByLabel("Telefonní číslo").fill(smokePhoneNationalNumber);
   await page.locator('input[name="gdprConsent"]').evaluate((element) => {
     (element as HTMLInputElement).click();
@@ -169,9 +173,11 @@ test.describe("reCAPTCHA Enterprise smoke", () => {
       0,
     );
 
-    await expect(page.getByText("Registrace byla přijata")).toBeVisible({
-      timeout: 30000,
-    });
+    await expect(
+      page
+        .getByRole("status")
+        .getByText("Děkujeme za registraci. Potvrzení posíláme emailem."),
+    ).toBeVisible({ timeout: 30_000 });
 
     const application = await prisma.application.findFirst({
       where: { election: { slug: electionSlug } },

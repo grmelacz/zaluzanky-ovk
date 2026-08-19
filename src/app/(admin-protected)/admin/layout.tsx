@@ -13,5 +13,19 @@ export default async function ProtectedAdminLayout({
     redirect("/admin/login");
   }
 
-  return <><nav className="admin-main-nav" aria-label="Administrace"><Link href="/admin">Přehled</Link><Link href="/admin/applications">Přehled přihlášek</Link><Link href="/admin/users">Admin účty</Link><Link href="/">Veřejná část</Link></nav>{children}<footer className="admin-footer"><Link href="/admin/imports">Import okrsků</Link><Link href="/admin/rotation">Rotace klíčů</Link></footer></>;
+  return (
+    <>
+      <nav className="admin-main-nav" aria-label="Administrace">
+        <Link href="/admin">Přehled</Link>
+        <Link href="/admin/applications">Přehled přihlášek</Link>
+        <Link href="/admin/users">Admin účty</Link>
+        <Link href="/">Veřejná část</Link>
+      </nav>
+      {children}
+      <footer className="admin-footer">
+        <Link href="/admin/imports">Import okrsků</Link>
+        <Link href="/admin/rotation">Rotace klíčů</Link>
+      </footer>
+    </>
+  );
 }

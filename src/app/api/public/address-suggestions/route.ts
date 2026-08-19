@@ -24,7 +24,9 @@ export async function GET(request: Request) {
     );
   }
 
-  const suggestions = await searchMapyAddressSuggestionsFromEnv(parsed.data.query);
+  const suggestions = await searchMapyAddressSuggestionsFromEnv(
+    parsed.data.query,
+  );
 
   return NextResponse.json({
     suggestions,

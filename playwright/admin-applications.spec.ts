@@ -119,12 +119,10 @@ test("refuses an anonymous export request without returning applicant data", asy
     form: { format: "csv" },
   });
   expect([403, 429]).toContain(response.status());
-  expect((await response.text())).not.toContain(applicantEmail);
+  expect(await response.text()).not.toContain(applicantEmail);
 });
 
-test("lists, opens, and releases an application", async ({
-  page,
-}) => {
+test("lists, opens, and releases an application", async ({ page }) => {
   await page.goto("/admin/login");
   await page.getByLabel("E-mail").fill(adminEmail);
   await page.getByLabel("Heslo").fill(adminPassword);
@@ -142,7 +140,9 @@ test("lists, opens, and releases an application", async ({
   // The detail view intentionally keeps applicant PII encrypted and does not
   // render it. The detail's actionable contract is the reserved precinct and
   // its release control.
-  await expect(page.getByRole("heading", { name: "Okrsek 1" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("heading", { name: "Okrsek 1" })).toBeVisible({
+    timeout: 15_000,
+  });
   await page.getByLabel("Důvod uvolnění").fill("Uchazečka se omluvila.");
   await page.getByRole("button", { name: "Uvolnit rezervaci" }).click();
   await expect(page.getByText("Přihláška · uvolněná")).toBeVisible();
@@ -171,23 +171,36 @@ test("downloads an authenticated encrypted bundle without putting lookup PII in 
   await expect(page).toHaveURL(/\/admin$/);
 
   await page.goto("/admin/applications?status=RELEASED");
-  const exportSection = page.getByRole("heading", { name: "Export přihlášek" }).locator("..");
-  await expect(page).not.toHaveURL(new RegExp(encodeURIComponent(applicantEmail)));
+  const exportSection = page
+    .getByRole("heading", { name: "Export přihlášek" })
+    .locator("..");
+  await expect(page).not.toHaveURL(
+    new RegExp(encodeURIComponent(applicantEmail)),
+  );
 
   const [bundle] = await Promise.all([
     page.waitForEvent("download"),
-    exportSection.getByRole("button", { name: "Stáhnout šifrovaný balíček" }).click(),
+    exportSection
+      .getByRole("button", { name: "Stáhnout šifrovaný balíček" })
+      .click(),
   ]);
-  expect(bundle.suggestedFilename()).toMatch(/^ovk-prihlasky-\d{4}-\d{2}-\d{2}\.ovkbundle\.json$/);
+  expect(bundle.suggestedFilename()).toMatch(
+    /^ovk-prihlasky-\d{4}-\d{2}-\d{2}\.ovkbundle\.json$/,
+  );
   const bundleText = await readDownloadText(bundle);
   expect(bundleText).not.toContain(applicantEmail);
   expect(bundleText).not.toContain("emailHash");
-  const payload = JSON.parse(bundleText) as { recordCount: number; applications: Array<{ jwe: string }> };
+  const payload = JSON.parse(bundleText) as {
+    recordCount: number;
+    applications: Array<{ jwe: string }>;
+  };
   expect(payload.recordCount).toBe(0);
   expect(payload.applications).toEqual([]);
 });
 
-test("keeps export controls usable at the supported viewport widths", async ({ page }) => {
+test("keeps export controls usable at the supported viewport widths", async ({
+  page,
+}) => {
   await page.goto("/admin/login");
   await page.getByLabel("E-mail").fill(adminEmail);
   await page.getByLabel("Heslo").fill(adminPassword);
@@ -200,17 +213,27 @@ test("keeps export controls usable at the supported viewport widths", async ({ p
     const exportSection = page
       .getByRole("heading", { name: "Export přihlášek" })
       .locator("..");
-    await expect(exportSection.getByRole("button", { name: "Stáhnout šifrovaný balíček" })).toBeVisible();
-    expect(await page.locator("body").evaluate((body) => body.scrollWidth <= body.clientWidth)).toBe(true);
+    await expect(
+      exportSection.getByRole("button", { name: "Stáhnout šifrovaný balíček" }),
+    ).toBeVisible();
+    expect(
+      await page
+        .locator("body")
+        .evaluate((body) => body.scrollWidth <= body.clientWidth),
+    ).toBe(true);
   }
 });
 
-async function readDownloadText(download: import("@playwright/test").Download): Promise<string> {
+async function readDownloadText(
+  download: import("@playwright/test").Download,
+): Promise<string> {
   const stream = await download.createReadStream();
   return (await readStreamToBuffer(stream)).toString("utf8");
 }
 
-async function readStreamToBuffer(stream: NodeJS.ReadableStream | null): Promise<Buffer> {
+async function readStreamToBuffer(
+  stream: NodeJS.ReadableStream | null,
+): Promise<Buffer> {
   if (!stream) throw new Error("Download stream is unavailable.");
   const chunks: Buffer[] = [];
   for await (const chunk of stream) chunks.push(Buffer.from(chunk));

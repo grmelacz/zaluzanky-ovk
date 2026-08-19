@@ -23,24 +23,39 @@ const serverEnvSchema = z.object({
   RECAPTCHA_MIN_SCORE: z.coerce.number().min(0).max(1).default(0.5),
   MAPY_API_KEY: z.string().min(1),
   GMAIL_SMTP_HOST: z.literal("smtp.gmail.com").optional(),
-  GMAIL_SMTP_PORT: z.coerce.number().int().refine((value) => value === 587, {
-    message: "GMAIL_SMTP_PORT must be 587.",
-  }).optional(),
+  GMAIL_SMTP_PORT: z.coerce
+    .number()
+    .int()
+    .refine((value) => value === 587, {
+      message: "GMAIL_SMTP_PORT must be 587.",
+    })
+    .optional(),
   GMAIL_SMTP_USERNAME: z.literal("sender@example.com").optional(),
   GMAIL_SMTP_APP_PASSWORD: z.string().length(16).optional(),
   GMAIL_EMAIL_FROM: z.literal("sender@example.com").optional(),
   GMAIL_EMAIL_ADMIN_RECIPIENT: z.email().optional(),
 });
 
+const databaseEnvSchema = z.object({
+  DATABASE_URL: z.string().min(1),
+});
+
+const workerEnvSchema = databaseEnvSchema.extend({
+  GMAIL_SMTP_HOST: z.literal("smtp.gmail.com"),
+  GMAIL_SMTP_PORT: z.coerce
+    .number()
+    .int()
+    .refine((value) => value === 587, {
+      message: "GMAIL_SMTP_PORT must be 587.",
+    }),
+  GMAIL_SMTP_USERNAME: z.literal("sender@example.com"),
+  GMAIL_SMTP_APP_PASSWORD: z.string().length(16),
+  GMAIL_EMAIL_FROM: z.literal("sender@example.com"),
+  GMAIL_EMAIL_ADMIN_RECIPIENT: z.email(),
+});
+
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
-export type EmailDeliveryEnv = ServerEnv & {
-  GMAIL_SMTP_HOST: "smtp.gmail.com";
-  GMAIL_SMTP_PORT: 587;
-  GMAIL_SMTP_USERNAME: "sender@example.com";
-  GMAIL_SMTP_APP_PASSWORD: string;
-  GMAIL_EMAIL_FROM: "sender@example.com";
-  GMAIL_EMAIL_ADMIN_RECIPIENT: string;
-};
+export type EmailDeliveryEnv = z.infer<typeof workerEnvSchema>;
 
 let cachedEnv: ServerEnv | null = null;
 
@@ -53,9 +68,14 @@ export function getServerEnv(
 
   let environment: NodeJS.ProcessEnv;
   try {
-    environment = resolveSecretFileEnvironment({ ...process.env, ...overrides }) as NodeJS.ProcessEnv;
+    environment = resolveSecretFileEnvironment({
+      ...process.env,
+      ...overrides,
+    }) as NodeJS.ProcessEnv;
   } catch {
-    throw new Error("Invalid server environment: secret file configuration is invalid.");
+    throw new Error(
+      "Invalid server environment: secret file configuration is invalid.",
+    );
   }
 
   const parsed = serverEnvSchema.safeParse(environment);
@@ -75,8 +95,65 @@ export function getServerEnv(
   return parsed.data;
 }
 
+function resolveRuntimeEnvironment(
+  overrides?: Partial<NodeJS.ProcessEnv>,
+): NodeJS.ProcessEnv {
+  try {
+    return resolveSecretFileEnvironment({
+      ...process.env,
+      ...overrides,
+    }) as NodeJS.ProcessEnv;
+  } catch {
+    throw new Error(
+      "Invalid runtime environment: secret file configuration is invalid.",
+    );
+  }
+}
+
+function parseEnvironment<T extends z.ZodType>(
+  schema: T,
+  environment: NodeJS.ProcessEnv,
+  scope: string,
+): z.infer<T> {
+  const parsed = schema.safeParse(environment);
+  if (!parsed.success) {
+    const formatted = parsed.error.issues
+      .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+      .join("; ");
+    throw new Error(`Invalid ${scope} environment: ${formatted}`);
+  }
+  return parsed.data;
+}
+
+export function getDatabaseUrl(overrides?: Partial<NodeJS.ProcessEnv>): string {
+  return parseEnvironment(
+    databaseEnvSchema,
+    resolveRuntimeEnvironment(overrides),
+    "database",
+  ).DATABASE_URL;
+}
+
+export function getWorkerEnv(
+  overrides?: Partial<NodeJS.ProcessEnv>,
+): EmailDeliveryEnv {
+  return parseEnvironment(
+    workerEnvSchema,
+    resolveRuntimeEnvironment(overrides),
+    "worker",
+  );
+}
+
 export function getEmailDeliveryEnv(
-  env: ServerEnv = getServerEnv(),
+  env: Pick<
+    ServerEnv,
+    | "DATABASE_URL"
+    | "GMAIL_SMTP_HOST"
+    | "GMAIL_SMTP_PORT"
+    | "GMAIL_SMTP_USERNAME"
+    | "GMAIL_SMTP_APP_PASSWORD"
+    | "GMAIL_EMAIL_FROM"
+    | "GMAIL_EMAIL_ADMIN_RECIPIENT"
+  > = getWorkerEnv(),
 ): EmailDeliveryEnv {
   if (
     !env.GMAIL_SMTP_HOST ||
@@ -92,13 +169,23 @@ export function getEmailDeliveryEnv(
   }
 
   if (
-    env.GMAIL_EMAIL_ADMIN_RECIPIENT.toLowerCase() === env.GMAIL_EMAIL_FROM.toLowerCase()
-    || env.GMAIL_EMAIL_ADMIN_RECIPIENT.toLowerCase() === env.GMAIL_SMTP_USERNAME.toLowerCase()
+    env.GMAIL_EMAIL_ADMIN_RECIPIENT.toLowerCase() ===
+      env.GMAIL_EMAIL_FROM.toLowerCase() ||
+    env.GMAIL_EMAIL_ADMIN_RECIPIENT.toLowerCase() ===
+      env.GMAIL_SMTP_USERNAME.toLowerCase()
   ) {
     throw new Error(
       "Invalid email delivery environment: GMAIL_EMAIL_ADMIN_RECIPIENT must differ from the Gmail sender.",
     );
   }
 
-  return env as EmailDeliveryEnv;
+  return {
+    DATABASE_URL: env.DATABASE_URL,
+    GMAIL_SMTP_HOST: env.GMAIL_SMTP_HOST,
+    GMAIL_SMTP_PORT: env.GMAIL_SMTP_PORT,
+    GMAIL_SMTP_USERNAME: env.GMAIL_SMTP_USERNAME,
+    GMAIL_SMTP_APP_PASSWORD: env.GMAIL_SMTP_APP_PASSWORD,
+    GMAIL_EMAIL_FROM: env.GMAIL_EMAIL_FROM,
+    GMAIL_EMAIL_ADMIN_RECIPIENT: env.GMAIL_EMAIL_ADMIN_RECIPIENT,
+  } as EmailDeliveryEnv;
 }

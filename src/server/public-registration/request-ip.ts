@@ -26,12 +26,18 @@ export function getTrustedClientIp(headers: RequestHeadersLike): string | null {
   return realIp && realIp.length > 0 ? realIp : null;
 }
 
-function getHeaderValue(headers: RequestHeadersLike, name: string): string | null {
+function getHeaderValue(
+  headers: RequestHeadersLike,
+  name: string,
+): string | null {
   if (typeof headers.get === "function") {
     return headers.get(name)?.trim() ?? null;
   }
 
-  const headerRecord = headers as Record<string, string | string[] | undefined | null>;
+  const headerRecord = headers as Record<
+    string,
+    string | string[] | undefined | null
+  >;
   const value = headerRecord[name] ?? headerRecord[name.toLowerCase()];
 
   if (Array.isArray(value)) {

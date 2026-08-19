@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { getServerEnv } from "@/server/config/env";
-import { sessionTokenFromCookie, verifyRotationCsrfToken } from "@/server/auth/rotation-csrf";
+import {
+  sessionTokenFromCookie,
+  verifyRotationCsrfToken,
+} from "@/server/auth/rotation-csrf";
 
 export const ROTATION_HTTP_MAX_BYTES = 50 * 1024 * 1024;
 
@@ -10,27 +13,54 @@ export const rotationNoStoreHeaders = {
   "X-Content-Type-Options": "nosniff",
 } as const;
 
-export function isTrustedRotationMutationRequest(request: Request, adminId: string): boolean {
+export function isTrustedRotationMutationRequest(
+  request: Request,
+  adminId: string,
+): boolean {
   const env = getServerEnv();
   const origin = request.headers.get("origin");
   const fetchSite = request.headers.get("sec-fetch-site");
-  if (origin !== new URL(env.OVK_BASE_URL).origin || (fetchSite !== null && fetchSite !== "same-origin")) return false;
-  const sessionToken = sessionTokenFromCookie(request.headers.get("cookie"), env.NODE_ENV === "production");
+  if (
+    origin !== new URL(env.OVK_BASE_URL).origin ||
+    (fetchSite !== null && fetchSite !== "same-origin")
+  )
+    return false;
+  const sessionToken = sessionTokenFromCookie(
+    request.headers.get("cookie"),
+    env.NODE_ENV === "production",
+  );
   const token = request.headers.get("x-ovk-csrf-token");
-  return !!sessionToken && !!token && verifyRotationCsrfToken({ token, adminId, sessionToken, secret: env.AUTH_SECRET });
+  return (
+    !!sessionToken &&
+    !!token &&
+    verifyRotationCsrfToken({
+      token,
+      adminId,
+      sessionToken,
+      secret: env.AUTH_SECRET,
+    })
+  );
 }
 
 function skipWhitespace(text: string, index: number): number {
-  while (index < text.length && /[\u0009\u000a\u000d\u0020]/.test(text[index]!)) index += 1;
+  while (index < text.length && /[\u0009\u000a\u000d\u0020]/.test(text[index]!))
+    index += 1;
   return index;
 }
 
-function scanJsonString(text: string, start: number): { end: number; value: string } {
+function scanJsonString(
+  text: string,
+  start: number,
+): { end: number; value: string } {
   if (text[start] !== '"') throw new Error("invalid_json");
   let index = start + 1;
   while (index < text.length) {
     const char = text[index]!;
-    if (char === '"') return { end: index + 1, value: JSON.parse(text.slice(start, index + 1)) as string };
+    if (char === '"')
+      return {
+        end: index + 1,
+        value: JSON.parse(text.slice(start, index + 1)) as string,
+      };
     if (char === "\\") {
       index += 1;
       if (index >= text.length) throw new Error("invalid_json");
@@ -74,7 +104,11 @@ function scanJsonValue(text: string, offset: number): number {
   if (char === '"') return scanJsonString(text, index).end;
   const primitiveEnd = (() => {
     let end = index;
-    while (end < text.length && !/[\u0009\u000a\u000d\u0020,\]\}]/.test(text[end]!)) end += 1;
+    while (
+      end < text.length &&
+      !/[\u0009\u000a\u000d\u0020,\]\}]/.test(text[end]!)
+    )
+      end += 1;
     return end;
   })();
   if (primitiveEnd === index) throw new Error("invalid_json");
@@ -88,23 +122,37 @@ export function parseStrictRotationJson(text: string): unknown {
   return JSON.parse(text) as unknown;
 }
 
-export async function parseRotationJson(request: Request, acceptedContentTypes = ["application/json"]): Promise<unknown> {
+export async function parseRotationJson(
+  request: Request,
+  acceptedContentTypes = ["application/json"],
+): Promise<unknown> {
   const contentType = request.headers.get("content-type")?.toLowerCase();
-  if (!contentType || !acceptedContentTypes.includes(contentType)) throw new Error("invalid_content_type");
+  if (!contentType || !acceptedContentTypes.includes(contentType))
+    throw new Error("invalid_content_type");
   const contentLength = request.headers.get("content-length");
-  if (contentLength && (!/^[0-9]+$/.test(contentLength) || Number(contentLength) > ROTATION_HTTP_MAX_BYTES)) throw new Error("body_too_large");
+  if (
+    contentLength &&
+    (!/^[0-9]+$/.test(contentLength) ||
+      Number(contentLength) > ROTATION_HTTP_MAX_BYTES)
+  )
+    throw new Error("body_too_large");
   const bytes = new Uint8Array(await request.arrayBuffer());
-  if (bytes.byteLength > ROTATION_HTTP_MAX_BYTES) throw new Error("body_too_large");
+  if (bytes.byteLength > ROTATION_HTTP_MAX_BYTES)
+    throw new Error("body_too_large");
   const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   return parseStrictRotationJson(text);
 }
 
-export const applicantRotationCreateSchema = z.object({
-  electionId: z.string().min(1),
-  targetPublicJwkB64url: z.string().min(1),
-}).strict();
+export const applicantRotationCreateSchema = z
+  .object({
+    electionId: z.string().min(1),
+    targetPublicJwkB64url: z.string().min(1),
+  })
+  .strict();
 
-export const lookupRotationCreateSchema = z.object({
-  electionId: z.string().min(1),
-  targetLookupHashVersion: z.number().int().positive(),
-}).strict();
+export const lookupRotationCreateSchema = z
+  .object({
+    electionId: z.string().min(1),
+    targetLookupHashVersion: z.number().int().positive(),
+  })
+  .strict();

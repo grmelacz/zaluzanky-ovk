@@ -88,7 +88,9 @@ describe("date of birth helpers", () => {
   });
 
   it("uses the legal age reference date from the project contract", () => {
-    expect(PUBLIC_REGISTRATION_BIRTH_DATE_REFERENCE.toISOString().slice(0, 10)).toBe("2026-10-09");
+    expect(
+      PUBLIC_REGISTRATION_BIRTH_DATE_REFERENCE.toISOString().slice(0, 10),
+    ).toBe("2026-10-09");
     expect(isAllowedBirthDate(new Date(Date.UTC(2008, 9, 9)))).toBe(true);
     expect(isAllowedBirthDate(new Date(Date.UTC(2008, 9, 10)))).toBe(false);
   });

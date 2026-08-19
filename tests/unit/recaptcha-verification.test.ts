@@ -15,30 +15,32 @@ const testEnv = {
 describe("createRecaptchaEnterpriseVerifier", () => {
   it("accepts a valid enterprise assessment response", async () => {
     let capturedInit: RequestInit | undefined;
-    const fetchImpl = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
-      capturedInit = init;
+    const fetchImpl = vi.fn(
+      async (_url: string | URL | Request, init?: RequestInit) => {
+        capturedInit = init;
 
-      return new Response(
-        JSON.stringify({
-          tokenProperties: {
-            valid: true,
-            hostname: "dev.example.org",
-            action: "public_registration_submit",
-            createTime: "2026-07-27T12:00:00Z",
+        return new Response(
+          JSON.stringify({
+            tokenProperties: {
+              valid: true,
+              hostname: "dev.example.org",
+              action: "public_registration_submit",
+              createTime: "2026-07-27T12:00:00Z",
+            },
+            riskAnalysis: {
+              score: 0.8,
+              reasons: ["AUTOMATION"],
+            },
+          }),
+          {
+            status: 200,
+            headers: {
+              "Content-Type": "application/json",
+            },
           },
-          riskAnalysis: {
-            score: 0.8,
-            reasons: ["AUTOMATION"],
-          },
-        }),
-        {
-          status: 200,
-          headers: {
-            "Content-Type": "application/json",
-          },
-        },
-      );
-    });
+        );
+      },
+    );
 
     const verifier = createRecaptchaEnterpriseVerifier({
       env: testEnv,
@@ -55,12 +57,16 @@ describe("createRecaptchaEnterpriseVerifier", () => {
       expect(result.hostname).toBe("dev.example.org");
       expect(result.action).toBe("public_registration_submit");
       expect(result.score).toBe(0.8);
-      expect(result.challengeTimestamp?.toISOString()).toBe("2026-07-27T12:00:00.000Z");
+      expect(result.challengeTimestamp?.toISOString()).toBe(
+        "2026-07-27T12:00:00.000Z",
+      );
     }
 
     expect(fetchImpl).toHaveBeenCalledOnce();
     expect(capturedInit?.method).toBe("POST");
-    expect(capturedInit?.headers).toMatchObject({ "x-goog-api-key": "api-key" });
+    expect(capturedInit?.headers).toMatchObject({
+      "x-goog-api-key": "api-key",
+    });
 
     const requestBody = JSON.parse(String(capturedInit?.body ?? "{}")) as {
       event?: {
@@ -277,11 +283,20 @@ describe("createRecaptchaEnterpriseVerifier", () => {
   });
 
   it("ignores legacy override headers and still verifies with Google", async () => {
-    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({
-      tokenProperties: { valid: false, hostname: "dev.example.org" },
-      riskAnalysis: { score: 0 },
-    }), { status: 200 }));
-    const verifier = createRecaptchaEnterpriseVerifier({ env: testEnv, fetchImpl });
+    const fetchImpl = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            tokenProperties: { valid: false, hostname: "dev.example.org" },
+            riskAnalysis: { score: 0 },
+          }),
+          { status: 200 },
+        ),
+    );
+    const verifier = createRecaptchaEnterpriseVerifier({
+      env: testEnv,
+      fetchImpl,
+    });
 
     const result = await verifier({
       responseToken: "token",

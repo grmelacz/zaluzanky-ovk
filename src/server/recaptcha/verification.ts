@@ -36,8 +36,7 @@ export interface RecaptchaVerificationFailure {
 }
 
 export type RecaptchaVerificationResult =
-  | RecaptchaVerificationSuccess
-  | RecaptchaVerificationFailure;
+  RecaptchaVerificationSuccess | RecaptchaVerificationFailure;
 
 interface VerifyRecaptchaTokenArgs {
   responseToken: string;
@@ -102,9 +101,11 @@ export function createRecaptchaEnterpriseVerifier({
       projectId,
       siteKey: env.RECAPTCHA_SITE_KEY,
       responseToken,
-      expectedAction: env.RECAPTCHA_EXPECTED_ACTION ?? PUBLIC_REGISTRATION_RECAPTCHA_ACTION,
+      expectedAction:
+        env.RECAPTCHA_EXPECTED_ACTION ?? PUBLIC_REGISTRATION_RECAPTCHA_ACTION,
       allowedHostnames,
-      minScore: env.RECAPTCHA_MIN_SCORE ?? PUBLIC_REGISTRATION_RECAPTCHA_MIN_SCORE,
+      minScore:
+        env.RECAPTCHA_MIN_SCORE ?? PUBLIC_REGISTRATION_RECAPTCHA_MIN_SCORE,
       ...(remoteIp !== undefined ? { remoteIp } : {}),
       fetchImpl,
     });
@@ -152,13 +153,20 @@ async function verifyRecaptchaEnterpriseToken({
   const assessment = response.assessment;
   const tokenProperties = assessment.tokenProperties ?? {};
   const riskAnalysis = assessment.riskAnalysis ?? {};
-  const hostname = typeof tokenProperties.hostname === "string" ? tokenProperties.hostname : null;
+  const hostname =
+    typeof tokenProperties.hostname === "string"
+      ? tokenProperties.hostname
+      : null;
   const action =
-    typeof tokenProperties.action === "string" && tokenProperties.action.trim().length > 0
+    typeof tokenProperties.action === "string" &&
+    tokenProperties.action.trim().length > 0
       ? tokenProperties.action
       : null;
-  const score = typeof riskAnalysis.score === "number" ? riskAnalysis.score : null;
-  const errorCodes = tokenProperties.invalidReason ? [tokenProperties.invalidReason] : [];
+  const score =
+    typeof riskAnalysis.score === "number" ? riskAnalysis.score : null;
+  const errorCodes = tokenProperties.invalidReason
+    ? [tokenProperties.invalidReason]
+    : [];
 
   if (!tokenProperties.valid) {
     return {
@@ -224,7 +232,9 @@ async function verifyRecaptchaEnterpriseToken({
   }
 
   const challengeTimestamp =
-    typeof tokenProperties.createTime === "string" ? new Date(tokenProperties.createTime) : null;
+    typeof tokenProperties.createTime === "string"
+      ? new Date(tokenProperties.createTime)
+      : null;
 
   return {
     ok: true,
@@ -232,7 +242,9 @@ async function verifyRecaptchaEnterpriseToken({
     action,
     score,
     challengeTimestamp:
-      challengeTimestamp && !Number.isNaN(challengeTimestamp.getTime()) ? challengeTimestamp : null,
+      challengeTimestamp && !Number.isNaN(challengeTimestamp.getTime())
+        ? challengeTimestamp
+        : null,
   };
 }
 
@@ -322,7 +334,9 @@ async function safeFetchAssessment({
       };
     }
 
-    const assessment = JSON.parse(responseText) as RecaptchaEnterpriseAssessmentResponse;
+    const assessment = JSON.parse(
+      responseText,
+    ) as RecaptchaEnterpriseAssessmentResponse;
 
     return {
       kind: "assessment",

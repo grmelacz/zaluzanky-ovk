@@ -4,7 +4,9 @@ import { getEmailDeliveryEnv } from "@/server/config/env";
 
 let transporter: Transporter | null = null;
 
-type GmailSmtpTransportOptions = Parameters<typeof nodemailer.createTransport>[0] & {
+type GmailSmtpTransportOptions = Parameters<
+  typeof nodemailer.createTransport
+>[0] & {
   requireTLS?: boolean;
 };
 

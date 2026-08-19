@@ -51,7 +51,7 @@ async function main() {
 
 main()
   .catch((error) => {
-  console.error("bootstrap_admin_failed");
+    console.error("bootstrap_admin_failed");
     process.exitCode = 1;
   })
   .finally(async () => {

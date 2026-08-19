@@ -53,11 +53,15 @@ export default async function AdminApplicationDetailPage({
             </div>
             <div>
               <dt>Vytvořeno</dt>
-              <dd><LocalizedTime iso={application.createdAt.toISOString()} /></dd>
+              <dd>
+                <LocalizedTime iso={application.createdAt.toISOString()} />
+              </dd>
             </div>
             <div>
               <dt>Městská část</dt>
-              <dd>{application.precinct.pollingPlace.municipalPart?.name ?? "—"}</dd>
+              <dd>
+                {application.precinct.pollingPlace.municipalPart?.name ?? "—"}
+              </dd>
             </div>
             <div>
               <dt>Volební místo</dt>
@@ -68,7 +72,11 @@ export default async function AdminApplicationDetailPage({
             </div>
             <div>
               <dt>Uvolněno</dt>
-              <dd><LocalizedTime iso={application.releasedAt?.toISOString() ?? null} /></dd>
+              <dd>
+                <LocalizedTime
+                  iso={application.releasedAt?.toISOString() ?? null}
+                />
+              </dd>
             </div>
             {application.releaseReason ? (
               <div>

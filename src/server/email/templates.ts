@@ -41,16 +41,24 @@ function applicationIdLines(applicationId: string | undefined): string[] {
 }
 
 function applicationIdHtml(applicationId: string | undefined): string {
-  return applicationId ? `<p>Číslo přihlášky: <code>${encodeHtmlText(applicationId)}</code></p>` : "";
+  return applicationId
+    ? `<p>Číslo přihlášky: <code>${encodeHtmlText(applicationId)}</code></p>`
+    : "";
 }
 
 export function renderOutboxEmail(
   outboxId: string,
   payload: EmailOutboxPayload,
-  env: Pick<EmailDeliveryEnv, "GMAIL_EMAIL_FROM" | "GMAIL_EMAIL_ADMIN_RECIPIENT">,
+  env: Pick<
+    EmailDeliveryEnv,
+    "GMAIL_EMAIL_FROM" | "GMAIL_EMAIL_ADMIN_RECIPIENT"
+  >,
 ): RenderedEmail {
   const base = {
-    from: { name: "Okrskové volební komise Za Lužánky", address: env.GMAIL_EMAIL_FROM },
+    from: {
+      name: "Okrskové volební komise Za Lužánky",
+      address: env.GMAIL_EMAIL_FROM,
+    },
     messageId: `<${outboxId}@${senderDomain(env.GMAIL_EMAIL_FROM)}>`,
     headers: { "X-OVK-Outbox-Id": outboxId },
   };

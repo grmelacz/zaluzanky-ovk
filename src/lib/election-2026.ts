@@ -17,7 +17,13 @@ export const ELECTION_2026_FACTS = {
 } as const;
 
 /** Campaign emphasis is deliberately independent of Senate district membership. */
-export const HIGHLIGHTED_MUNICIPAL_PART_CODES = new Set(["13", "19", "22", "23", "27"]);
+export const HIGHLIGHTED_MUNICIPAL_PART_CODES = new Set([
+  "13",
+  "19",
+  "22",
+  "23",
+  "27",
+]);
 
 export const HIGHLIGHTED_MUNICIPAL_PART_NOTE =
   "V městských částech označených ★ kandidujeme nebo podporujeme místní nezávislou kandidátku.";

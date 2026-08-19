@@ -1,4 +1,7 @@
-import { getMunicipalPartForPrecinctNumber, municipalPartContainsCityQuarter } from "@/lib/brno-municipal-parts";
+import {
+  getMunicipalPartForPrecinctNumber,
+  municipalPartContainsCityQuarter,
+} from "@/lib/brno-municipal-parts";
 
 const BRNO_VOTING_PLACES_LAYER_URL =
   "https://gis.brno.cz/ags1/rest/services/ODAE/g_volebni_mistnosti_b/FeatureServer/0";
@@ -41,22 +44,33 @@ export function normalizeCityQuarterKey(name: string): string {
 }
 
 /** Parses the only supported locality metadata from the final address suffix. */
-export function parseCityQuarterFromAddress(address: string): CityQuarterSourceValue {
+export function parseCityQuarterFromAddress(
+  address: string,
+): CityQuarterSourceValue {
   const normalizedAddress = address.normalize("NFC").trim();
   const match = /\(([^()]*)\)\s*$/u.exec(normalizedAddress);
   if (!match) {
-    throw new ArcGisImportError("source_validation_failed", "Adresa zdroje nemá platnou městskou čtvrť.");
+    throw new ArcGisImportError(
+      "source_validation_failed",
+      "Adresa zdroje nemá platnou městskou čtvrť.",
+    );
   }
   const name = match[1]!.normalize("NFC").trim().replace(/\s+/gu, " ");
   if (!name) {
-    throw new ArcGisImportError("source_validation_failed", "Adresa zdroje nemá platnou městskou čtvrť.");
+    throw new ArcGisImportError(
+      "source_validation_failed",
+      "Adresa zdroje nemá platnou městskou čtvrť.",
+    );
   }
   return { name, normalizedKey: normalizeCityQuarterKey(name) };
 }
 
 export class ArcGisImportError extends Error {
   constructor(
-    readonly code: "arcgis_unavailable" | "arcgis_invalid_response" | "source_validation_failed",
+    readonly code:
+      | "arcgis_unavailable"
+      | "arcgis_invalid_response"
+      | "source_validation_failed",
     message: string,
   ) {
     super(message);
@@ -92,16 +106,27 @@ export function buildBrnoPrecinctQueryUrl(offset = 0) {
 }
 
 function asIntegralIdentifier(value: unknown, field: string): string {
-  const text = typeof value === "number" ? String(value) : typeof value === "string" ? value.trim() : "";
+  const text =
+    typeof value === "number"
+      ? String(value)
+      : typeof value === "string"
+        ? value.trim()
+        : "";
   if (!/^\d+$/.test(text)) {
-    throw new ArcGisImportError("source_validation_failed", `Neplatný identifikátor ${field}.`);
+    throw new ArcGisImportError(
+      "source_validation_failed",
+      `Neplatný identifikátor ${field}.`,
+    );
   }
   return text;
 }
 
 function asRequiredText(value: unknown, field: string): string {
   if (typeof value !== "string" || !value.trim()) {
-    throw new ArcGisImportError("source_validation_failed", `Chybí povinné pole ${field}.`);
+    throw new ArcGisImportError(
+      "source_validation_failed",
+      `Chybí povinné pole ${field}.`,
+    );
   }
   return value.trim();
 }
@@ -110,39 +135,77 @@ function asDate(value: unknown): Date | null {
   if (value === null || value === undefined || value === "") return null;
   const date = new Date(typeof value === "number" ? value : String(value));
   if (Number.isNaN(date.getTime())) {
-    throw new ArcGisImportError("source_validation_failed", "Neplatné datum aktualizace zdroje.");
+    throw new ArcGisImportError(
+      "source_validation_failed",
+      "Neplatné datum aktualizace zdroje.",
+    );
   }
   return date;
 }
 
 export function mapBrnoPrecinctFeature(feature: unknown): BrnoSourcePrecinct {
   if (!feature || typeof feature !== "object" || !("attributes" in feature)) {
-    throw new ArcGisImportError("arcgis_invalid_response", "ArcGIS odpověď neobsahuje atributy prvku.");
+    throw new ArcGisImportError(
+      "arcgis_invalid_response",
+      "ArcGIS odpověď neobsahuje atributy prvku.",
+    );
   }
   const attributes = (feature as { attributes: unknown }).attributes;
-  if (!attributes || typeof attributes !== "object" || Array.isArray(attributes)) {
-    throw new ArcGisImportError("arcgis_invalid_response", "ArcGIS atributy mají neplatný tvar.");
+  if (
+    !attributes ||
+    typeof attributes !== "object" ||
+    Array.isArray(attributes)
+  ) {
+    throw new ArcGisImportError(
+      "arcgis_invalid_response",
+      "ArcGIS atributy mají neplatný tvar.",
+    );
   }
   const row = attributes as Record<string, unknown>;
   const fields = brnoPrecinctImportConfig.fieldMap;
-  const sourceFeatureId = asIntegralIdentifier(row[fields.sourceFeatureId], fields.sourceFeatureId);
-  const sourceAuxiliaryId = asIntegralIdentifier(row[fields.sourceAuxiliaryId], fields.sourceAuxiliaryId);
-  const precinctNumber = asIntegralIdentifier(row[fields.precinctNumber], fields.precinctNumber);
-  const pollingPlaceName = asRequiredText(row[fields.pollingPlaceName], fields.pollingPlaceName);
-  const rawPollingPlaceAddress = asRequiredText(row[fields.pollingPlaceAddress], fields.pollingPlaceAddress);
+  const sourceFeatureId = asIntegralIdentifier(
+    row[fields.sourceFeatureId],
+    fields.sourceFeatureId,
+  );
+  const sourceAuxiliaryId = asIntegralIdentifier(
+    row[fields.sourceAuxiliaryId],
+    fields.sourceAuxiliaryId,
+  );
+  const precinctNumber = asIntegralIdentifier(
+    row[fields.precinctNumber],
+    fields.precinctNumber,
+  );
+  const pollingPlaceName = asRequiredText(
+    row[fields.pollingPlaceName],
+    fields.pollingPlaceName,
+  );
+  const rawPollingPlaceAddress = asRequiredText(
+    row[fields.pollingPlaceAddress],
+    fields.pollingPlaceAddress,
+  );
   const pollingPlaceAddress = rawPollingPlaceAddress.normalize("NFC").trim();
   const cityQuarter = parseCityQuarterFromAddress(pollingPlaceAddress);
   // Current Brno source precinct identifiers contain a two-digit municipal-part prefix.
   // Older/synthetic fixtures use shorter IDs and remain supported for isolated tests.
   if (precinctNumber.length >= 5 && sourceAuxiliaryId.length >= 5) {
     const municipalPart = getMunicipalPartForPrecinctNumber(precinctNumber);
-    if (!municipalPart || !municipalPartContainsCityQuarter(municipalPart, cityQuarter.name)) {
-      throw new ArcGisImportError("source_validation_failed", "Zdroj obsahuje okrsek bez platného přiřazení k městské části.");
+    if (
+      !municipalPart ||
+      !municipalPartContainsCityQuarter(municipalPart, cityQuarter.name)
+    ) {
+      throw new ArcGisImportError(
+        "source_validation_failed",
+        "Zdroj obsahuje okrsek bez platného přiřazení k městské části.",
+      );
     }
   }
   const sourceUpdatedAt = asDate(row[fields.sourceUpdatedAt]);
   return {
-    sourceFeatureId, sourceAuxiliaryId, precinctNumber, pollingPlaceName, pollingPlaceAddress,
+    sourceFeatureId,
+    sourceAuxiliaryId,
+    precinctNumber,
+    pollingPlaceName,
+    pollingPlaceAddress,
     cityQuarterName: cityQuarter.name,
     cityQuarterNormalizedKey: cityQuarter.normalizedKey,
     sourceUpdatedAt,
@@ -161,9 +224,13 @@ function isRetryableStatus(status: number): boolean {
   return status === 408 || status === 429 || status >= 500;
 }
 
-export async function fetchBrnoPrecinctSnapshot(options: ArcGisFetchOptions = {}): Promise<BrnoSourcePrecinct[]> {
+export async function fetchBrnoPrecinctSnapshot(
+  options: ArcGisFetchOptions = {},
+): Promise<BrnoSourcePrecinct[]> {
   const fetchFn = options.fetchFn ?? fetch;
-  const sleep = options.sleep ?? ((ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const sleep =
+    options.sleep ??
+    ((ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const rows: BrnoSourcePrecinct[] = [];
   for (let offset = 0; ; offset += PAGE_SIZE) {
     let response: Response | undefined;
@@ -171,12 +238,20 @@ export async function fetchBrnoPrecinctSnapshot(options: ArcGisFetchOptions = {}
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 15_000);
       try {
-        response = await fetchFn(buildBrnoPrecinctQueryUrl(offset), { signal: controller.signal });
+        response = await fetchFn(buildBrnoPrecinctQueryUrl(offset), {
+          signal: controller.signal,
+        });
       } catch {
-        if (attempt === 2) throw new ArcGisImportError("arcgis_unavailable", "Zdroj ArcGIS není dostupný.");
+        if (attempt === 2)
+          throw new ArcGisImportError(
+            "arcgis_unavailable",
+            "Zdroj ArcGIS není dostupný.",
+          );
         await sleep(100 * 2 ** attempt);
         continue;
-      } finally { clearTimeout(timeout); }
+      } finally {
+        clearTimeout(timeout);
+      }
       if (response?.ok) break;
       if (!response || !isRetryableStatus(response.status) || attempt === 2) {
         throw new ArcGisImportError(
@@ -188,22 +263,61 @@ export async function fetchBrnoPrecinctSnapshot(options: ArcGisFetchOptions = {}
       }
       await sleep(100 * 2 ** attempt);
     }
-    if (!response) throw new ArcGisImportError("arcgis_unavailable", "Zdroj ArcGIS není dostupný.");
+    if (!response)
+      throw new ArcGisImportError(
+        "arcgis_unavailable",
+        "Zdroj ArcGIS není dostupný.",
+      );
     let payload: unknown;
-    try { payload = await response.json(); } catch { throw new ArcGisImportError("arcgis_invalid_response", "Zdroj ArcGIS nevrátil JSON."); }
-    if (!payload || typeof payload !== "object" || Array.isArray(payload) || "error" in payload || !Array.isArray((payload as { features?: unknown }).features)) {
-      throw new ArcGisImportError("arcgis_invalid_response", "Zdroj ArcGIS vrátil neplatná data.");
+    try {
+      payload = await response.json();
+    } catch {
+      throw new ArcGisImportError(
+        "arcgis_invalid_response",
+        "Zdroj ArcGIS nevrátil JSON.",
+      );
+    }
+    if (
+      !payload ||
+      typeof payload !== "object" ||
+      Array.isArray(payload) ||
+      "error" in payload ||
+      !Array.isArray((payload as { features?: unknown }).features)
+    ) {
+      throw new ArcGisImportError(
+        "arcgis_invalid_response",
+        "Zdroj ArcGIS vrátil neplatná data.",
+      );
     }
     const features = (payload as { features: unknown[] }).features;
-    if (features.length > PAGE_SIZE || rows.length + features.length > SNAPSHOT_LIMIT) {
-      throw new ArcGisImportError("arcgis_invalid_response", "Zdroj ArcGIS překročil limit snímku.");
+    if (
+      features.length > PAGE_SIZE ||
+      rows.length + features.length > SNAPSHOT_LIMIT
+    ) {
+      throw new ArcGisImportError(
+        "arcgis_invalid_response",
+        "Zdroj ArcGIS překročil limit snímku.",
+      );
     }
     const page = features.map(mapBrnoPrecinctFeature);
-    if (page.some((row) => rows.some((existing) => existing.sourceFeatureId === row.sourceFeatureId))) {
-      throw new ArcGisImportError("source_validation_failed", "Zdroj obsahuje duplicitní identifikátor prvku.");
+    if (
+      page.some((row) =>
+        rows.some(
+          (existing) => existing.sourceFeatureId === row.sourceFeatureId,
+        ),
+      )
+    ) {
+      throw new ArcGisImportError(
+        "source_validation_failed",
+        "Zdroj obsahuje duplicitní identifikátor prvku.",
+      );
     }
     rows.push(...page);
     if (features.length < PAGE_SIZE) return rows;
-    if (offset + PAGE_SIZE >= SNAPSHOT_LIMIT) throw new ArcGisImportError("arcgis_invalid_response", "Zdroj ArcGIS překročil limit snímku.");
+    if (offset + PAGE_SIZE >= SNAPSHOT_LIMIT)
+      throw new ArcGisImportError(
+        "arcgis_invalid_response",
+        "Zdroj ArcGIS překročil limit snímku.",
+      );
   }
 }

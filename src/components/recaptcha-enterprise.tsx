@@ -30,6 +30,17 @@ declare global {
   }
 }
 
+export function replaceRecaptchaWidgetHost(
+  container: Pick<HTMLElement, "replaceChildren">,
+  createElement: (tagName: "div") => HTMLDivElement = (tagName) =>
+    document.createElement(tagName),
+): HTMLDivElement {
+  const widgetHost = createElement("div");
+  widgetHost.className = "recaptcha-widget-host";
+  container.replaceChildren(widgetHost);
+  return widgetHost;
+}
+
 export function RecaptchaEnterpriseScript({
   siteKey,
   action = PUBLIC_REGISTRATION_RECAPTCHA_ACTION,
@@ -74,9 +85,7 @@ export function RecaptchaEnterpriseScript({
       // Google permanently marks the exact element passed to render(). App
       // Router/Strict Mode can remount a form while retaining that element, so
       // always give each mounted form a fresh child host.
-      const widgetHost = document.createElement("div");
-      widgetHost.className = "recaptcha-widget-host";
-      container.replaceChildren(widgetHost);
+      const widgetHost = replaceRecaptchaWidgetHost(container);
 
       const widgetId = enterprise.render(widgetHost, {
         sitekey: siteKey,
@@ -100,7 +109,11 @@ export function RecaptchaEnterpriseScript({
     return () => {
       const widgetId = widgetIdRef.current;
       if (widgetId !== null) {
-        try { window.grecaptcha?.enterprise?.reset?.(widgetId); } catch { /* Google may already have disposed it. */ }
+        try {
+          window.grecaptcha?.enterprise?.reset?.(widgetId);
+        } catch {
+          /* Google may already have disposed it. */
+        }
       }
       if (window.__ovkEnterpriseWidgetId === widgetId) {
         window.__ovkEnterpriseWidgetId = null;

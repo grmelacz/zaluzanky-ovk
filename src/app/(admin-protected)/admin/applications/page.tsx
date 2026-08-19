@@ -49,7 +49,11 @@ export default async function AdminApplicationsPage({
         <form className="admin-filter-grid" method="get">
           <label>
             Číslo přihlášky
-            <input defaultValue={filters.applicationId ?? ""} name="applicationId" placeholder="Přesné celé číslo" />
+            <input
+              defaultValue={filters.applicationId ?? ""}
+              name="applicationId"
+              placeholder="Přesné celé číslo"
+            />
           </label>
           <label>
             Stav
@@ -61,22 +65,38 @@ export default async function AdminApplicationsPage({
           </label>
           <label>
             Městská část
-            <select defaultValue={filters.municipalPartCode ?? ""} name="municipalPartCode">
+            <select
+              defaultValue={filters.municipalPartCode ?? ""}
+              name="municipalPartCode"
+            >
               <option value="">Všechny městské části</option>
               {applications.municipalParts.map((part) => (
-                <option key={part.code} value={part.code}>{part.name}</option>
+                <option key={part.code} value={part.code}>
+                  {part.name}
+                </option>
               ))}
             </select>
           </label>
           <label>
             Volební místo
-            <select defaultValue={filters.pollingPlaceId ?? ""} name="pollingPlaceId">
+            <select
+              defaultValue={filters.pollingPlaceId ?? ""}
+              name="pollingPlaceId"
+            >
               <option value="">Všechna volební místa</option>
-              {applications.pollingPlaces.filter((pollingPlace) => !filters.municipalPartCode || pollingPlace.municipalPartCodes.includes(filters.municipalPartCode)).map((pollingPlace) => (
-                <option key={pollingPlace.id} value={pollingPlace.id}>
-                  {pollingPlace.name} — {pollingPlace.address}
-                </option>
-              ))}
+              {applications.pollingPlaces
+                .filter(
+                  (pollingPlace) =>
+                    !filters.municipalPartCode ||
+                    pollingPlace.municipalPartCodes.includes(
+                      filters.municipalPartCode,
+                    ),
+                )
+                .map((pollingPlace) => (
+                  <option key={pollingPlace.id} value={pollingPlace.id}>
+                    {pollingPlace.name} — {pollingPlace.address}
+                  </option>
+                ))}
             </select>
           </label>
           <button className="cta" type="submit">
@@ -88,7 +108,11 @@ export default async function AdminApplicationsPage({
         ) : null}
       </section>
 
-      <ApplicationLookupExport status={filters.status ?? "ALL"} municipalPartCode={filters.municipalPartCode ?? null} pollingPlaceId={filters.pollingPlaceId ?? null} />
+      <ApplicationLookupExport
+        status={filters.status ?? "ALL"}
+        municipalPartCode={filters.municipalPartCode ?? null}
+        pollingPlaceId={filters.pollingPlaceId ?? null}
+      />
 
       <section className="panel dashboard-card section">
         <div className="table-wrap">
@@ -115,18 +139,24 @@ export default async function AdminApplicationsPage({
                       {application.status === "ACTIVE" ? "Aktivní" : "Uvolněná"}
                     </span>
                   </td>
-                  <td aria-label={`Číslo přihlášky ${application.id}`}>…{application.id.slice(-4)}</td>
+                  <td aria-label={`Číslo přihlášky ${application.id}`}>
+                    …{application.id.slice(-4)}
+                  </td>
                   <td>{application.pollingPlace.municipalPart?.name ?? "—"}</td>
                   <td>
                     {application.pollingPlace.name}
                     <br />
                     <small>{application.pollingPlace.address}</small>
                   </td>
+                  <td>{application.precinctNumber}</td>
                   <td>
-                    {application.precinctNumber}
+                    <LocalizedTime iso={application.createdAt.toISOString()} />
                   </td>
-                  <td><LocalizedTime iso={application.createdAt.toISOString()} /></td>
-                  <td><LocalizedTime iso={application.releasedAt?.toISOString() ?? null} /></td>
+                  <td>
+                    <LocalizedTime
+                      iso={application.releasedAt?.toISOString() ?? null}
+                    />
+                  </td>
                   <td>
                     <Link
                       className="inline-button"
@@ -150,12 +180,18 @@ export default async function AdminApplicationsPage({
             <Link
               className="ghost-button"
               href={`/admin/applications?${new URLSearchParams({
-                ...(filters.status && filters.status !== "ALL" ? { status: filters.status } : {}),
+                ...(filters.status && filters.status !== "ALL"
+                  ? { status: filters.status }
+                  : {}),
                 ...(filters.pollingPlaceId
                   ? { pollingPlaceId: filters.pollingPlaceId }
                   : {}),
-                ...(filters.municipalPartCode ? { municipalPartCode: filters.municipalPartCode } : {}),
-                ...(filters.applicationId ? { applicationId: filters.applicationId } : {}),
+                ...(filters.municipalPartCode
+                  ? { municipalPartCode: filters.municipalPartCode }
+                  : {}),
+                ...(filters.applicationId
+                  ? { applicationId: filters.applicationId }
+                  : {}),
                 cursor: applications.nextCursor,
               }).toString()}`}
             >

@@ -143,10 +143,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   });
 }
 
-function logWorkerEvent(event: EmailOutboxBatchLog | Parameters<EmailOutboxLog>[0]) {
+function logWorkerEvent(
+  event: EmailOutboxBatchLog | Parameters<EmailOutboxLog>[0],
+) {
   console.info(JSON.stringify(event));
 }
 
-function logWorkerError(event: EmailOutboxBatchLog | Parameters<EmailOutboxLog>[0]) {
+function logWorkerError(
+  event: EmailOutboxBatchLog | Parameters<EmailOutboxLog>[0],
+) {
   console.error(JSON.stringify(event));
 }

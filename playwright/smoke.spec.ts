@@ -37,12 +37,20 @@ test.afterAll(async () => {
   await prisma.$disconnect();
 });
 
-test("public landing page renders the focused election panel and registration form", async ({ page }) => {
+test("public landing page renders the focused election panel and registration form", async ({
+  page,
+}) => {
   await page.goto("/");
 
-  await expect(page.getByRole("heading", { name: "Datum a čas komunálních voleb" })).toBeVisible();
-  await expect(page.getByText("Pátek 9. října 2026, 14:00–22:00")).toBeVisible();
-  await expect(page.getByText("Přidej se do okrskové volební komise.")).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Datum a čas komunálních voleb" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Pátek 9. října 2026, 14:00–22:00"),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Přidej se do okrskové volební komise."),
+  ).toHaveCount(0);
   const municipalPartSelect = page.locator('select[name="municipalPartCode"]');
   const pollingPlaceSelect = page.locator('select[name="pollingPlaceId"]');
   const precinctSelect = page.locator('select[name="precinctId"]');
@@ -76,27 +84,45 @@ test("public landing page renders the focused election panel and registration fo
   expect(birthDateInputBox).not.toBeNull();
   expect(emailInputBox).not.toBeNull();
 
-  expect(Math.abs((birthDateFieldBox?.height ?? 0) - (emailFieldBox?.height ?? 0))).toBeLessThanOrEqual(1);
-  expect(Math.abs((birthDateInputBox?.y ?? 0) - (emailInputBox?.y ?? 0))).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs((birthDateFieldBox?.height ?? 0) - (emailFieldBox?.height ?? 0)),
+  ).toBeLessThanOrEqual(1);
+  expect(
+    Math.abs((birthDateInputBox?.y ?? 0) - (emailInputBox?.y ?? 0)),
+  ).toBeLessThanOrEqual(1);
 
-  const municipalPartOptions = page.locator('select[name="municipalPartCode"] option');
-  await expect.poll(async () => await municipalPartOptions.count()).toBeGreaterThan(1);
+  const municipalPartOptions = page.locator(
+    'select[name="municipalPartCode"] option',
+  );
+  await expect
+    .poll(async () => await municipalPartOptions.count())
+    .toBeGreaterThan(1);
   await municipalPartSelect.selectOption({ index: 1 });
   await expect(pollingPlaceSelect).toBeEnabled();
-  const pollingPlaceOptions = page.locator('select[name="pollingPlaceId"] option');
-  await expect.poll(async () => await pollingPlaceOptions.count()).toBeGreaterThan(1);
+  const pollingPlaceOptions = page.locator(
+    'select[name="pollingPlaceId"] option',
+  );
+  await expect
+    .poll(async () => await pollingPlaceOptions.count())
+    .toBeGreaterThan(1);
   const pollingPlaceCount = await pollingPlaceOptions.count();
   expect(pollingPlaceCount).toBeGreaterThan(0);
 
-  const pollingPlaceValue = await pollingPlaceOptions.nth(1).getAttribute("value");
+  const pollingPlaceValue = await pollingPlaceOptions
+    .nth(1)
+    .getAttribute("value");
   await pollingPlaceSelect.selectOption(pollingPlaceValue ?? "");
   await expect(precinctSelect).toBeEnabled();
 
   const precinctOptions = page.locator('select[name="precinctId"] option');
-  await expect.poll(async () => await precinctOptions.count()).toBeGreaterThan(0);
+  await expect
+    .poll(async () => await precinctOptions.count())
+    .toBeGreaterThan(0);
 
   const precinctCount = await precinctOptions.count();
-  const precinctValue = await precinctOptions.nth(precinctCount > 2 ? 2 : 1).getAttribute("value");
+  const precinctValue = await precinctOptions
+    .nth(precinctCount > 2 ? 2 : 1)
+    .getAttribute("value");
   await precinctSelect.selectOption(precinctValue ?? "");
 
   await municipalPartSelect.selectOption({ index: 0 });
@@ -104,16 +130,26 @@ test("public landing page renders the focused election panel and registration fo
   await expect(pollingPlaceSelect).toBeDisabled();
   await expect(precinctSelect).toHaveValue("");
   await expect(precinctSelect).toBeDisabled();
-  await expect(page.getByText("V městských částech označených ★ kandidujeme nebo podporujeme místní nezávislou kandidátku.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "zásady zpracování osobních údajů" })).toBeVisible();
+  await expect(
+    page.getByText(
+      "V městských částech označených ★ kandidujeme nebo podporujeme místní nezávislou kandidátku.",
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "zásady zpracování osobních údajů" }),
+  ).toBeVisible();
 
   await addressInput.fill("Stránského 14");
   await expect(page.locator(".input-spinner")).toBeVisible();
-  await expect(page.getByRole("button", { name: /Stránského 1282\/14/ })).toBeVisible({
+  await expect(
+    page.getByRole("button", { name: /Stránského 1282\/14/ }),
+  ).toBeVisible({
     timeout: 15000,
   });
   await page.getByRole("button", { name: /Stránského 1282\/14/ }).click();
-  await expect(addressInput).toHaveValue("Stránského 1282/14, 616 00, Žabovřesky, Brno");
+  await expect(addressInput).toHaveValue(
+    "Stránského 1282/14, 616 00, Žabovřesky, Brno",
+  );
 
   await addressInput.fill("Šárka 2");
   await expect(page.locator(".input-spinner")).toBeVisible();
@@ -121,7 +157,9 @@ test("public landing page renders the focused election panel and registration fo
     timeout: 15000,
   });
   await page.getByRole("button", { name: /Šárka 148\/2/ }).click();
-  await expect(addressInput).toHaveValue("Šárka 148/2, 623 00, Kohoutovice, Brno");
+  await expect(addressInput).toHaveValue(
+    "Šárka 148/2, 623 00, Kohoutovice, Brno",
+  );
 
   await page.getByRole("button", { name: "Odeslat registraci" }).click();
   await expect(birthDateInput).toHaveAttribute("data-invalid", "true");
@@ -133,7 +171,9 @@ test("public landing page renders the focused election panel and registration fo
     "rgb(237, 28, 36)",
   );
 
-  await expect(page.getByRole("button", { name: "Odeslat registraci" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Odeslat registraci" }),
+  ).toBeVisible();
 });
 
 test("public landing page fits a 375px wide viewport", async ({ page }) => {
@@ -149,10 +189,14 @@ test("public landing page fits a 375px wide viewport", async ({ page }) => {
   });
 
   expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth);
-  const addressInputBox = await page.locator('input[name="residenceAddress"]').boundingBox();
+  const addressInputBox = await page
+    .locator('input[name="residenceAddress"]')
+    .boundingBox();
   expect(addressInputBox).not.toBeNull();
-  expect(addressInputBox ? addressInputBox.x + addressInputBox.width : 0).toBeLessThanOrEqual(
-    overflow.clientWidth,
-  );
-  await expect(page.getByRole("heading", { name: "Datum a čas komunálních voleb" })).toBeVisible();
+  expect(
+    addressInputBox ? addressInputBox.x + addressInputBox.width : 0,
+  ).toBeLessThanOrEqual(overflow.clientWidth);
+  await expect(
+    page.getByRole("heading", { name: "Datum a čas komunálních voleb" }),
+  ).toBeVisible();
 });

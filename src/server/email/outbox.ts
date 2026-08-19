@@ -1,11 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getPrismaClient } from "@/server/db/client";
-import {
-  getEmailDeliveryEnv,
-  getServerEnv,
-  type ServerEnv,
-} from "@/server/config/env";
+import { getEmailDeliveryEnv, type ServerEnv } from "@/server/config/env";
 import {
   emailOutboxPayloadSchema,
   type EmailOutboxPayload,
@@ -18,6 +14,7 @@ import { getEmailTransporter } from "@/server/email/transporter";
 
 const MAX_ATTEMPTS = 5;
 const STALE_CLAIM_AFTER_MS = 10 * 60 * 1000;
+
 export interface EmailTransport {
   sendMail(message: {
     to: string;
@@ -40,6 +37,7 @@ export type EmailOutboxLog = (event: {
   outcome: "sent" | "retried" | "dead_letter";
   failureCode?: string;
 }) => void;
+
 export interface ClaimedEmailOutbox {
   id: string;
   templateKey: string;
@@ -47,11 +45,14 @@ export interface ClaimedEmailOutbox {
   attempts: number;
   claimedBy: string;
 }
+
 export type DeliveryFailureKind = "retryable" | "terminal";
+
 export interface DeliveryFailure {
   kind: DeliveryFailureKind;
   code: string;
 }
+
 export type ProcessEmailOutboxOutcome =
   "sent" | "retried" | "dead_letter" | "idle";
 
@@ -73,6 +74,7 @@ export async function recoverStaleEmailOutboxClaims(
   });
   return result.count;
 }
+
 export async function claimNextEmailOutbox(
   workerId: string,
   prisma: PrismaClient = getPrismaClient(),
@@ -87,14 +89,16 @@ export async function claimNextEmailOutbox(
       claimedBy: string;
     }>
   >`
- WITH candidate AS (SELECT "id" FROM "EmailOutbox" WHERE "status" = 'PENDING' AND "availableAt" <= ${now} ORDER BY "availableAt" ASC, "id" ASC FOR UPDATE SKIP LOCKED LIMIT 1)
- UPDATE "EmailOutbox" AS outbox SET "status" = 'PROCESSING', "claimedAt" = ${now}, "claimedBy" = ${workerId}, "attempts" = outbox."attempts" + 1, "updatedAt" = ${now} FROM candidate WHERE outbox."id" = candidate."id"
- RETURNING outbox."id", outbox."templateKey", outbox."payloadJson", outbox."attempts", outbox."claimedBy"`;
+WITH candidate AS (SELECT "id" FROM "EmailOutbox" WHERE "status" = 'PENDING' AND "availableAt" <= ${now} ORDER BY "availableAt" ASC, "id" ASC FOR UPDATE SKIP LOCKED LIMIT 1)
+UPDATE "EmailOutbox" AS outbox SET "status" = 'PROCESSING', "claimedAt" = ${now}, "claimedBy" = ${workerId}, "attempts" = outbox."attempts" + 1, "updatedAt" = ${now} FROM candidate WHERE outbox."id" = candidate."id"
+RETURNING outbox."id", outbox."templateKey", outbox."payloadJson", outbox."attempts", outbox."claimedBy"`;
   return rows[0] ?? null;
 }
+
 export function classifyEmailDeliveryFailure(error: unknown): DeliveryFailure {
-  if (error instanceof EmailTemplateError || error instanceof SyntaxError)
+  if (error instanceof EmailTemplateError || error instanceof SyntaxError) {
     return { kind: "terminal", code: "MALFORMED_PAYLOAD" };
+  }
   const candidate = error as {
     code?: unknown;
     responseCode?: unknown;
@@ -117,21 +121,24 @@ export function classifyEmailDeliveryFailure(error: unknown): DeliveryFailure {
     ) ||
     message.includes("timeout") ||
     message.includes("throttl")
-  )
+  ) {
     return {
       kind: "retryable",
       code: responseCode ? `SMTP_${responseCode}` : code,
     };
+  }
   if (
     ["EAUTH", "EENVELOPE", "EMESSAGE"].includes(code) ||
     (responseCode !== null && responseCode >= 500)
-  )
+  ) {
     return {
       kind: "terminal",
       code: responseCode ? `SMTP_${responseCode}` : code,
     };
+  }
   return { kind: "retryable", code };
 }
+
 export function nextEmailOutboxRetryAt(
   attempts: number,
   now = new Date(),
@@ -141,6 +148,7 @@ export function nextEmailOutboxRetryAt(
       Math.min(60_000 * 2 ** Math.max(0, attempts - 1), 60 * 60 * 1000),
   );
 }
+
 export async function processOneEmailOutbox(
   options: {
     workerId?: string;
@@ -152,14 +160,16 @@ export async function processOneEmailOutbox(
   } = {},
 ): Promise<ProcessEmailOutboxOutcome> {
   const prisma = options.prisma ?? getPrismaClient();
-  const env = getEmailDeliveryEnv(options.env ?? getServerEnv());
+  const env = getEmailDeliveryEnv(options.env);
   const now = options.now ?? new Date();
   const workerId = options.workerId ?? randomUUID();
   const claimed = await claimNextEmailOutbox(workerId, prisma, now);
   if (!claimed) return "idle";
+
   try {
-    if (!claimed.payloadJson)
+    if (!claimed.payloadJson) {
       throw new EmailTemplateError("Missing outbox payload.");
+    }
     const payload = parseOutboxPayload(claimed);
     const message = renderOutboxEmail(claimed.id, payload, env);
     await (options.transporter ?? getEmailTransporter()).sendMail(message);
@@ -174,8 +184,9 @@ export async function processOneEmailOutbox(
         AND "status" = 'PROCESSING'::"EmailOutboxStatus"
         AND "claimedBy" = ${workerId}
     `;
-    if (markedSent !== 1)
+    if (markedSent !== 1) {
       throw new Error("Outbox claim was lost before delivery completion.");
+    }
     options.log?.({
       event: "email_outbox_delivery",
       workerId,
@@ -219,6 +230,7 @@ export async function processOneEmailOutbox(
     return outcome;
   }
 }
+
 export async function processAvailableEmailOutbox(
   options: {
     workerId?: string;
@@ -240,6 +252,7 @@ export async function processAvailableEmailOutbox(
   const workerId = options.workerId ?? randomUUID();
   const recovered = await recoverStaleEmailOutboxClaims(prisma, now);
   const result = { recovered, sent: 0, retried: 0, deadLettered: 0 };
+
   for (let count = 0; count < (options.maxMessages ?? 25); count += 1) {
     const outcome = await processOneEmailOutbox({
       ...options,
@@ -254,18 +267,19 @@ export async function processAvailableEmailOutbox(
   }
   return result;
 }
-function parseOutboxPayload(
-  claimed: ClaimedEmailOutbox,
-): EmailOutboxPayload {
+
+function parseOutboxPayload(claimed: ClaimedEmailOutbox): EmailOutboxPayload {
   try {
     const payload = emailOutboxPayloadSchema.parse(claimed.payloadJson);
-    if (payload.kind !== claimed.templateKey)
+    if (payload.kind !== claimed.templateKey) {
       throw new EmailTemplateError(
         "Outbox template key does not match payload.",
       );
+    }
     return payload;
   } catch {
     throw new EmailTemplateError("Malformed outbox payload.");
   }
 }
+
 export const emailOutboxPolicy = { MAX_ATTEMPTS, STALE_CLAIM_AFTER_MS };

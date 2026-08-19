@@ -25,7 +25,8 @@ const env = {
   APPLICANT_LOOKUP_HMAC_KEY: "phase6-outbox-lookup-secret-with-enough-length",
   APPLICANT_LOOKUP_HASH_VERSION: 2,
   APPLICANT_ENCRYPTION_KEY_ID: "phase6-outbox-k1",
-  APPLICANT_ENCRYPTION_PUBLIC_JWK_B64URL: "eyJjcnYiOiJYMjU1MTkiLCJ4IjoiNGFWZXFGWkFXRi16b2d6YlFBWXk2U3ZqMmp1dXBCbEd6Mlo3WFR2bmxuSSIsImt0eSI6Ik9LUCJ9",
+  APPLICANT_ENCRYPTION_PUBLIC_JWK_B64URL:
+    "eyJjcnYiOiJYMjU1MTkiLCJ4IjoiNGFWZXFGWkFXRi16b2d6YlFBWXk2U3ZqMmp1dXBCbEd6Mlo3WFR2bmxuSSIsImt0eSI6Ik9LUCJ9",
   RECAPTCHA_SITE_KEY: "test-site-key",
   RECAPTCHA_API_KEY: "test-api-key",
   RECAPTCHA_EXPECTED_ACTION: "public_registration_submit",
@@ -45,6 +46,8 @@ vi.mock("@/server/config/env", () => ({
       process.env.DATABASE_URL ??
       "postgresql://ovk:ovk@127.0.0.1:5433/ovk_2026",
   }),
+  getDatabaseUrl: () =>
+    process.env.DATABASE_URL ?? "postgresql://ovk:ovk@127.0.0.1:5433/ovk_2026",
   getEmailDeliveryEnv: <T>(value: T) => value,
 }));
 
@@ -53,7 +56,12 @@ function confirmationPayload() {
     schemaVersion: 3 as const,
     kind: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
     to: "eva@example.com",
-    location: { municipalPartName: "Brno-střed", precinctNumber: "1", pollingPlaceName: "ZŠ", pollingPlaceAddress: "Park 1" },
+    location: {
+      municipalPartName: "Brno-střed",
+      precinctNumber: "1",
+      pollingPlaceName: "ZŠ",
+      pollingPlaceAddress: "Park 1",
+    },
   } as const;
 }
 
@@ -169,7 +177,9 @@ describe("email outbox worker", () => {
         now,
       }),
     ).toBe("dead_letter");
-    expect(transport.sendMail).toHaveBeenCalledTimes(callsBeforeMalformedPayload);
+    expect(transport.sendMail).toHaveBeenCalledTimes(
+      callsBeforeMalformedPayload,
+    );
     expect(
       (await prisma.emailOutbox.findUnique({ where: { id: malformed.id } }))
         ?.status,
@@ -241,7 +251,9 @@ describe("email outbox worker", () => {
           now,
         }),
       ).resolves.toBe(outcome);
-      await expect(prisma.emailOutbox.findUnique({ where: { id: row.id } })).resolves.toMatchObject({
+      await expect(
+        prisma.emailOutbox.findUnique({ where: { id: row.id } }),
+      ).resolves.toMatchObject({
         status: outcome === "retried" ? "PENDING" : "DEAD_LETTER",
         lastError: failureCode,
       });
@@ -260,7 +272,9 @@ describe("email outbox worker", () => {
       where: { id: deadLetter.id },
       data: { status: "DEAD_LETTER", sentAt: null },
     });
-    expect(await claimNextEmailOutbox("not-a-reclaimer", prisma, now)).toBeNull();
+    expect(
+      await claimNextEmailOutbox("not-a-reclaimer", prisma, now),
+    ).toBeNull();
 
     const mismatched = await prisma.emailOutbox.create({
       data: {
@@ -280,7 +294,9 @@ describe("email outbox worker", () => {
       }),
     ).resolves.toBe("dead_letter");
     expect(transport.sendMail).not.toHaveBeenCalled();
-    await expect(prisma.emailOutbox.findUnique({ where: { id: mismatched.id } })).resolves.toMatchObject({
+    await expect(
+      prisma.emailOutbox.findUnique({ where: { id: mismatched.id } }),
+    ).resolves.toMatchObject({
       status: "DEAD_LETTER",
       lastError: "MALFORMED_PAYLOAD",
     });
@@ -301,7 +317,9 @@ describe("email outbox worker", () => {
       },
     });
     expect(await requeueDeadLetterOutbox(row.id, prisma, now)).toBe(true);
-    await expect(prisma.emailOutbox.findUnique({ where: { id: row.id } })).resolves.toMatchObject({
+    await expect(
+      prisma.emailOutbox.findUnique({ where: { id: row.id } }),
+    ).resolves.toMatchObject({
       status: "PENDING",
       availableAt: now,
       attempts: 0,
@@ -324,7 +342,9 @@ describe("email outbox worker", () => {
       },
     });
     expect(await requeueDeadLetterOutbox(row.id, prisma, now)).toBe(false);
-    expect(await requeueDeadLetterOutbox("cmmissing0000000000000000", prisma, now)).toBe(false);
+    expect(
+      await requeueDeadLetterOutbox("cmmissing0000000000000000", prisma, now),
+    ).toBe(false);
     expect(
       await prisma.auditLog.count({ where: { entityType: "EmailOutbox" } }),
     ).toBe(1);

@@ -15,7 +15,8 @@ const testEnv = {
   NODE_ENV: "test",
   OVK_BASE_URL: "https://dev.example.org",
   AUTH_SECRET: "0123456789abcdef0123456789abcdef",
-  APPLICANT_LOOKUP_HMAC_KEY: "integration-admin-lookup-secret-with-enough-length",
+  APPLICANT_LOOKUP_HMAC_KEY:
+    "integration-admin-lookup-secret-with-enough-length",
 } as const satisfies Pick<
   ServerEnv,
   "NODE_ENV" | "OVK_BASE_URL" | "AUTH_SECRET" | "APPLICANT_LOOKUP_HMAC_KEY"
@@ -85,7 +86,10 @@ describe("admin auth and management", () => {
     });
 
     expect(auditLog?.payloadJson).toMatchObject({
-      emailHash: createLookupHash(normalizeEmail(email), testEnv.APPLICANT_LOOKUP_HMAC_KEY),
+      emailHash: createLookupHash(
+        normalizeEmail(email),
+        testEnv.APPLICANT_LOOKUP_HMAC_KEY,
+      ),
       createdByAdminId: null,
     });
   });
@@ -133,8 +137,14 @@ describe("admin auth and management", () => {
     });
 
     expect(auditLog?.payloadJson).toMatchObject({
-      emailHash: createLookupHash(normalizeEmail(email), testEnv.APPLICANT_LOOKUP_HMAC_KEY),
-      clientIpHash: createLookupHash("203.0.113.10", testEnv.APPLICANT_LOOKUP_HMAC_KEY),
+      emailHash: createLookupHash(
+        normalizeEmail(email),
+        testEnv.APPLICANT_LOOKUP_HMAC_KEY,
+      ),
+      clientIpHash: createLookupHash(
+        "203.0.113.10",
+        testEnv.APPLICANT_LOOKUP_HMAC_KEY,
+      ),
     });
   });
 
@@ -188,7 +198,10 @@ describe("admin auth and management", () => {
     });
 
     expect(auditLog?.payloadJson).toMatchObject({
-      emailHash: createLookupHash(normalizeEmail(email), testEnv.APPLICANT_LOOKUP_HMAC_KEY),
+      emailHash: createLookupHash(
+        normalizeEmail(email),
+        testEnv.APPLICANT_LOOKUP_HMAC_KEY,
+      ),
       reason: "invalid_credentials",
     });
   });
@@ -295,5 +308,4 @@ describe("admin auth and management", () => {
       message: "Admina se nepodařilo vytvořit.",
     });
   });
-
 });

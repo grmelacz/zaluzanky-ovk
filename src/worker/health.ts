@@ -1,14 +1,11 @@
 import type { PrismaClient } from "@/generated/prisma/client";
-import { getEmailDeliveryEnv, getServerEnv } from "@/server/config/env";
+import { getWorkerEnv } from "@/server/config/env";
 import { getPrismaClient } from "@/server/db/client";
 
-type WorkerHealthPrisma = Pick<
-  PrismaClient,
-  "$disconnect" | "$queryRawUnsafe"
->;
+type WorkerHealthPrisma = Pick<PrismaClient, "$disconnect" | "$queryRawUnsafe">;
 
 export function validateWorkerRuntimeConfiguration(): void {
-  getEmailDeliveryEnv(getServerEnv());
+  getWorkerEnv();
 }
 
 export async function checkWorkerDatabaseHealth(

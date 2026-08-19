@@ -3,34 +3,148 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'"
+    />
     <title>OVK – lokální dešifrování přihlášek</title>
     <style>
-      :root { color-scheme: light; font-family: system-ui, sans-serif; color: #17324d; background: #f5f8fb; }
-      body { margin: 0; } main { width: min(760px, calc(100% - 2rem)); margin: 2rem auto; padding: 1.5rem; background: #fff; border: 1px solid #cbd9e6; border-radius: 14px; box-shadow: 0 8px 28px #17324d18; }
-      h1 { margin-top: 0; } h2 { margin-top: 2rem; } form { display: grid; gap: 1rem; padding: 1.25rem; border: 1px solid #cbd9e6; border-radius: 10px; } label { display: grid; gap: .4rem; font-weight: 650; } input, button { font: inherit; padding: .65rem; border-radius: 6px; border: 1px solid #7890a8; } button { background: #1f5d9c; border-color: #1f5d9c; color: #fff; cursor: pointer; font-weight: 700; } button:hover { background: #174b80; } input:focus-visible, button:focus-visible { outline: 3px solid #ed1c24; outline-offset: 2px; } #status, #rotation-status { min-height: 1.5rem; font-weight: 650; } strong { color: #a8141b; } @media (max-width: 420px) { main { width: calc(100% - 1rem); margin: .5rem auto; padding: 1rem; } }
+      :root {
+        color-scheme: light;
+        font-family: system-ui, sans-serif;
+        color: #17324d;
+        background: #f5f8fb;
+      }
+      body {
+        margin: 0;
+      }
+      main {
+        width: min(760px, calc(100% - 2rem));
+        margin: 2rem auto;
+        padding: 1.5rem;
+        background: #fff;
+        border: 1px solid #cbd9e6;
+        border-radius: 14px;
+        box-shadow: 0 8px 28px #17324d18;
+      }
+      h1 {
+        margin-top: 0;
+      }
+      h2 {
+        margin-top: 2rem;
+      }
+      form {
+        display: grid;
+        gap: 1rem;
+        padding: 1.25rem;
+        border: 1px solid #cbd9e6;
+        border-radius: 10px;
+      }
+      label {
+        display: grid;
+        gap: 0.4rem;
+        font-weight: 650;
+      }
+      input,
+      button {
+        font: inherit;
+        padding: 0.65rem;
+        border-radius: 6px;
+        border: 1px solid #7890a8;
+      }
+      button {
+        background: #1f5d9c;
+        border-color: #1f5d9c;
+        color: #fff;
+        cursor: pointer;
+        font-weight: 700;
+      }
+      button:hover {
+        background: #174b80;
+      }
+      input:focus-visible,
+      button:focus-visible {
+        outline: 3px solid #ed1c24;
+        outline-offset: 2px;
+      }
+      #status,
+      #rotation-status {
+        min-height: 1.5rem;
+        font-weight: 650;
+      }
+      strong {
+        color: #a8141b;
+      }
+      @media (max-width: 420px) {
+        main {
+          width: calc(100% - 1rem);
+          margin: 0.5rem auto;
+          padding: 1rem;
+        }
+      }
     </style>
   </head>
   <body>
     <main>
       <h1>OVK – lokální dešifrování přihlášek</h1>
-      <p><strong>Pozor:</strong> vytvořený XLSX obsahuje osobní údaje. Uložte jej jen dočasně, po použití jej smažte a tento nástroj zavřete.</p>
+      <p>
+        <strong>Pozor:</strong> vytvořený XLSX obsahuje osobní údaje. Uložte jej
+        jen dočasně, po použití jej smažte a tento nástroj zavřete.
+      </p>
       <form id="decrypt-form">
-        <label>Balíček přihlášek <input id="bundle" type="file" accept="application/json,.json" required /></label>
-        <label>Soubor soukromého klíče <input id="private-key" type="file" required /></label>
-        <label>Heslo k soukromému klíči <input id="passphrase" type="password" autocomplete="off" required /></label>
+        <label
+          >Balíček přihlášek
+          <input
+            id="bundle"
+            type="file"
+            accept="application/json,.json"
+            required
+        /></label>
+        <label
+          >Soubor soukromého klíče <input id="private-key" type="file" required
+        /></label>
+        <label
+          >Heslo k soukromému klíči
+          <input id="passphrase" type="password" autocomplete="off" required
+        /></label>
         <button type="submit">Dešifrovat a stáhnout XLSX</button>
       </form>
       <p id="status" role="status" aria-live="polite"></p>
       <hr />
       <h2>Offline rotace klíčů</h2>
-        <p>Výsledný soubor neobsahuje osobní údaje, heslo ani soukromý klíč. Před použitím jej nejdřív ověřte v administraci.</p>
+      <p>
+        Výsledný soubor neobsahuje osobní údaje, heslo ani soukromý klíč. Před
+        použitím jej nejdřív ověřte v administraci.
+      </p>
       <form id="rotation-form">
-        <label>Požadavek rotace <input id="rotation-request" type="file" accept="application/json,.json" required /></label>
-        <label>Soubor soukromého klíče pro rotaci <input id="rotation-private-key" type="file" required /></label>
-        <label>Heslo k soukromému klíči pro rotaci <input id="rotation-passphrase" type="password" autocomplete="off" required /></label>
-        <label>Nový veřejný JWK (base64url; pouze pro rotaci přihlášek) <input id="rotation-target-jwk" type="text" autocomplete="off" /></label>
-        <label>Nový lookup HMAC klíč (32 B base64url; pouze pro rotaci lookupů) <input id="rotation-lookup-key" type="password" autocomplete="off" /></label>
+        <label
+          >Požadavek rotace
+          <input
+            id="rotation-request"
+            type="file"
+            accept="application/json,.json"
+            required
+        /></label>
+        <label
+          >Soubor soukromého klíče pro rotaci
+          <input id="rotation-private-key" type="file" required
+        /></label>
+        <label
+          >Heslo k soukromému klíči pro rotaci
+          <input
+            id="rotation-passphrase"
+            type="password"
+            autocomplete="off"
+            required
+        /></label>
+        <label
+          >Nový veřejný JWK (base64url; pouze pro rotaci přihlášek)
+          <input id="rotation-target-jwk" type="text" autocomplete="off"
+        /></label>
+        <label
+          >Nový lookup HMAC klíč (32 B base64url; pouze pro rotaci lookupů)
+          <input id="rotation-lookup-key" type="password" autocomplete="off"
+        /></label>
         <button type="submit">Vytvořit výsledek rotace</button>
       </form>
       <p id="rotation-status" role="status" aria-live="polite"></p>

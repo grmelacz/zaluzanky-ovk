@@ -22,7 +22,10 @@ export const adminApplicationFilterShape = {
   ),
   municipalPartCode: z.preprocess(
     (value) => (value === "" ? undefined : value),
-    z.string().regex(/^\d{2}$/u).optional(),
+    z
+      .string()
+      .regex(/^\d{2}$/u)
+      .optional(),
   ),
   lookupKind: z.preprocess(
     (value) => (value === "" ? undefined : value),
@@ -38,26 +41,35 @@ function withLookupPairValidation<T extends z.ZodType>(schema: T): T {
   return schema.superRefine((value, context) => {
     const candidate = value as { lookupKind?: unknown; lookupValue?: unknown };
     if (Boolean(candidate.lookupKind) !== Boolean(candidate.lookupValue)) {
-      context.addIssue({ code: "custom", message: "Lookup kind and value must be provided together." });
+      context.addIssue({
+        code: "custom",
+        message: "Lookup kind and value must be provided together.",
+      });
     }
   }) as T;
 }
 
-export const adminApplicationFilterSchema = withLookupPairValidation(z.object(adminApplicationFilterShape).strict());
+export const adminApplicationFilterSchema = withLookupPairValidation(
+  z.object(adminApplicationFilterShape).strict(),
+);
 
-export const adminApplicationListSchema = withLookupPairValidation(z.object({
-  ...adminApplicationFilterShape,
-  cursor: z.preprocess(
-    (value) => (value === "" ? undefined : value),
-    z.string().min(1).max(512).optional(),
-  ),
-  pageSize: z.coerce
-    .number()
-    .int()
-    .min(1)
-    .max(ADMIN_APPLICATION_MAX_PAGE_SIZE)
-    .default(ADMIN_APPLICATION_PAGE_SIZE),
-}).strict());
+export const adminApplicationListSchema = withLookupPairValidation(
+  z
+    .object({
+      ...adminApplicationFilterShape,
+      cursor: z.preprocess(
+        (value) => (value === "" ? undefined : value),
+        z.string().min(1).max(512).optional(),
+      ),
+      pageSize: z.coerce
+        .number()
+        .int()
+        .min(1)
+        .max(ADMIN_APPLICATION_MAX_PAGE_SIZE)
+        .default(ADMIN_APPLICATION_PAGE_SIZE),
+    })
+    .strict(),
+);
 
 // The list schema accepts a cursor but the export schema deliberately does not.
 

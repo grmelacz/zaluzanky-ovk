@@ -1,7 +1,5 @@
 export type ReservationRejection =
-  | "PRECINCT_ALREADY_TAKEN"
-  | "DUPLICATE_EMAIL"
-  | "DUPLICATE_PHONE";
+  "PRECINCT_ALREADY_TAKEN" | "DUPLICATE_EMAIL" | "DUPLICATE_PHONE";
 
 export interface ReservationSnapshot {
   activePrecinctIds: Set<string>;

@@ -100,15 +100,29 @@ export async function releaseApplicationAction(
   };
 }
 
-export async function triggerBrnoImportAction(): Promise<{ ok: boolean; message: string }> {
+export async function triggerBrnoImportAction(): Promise<{
+  ok: boolean;
+  message: string;
+}> {
   const activeAdminSession = await getActiveAdminSession();
-  if (!activeAdminSession) return { ok: false, message: ADMIN_LOGIN_INVALID_MESSAGE };
-  const result = await runBrnoPrecinctImport({ actorAdminId: activeAdminSession.admin.id });
+  if (!activeAdminSession)
+    return { ok: false, message: ADMIN_LOGIN_INVALID_MESSAGE };
+  const result = await runBrnoPrecinctImport({
+    actorAdminId: activeAdminSession.admin.id,
+  });
   if (result.ok) {
     revalidatePublicRegistrationViews();
-    revalidatePath("/admin"); revalidatePath("/admin/applications"); revalidatePath("/admin/imports");
+    revalidatePath("/admin");
+    revalidatePath("/admin/applications");
+    revalidatePath("/admin/imports");
     return { ok: true, message: "Import okrsků byl dokončen." };
   }
   revalidatePath("/admin/imports");
-  return { ok: false, message: result.code === "import_in_progress" ? "Import už právě běží." : "Import se nepodařilo dokončit. Otevři report běhu." };
+  return {
+    ok: false,
+    message:
+      result.code === "import_in_progress"
+        ? "Import už právě běží."
+        : "Import se nepodařilo dokončit. Otevři report běhu.",
+  };
 }
