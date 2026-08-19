@@ -10,6 +10,7 @@ import {
 export interface RenderedEmail {
   to: string;
   from: { name: string; address: string };
+  replyTo?: string;
   subject: string;
   text: string;
   html: string;
@@ -46,6 +47,25 @@ function applicationIdHtml(applicationId: string | undefined): string {
     : "";
 }
 
+function confirmationLocationLines(
+  location: EmailLocationSnapshot,
+  applicationId: string | undefined,
+): string[] {
+  return [
+    `Městská část: ${location.municipalPartName}`,
+    `Volební místo: ${location.pollingPlaceName}, ${location.pollingPlaceAddress}`,
+    `Volební okrsek: ${location.precinctNumber}`,
+    ...applicationIdLines(applicationId),
+  ];
+}
+
+function confirmationLocationHtml(
+  location: EmailLocationSnapshot,
+  applicationId: string | undefined,
+): string {
+  return `<ul><li>Městská část: ${encodeHtmlText(location.municipalPartName)}</li><li>Volební místo: ${encodeHtmlText(location.pollingPlaceName)}, ${encodeHtmlText(location.pollingPlaceAddress)}</li><li>Volební okrsek: ${encodeHtmlText(location.precinctNumber)}</li>${applicationId ? `<li>Číslo přihlášky: <code>${encodeHtmlText(applicationId)}</code></li>` : ""}</ul>`;
+}
+
 export function renderOutboxEmail(
   outboxId: string,
   payload: EmailOutboxPayload,
@@ -68,19 +88,23 @@ export function renderOutboxEmail(
       return {
         ...base,
         to: payload.to,
+        replyTo: "info@za-luzanky.cz",
         subject: "Potvrzení registrace do okrskové volební komise",
         text: [
           "Dobrý den,",
           "",
           "potvrzujeme přijetí Vaší registrace do okrskové volební komise.",
-          ...applicationIdLines(payload.applicationId),
-          ...locationLines(payload.location),
           "",
-          "Další informace k účasti Vám zašleme e-mailem před volbami.",
-          "Děkujeme, že pomáháte chránit demokracii.",
-          "Systém OVK Za Lužánky",
+          "Volby se konají v pátek 9. října 2026, 14:00–22:00 a v sobotu 10. října 2026, 08:00–14:00.",
+          "",
+          ...confirmationLocationLines(payload.location, payload.applicationId),
+          "",
+          "Další informace k účasti Vám zašleme e-mailem před volbami. Děkujeme, že pomáháte chránit demokracii.",
+          "",
+          "Hnutí za Lužánky",
+          "info@za-luzanky.cz",
         ].join("\n"),
-        html: `<p>Dobrý den,</p><p>potvrzujeme přijetí Vaší registrace do okrskové volební komise.</p>${applicationIdHtml(payload.applicationId)}${locationHtml(payload.location)}<p>Další informace k účasti Vám zašleme e-mailem před volbami.</p><p>Děkujeme, že pomáháte chránit demokracii.<br>Systém OVK Za Lužánky</p>`,
+        html: `<p>Dobrý den,</p><p>potvrzujeme přijetí Vaší registrace do okrskové volební komise.</p><p>Volby se konají v pátek 9. října 2026, 14:00–22:00 a v sobotu 10. října 2026, 08:00–14:00.</p>${confirmationLocationHtml(payload.location, payload.applicationId)}<p>Další informace k účasti Vám zašleme e-mailem před volbami. Děkujeme, že pomáháte chránit demokracii.</p><p>Hnutí za Lužánky<br><a href="mailto:info@za-luzanky.cz">info@za-luzanky.cz</a></p>`,
       };
     case PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY:
       return {

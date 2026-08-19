@@ -80,7 +80,47 @@ describe("anonymous email templates", () => {
       env,
     );
     expect(message.to).toBe("eva@example.com");
+    expect(message.replyTo).toBe("info@za-luzanky.cz");
     expect(message.text).not.toContain("eva@example.com");
+  });
+
+  it("renders the current applicant confirmation copy", () => {
+    const message = renderOutboxEmail(
+      "cmoutbox",
+      {
+        schemaVersion: 4,
+        kind: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
+        applicationId: "cmszycs0j000on0glkyl96cqb",
+        to: "eva@example.com",
+        location: {
+          municipalPartName: "Brno-Chrlice",
+          precinctNumber: "5003",
+          pollingPlaceName: "Úřad městské části",
+          pollingPlaceAddress: "Chrlické náměstí 1/4, Brno (Chrlice)",
+        },
+      },
+      env,
+    );
+    expect(message.text).toBe(`Dobrý den,
+
+potvrzujeme přijetí Vaší registrace do okrskové volební komise.
+
+Volby se konají v pátek 9. října 2026, 14:00–22:00 a v sobotu 10. října 2026, 08:00–14:00.
+
+Městská část: Brno-Chrlice
+Volební místo: Úřad městské části, Chrlické náměstí 1/4, Brno (Chrlice)
+Volební okrsek: 5003
+Číslo přihlášky: cmszycs0j000on0glkyl96cqb
+
+Další informace k účasti Vám zašleme e-mailem před volbami. Děkujeme, že pomáháte chránit demokracii.
+
+Hnutí za Lužánky
+info@za-luzanky.cz`);
+    expect(message.html).toContain(
+      "Volby se konají v pátek 9. října 2026, 14:00–22:00 a v sobotu 10. října 2026, 08:00–14:00.",
+    );
+    expect(message.html).toContain("Hnutí za Lužánky");
+    expect(message.html).toContain("mailto:info@za-luzanky.cz");
   });
 
   it("encodes hostile location text as HTML text nodes", () => {
