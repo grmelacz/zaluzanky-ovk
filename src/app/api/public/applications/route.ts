@@ -46,7 +46,6 @@ export async function POST(request: Request) {
   const result = await submitPublicApplication(body, {
     prisma,
     env: getServerEnv(),
-    requestHeaders: request.headers,
     trustedClientIp: getTrustedClientIp(request.headers),
   });
 

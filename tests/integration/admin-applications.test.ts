@@ -32,8 +32,6 @@ const env = {
   RECAPTCHA_API_KEY: "test-api-key",
   RECAPTCHA_EXPECTED_ACTION: "public_registration_submit",
   RECAPTCHA_MIN_SCORE: 0.5,
-  RECAPTCHA_TEST_OVERRIDE_ENABLED: true,
-  RECAPTCHA_TEST_OVERRIDE_SECRET: "test-override-secret",
   MAPY_API_KEY: "test-mapy-key",
   GMAIL_SMTP_HOST: "smtp.gmail.com",
   GMAIL_SMTP_PORT: 587,

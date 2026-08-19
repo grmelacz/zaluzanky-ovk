@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-import { DEFAULT_RECAPTCHA_TEST_OVERRIDE_SECRET, createRecaptchaTestOverrideHeaders } from "@/lib/recaptcha/test-override";
 import { createRecaptchaEnterpriseVerifier } from "@/server/recaptcha/verification";
 import type { ServerEnv } from "@/server/config/env";
 
@@ -11,8 +10,6 @@ const testEnv = {
   RECAPTCHA_API_KEY: "api-key",
   RECAPTCHA_EXPECTED_ACTION: "public_registration_submit",
   RECAPTCHA_MIN_SCORE: 0.5,
-  RECAPTCHA_TEST_OVERRIDE_ENABLED: true,
-  RECAPTCHA_TEST_OVERRIDE_SECRET: DEFAULT_RECAPTCHA_TEST_OVERRIDE_SECRET,
 } as ServerEnv;
 
 describe("createRecaptchaEnterpriseVerifier", () => {
@@ -63,6 +60,7 @@ describe("createRecaptchaEnterpriseVerifier", () => {
 
     expect(fetchImpl).toHaveBeenCalledOnce();
     expect(capturedInit?.method).toBe("POST");
+    expect(capturedInit?.headers).toMatchObject({ "x-goog-api-key": "api-key" });
 
     const requestBody = JSON.parse(String(capturedInit?.body ?? "{}")) as {
       event?: {
@@ -278,35 +276,21 @@ describe("createRecaptchaEnterpriseVerifier", () => {
     }
   });
 
-  it("honors signed test overrides without calling Google", async () => {
-    const fetchImpl = vi.fn();
-    const headers = new Headers(
-      createRecaptchaTestOverrideHeaders(
-        {
-          mode: "low_score",
-          hostname: "dev.example.org",
-          action: "public_registration_submit",
-          score: 0.1,
-        },
-        DEFAULT_RECAPTCHA_TEST_OVERRIDE_SECRET,
-      ),
-    );
-
-    const verifier = createRecaptchaEnterpriseVerifier({
-      env: testEnv,
-      requestHeaders: headers,
-      fetchImpl,
-    });
+  it("ignores legacy override headers and still verifies with Google", async () => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({
+      tokenProperties: { valid: false, hostname: "dev.example.org" },
+      riskAnalysis: { score: 0 },
+    }), { status: 200 }));
+    const verifier = createRecaptchaEnterpriseVerifier({ env: testEnv, fetchImpl });
 
     const result = await verifier({
-      responseToken: "ignored",
+      responseToken: "token",
     });
 
-    expect(fetchImpl).not.toHaveBeenCalled();
+    expect(fetchImpl).toHaveBeenCalledOnce();
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.code).toBe("low_score");
-      expect(result.hostname).toBe("dev.example.org");
+      expect(result.code).toBe("invalid_token");
     }
   });
 });

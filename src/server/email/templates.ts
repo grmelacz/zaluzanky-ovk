@@ -33,7 +33,7 @@ function locationLines(location: EmailLocationSnapshot): string[] {
 }
 
 function locationHtml(location: EmailLocationSnapshot): string {
-  return `<ul><li>Městská část: ${escapeHtml(location.municipalPartName)}</li><li>Volební okrsek: ${escapeHtml(location.precinctNumber)}</li><li>Volební místo: ${escapeHtml(location.pollingPlaceName)}, ${escapeHtml(location.pollingPlaceAddress)}</li></ul>`;
+  return `<ul><li>Městská část: ${encodeHtmlText(location.municipalPartName)}</li><li>Volební okrsek: ${encodeHtmlText(location.precinctNumber)}</li><li>Volební místo: ${encodeHtmlText(location.pollingPlaceName)}, ${encodeHtmlText(location.pollingPlaceAddress)}</li></ul>`;
 }
 
 function applicationIdLines(applicationId: string | undefined): string[] {
@@ -41,7 +41,7 @@ function applicationIdLines(applicationId: string | undefined): string[] {
 }
 
 function applicationIdHtml(applicationId: string | undefined): string {
-  return applicationId ? `<p>Číslo přihlášky: <code>${escapeHtml(applicationId)}</code></p>` : "";
+  return applicationId ? `<p>Číslo přihlášky: <code>${encodeHtmlText(applicationId)}</code></p>` : "";
 }
 
 export function renderOutboxEmail(
@@ -113,7 +113,8 @@ function senderDomain(address: string): string {
   return domain;
 }
 
-function escapeHtml(value: string): string {
+/** Encodes untrusted values used only as HTML text-node content. */
+function encodeHtmlText(value: string): string {
   return value
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")

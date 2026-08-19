@@ -12,11 +12,9 @@ import {
   publicRegistrationOutboxPayloadSchema,
 } from "@/server/email/outbox-payload";
 import { getPublicRegistrationReadModel } from "@/server/public-registration/availability";
-import {
-  createRecaptchaTestOverrideHeaders,
-  DEFAULT_RECAPTCHA_TEST_OVERRIDE_SECRET,
-} from "@/lib/recaptcha/test-override";
 import { PUBLIC_REGISTRATION_RECAPTCHA_ACTION } from "@/lib/recaptcha/public-registration";
+
+const recaptchaFixture = vi.hoisted(() => ({ mode: "ok" as "ok" | "low_score" | "hostname_mismatch" }));
 
 const testEnv = {
   NODE_ENV: "test",
@@ -33,8 +31,6 @@ const testEnv = {
   RECAPTCHA_API_KEY: "integration-api-key",
   RECAPTCHA_EXPECTED_ACTION: PUBLIC_REGISTRATION_RECAPTCHA_ACTION,
   RECAPTCHA_MIN_SCORE: 0.5,
-  RECAPTCHA_TEST_OVERRIDE_ENABLED: true,
-  RECAPTCHA_TEST_OVERRIDE_SECRET: DEFAULT_RECAPTCHA_TEST_OVERRIDE_SECRET,
   MAPY_API_KEY: "integration-mapy-key",
   GMAIL_SMTP_HOST: "smtp.gmail.com",
   GMAIL_SMTP_PORT: 587,
@@ -47,18 +43,29 @@ vi.mock("@/server/config/env", () => ({
   getServerEnv: () => testEnv,
 }));
 
+vi.mock("@/server/recaptcha/verification", () => ({
+  createRecaptchaEnterpriseVerifier: () => async () => {
+    if (recaptchaFixture.mode === "ok") {
+      return { ok: true as const, hostname: "dev.example.org", action: PUBLIC_REGISTRATION_RECAPTCHA_ACTION, score: 0.8, challengeTimestamp: new Date() };
+    }
+    return {
+      ok: false as const,
+      code: recaptchaFixture.mode,
+      reason: recaptchaFixture.mode,
+      errorCodes: ["synthetic-test-result"],
+      hostname: recaptchaFixture.mode === "hostname_mismatch" ? "invalid.example" : "dev.example.org",
+      action: PUBLIC_REGISTRATION_RECAPTCHA_ACTION,
+      score: 0.1,
+    };
+  },
+}));
+
 const prisma = getPrismaClient();
 const electionSlug = "public-application-submit-test";
-const overrideHeaders = (mode: "ok" | "low_score" | "unexpected_action" | "invalid_token" | "hostname_mismatch" | "backend_error") =>
-  createRecaptchaTestOverrideHeaders(
-    {
-      mode,
-      hostname: new URL(testEnv.OVK_BASE_URL).hostname,
-      action: PUBLIC_REGISTRATION_RECAPTCHA_ACTION,
-      score: mode === "ok" ? 0.8 : 0.2,
-    },
-    testEnv.RECAPTCHA_TEST_OVERRIDE_SECRET,
-  );
+const overrideHeaders = (mode: "ok" | "low_score" | "hostname_mismatch") => {
+  recaptchaFixture.mode = mode;
+  return {};
+};
 
 async function cleanup() {
   await prisma.emailOutbox.deleteMany({});

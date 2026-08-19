@@ -46,12 +46,12 @@ async function main() {
   console.info(
     `Bootstrap ready: election=${bootstrapResult.electionId} pollingPlaces=${bootstrapResult.pollingPlaceCount} precincts=${bootstrapResult.precinctCount}`,
   );
-  console.info(`Admin ready: ${admin.email} (${admin.id})`);
+  console.info(`Admin ready: id=${admin.id}`);
 }
 
 main()
   .catch((error) => {
-    console.error(error);
+  console.error("bootstrap_admin_failed");
     process.exitCode = 1;
   })
   .finally(async () => {

@@ -59,5 +59,6 @@ const material = await generateApplicantKeyMaterial();
 const privateJwe = await encryptApplicantPrivateJwk(material.privateJwk, passphrase, material.keyId);
 await writeNewPrivateKeyFile(outputPath, privateJwe);
 
-console.log(`APPLICANT_ENCRYPTION_KEY_ID=${material.keyId}`);
-console.log(`APPLICANT_ENCRYPTION_PUBLIC_JWK_B64URL=${publicJwkEnvironmentValue(material.publicJwk)}`);
+console.log(`Generated applicant private artifact: ${outputPath}`);
+console.log(`Public key ID: ${material.keyId}`);
+console.log(`Public JWK environment variable: APPLICANT_ENCRYPTION_PUBLIC_JWK_B64URL=${publicJwkEnvironmentValue(material.publicJwk)}`);

@@ -3,10 +3,6 @@ import {
   PUBLIC_REGISTRATION_RECAPTCHA_ACTION,
   PUBLIC_REGISTRATION_RECAPTCHA_MIN_SCORE,
 } from "@/lib/recaptcha/public-registration";
-import {
-  parseRecaptchaTestOverrideHeaders,
-  type RecaptchaTestOverridePayload,
-} from "@/lib/recaptcha/test-override";
 
 export const RECAPTCHA_ENTERPRISE_SITE_VERIFY_URL =
   "https://recaptchaenterprise.googleapis.com/v1/projects";
@@ -65,7 +61,6 @@ interface RecaptchaEnterpriseAssessmentResponse {
 
 interface CreateRecaptchaEnterpriseVerifierArgs {
   env: ServerEnv;
-  requestHeaders?: Headers | undefined;
   fetchImpl?: typeof fetch;
 }
 
@@ -75,19 +70,8 @@ export type RecaptchaVerifier = (
 
 export function createRecaptchaEnterpriseVerifier({
   env,
-  requestHeaders,
   fetchImpl = fetch,
 }: CreateRecaptchaEnterpriseVerifierArgs): RecaptchaVerifier {
-  const overrideEnabled = env.NODE_ENV !== "production" && env.RECAPTCHA_TEST_OVERRIDE_ENABLED;
-  const override = parseRecaptchaTestOverrideHeaders(
-    requestHeaders,
-    overrideEnabled ? env.RECAPTCHA_TEST_OVERRIDE_SECRET : undefined,
-  );
-
-  if (override) {
-    return async () => mapRecaptchaTestOverrideToResult(override.payload, env);
-  }
-
   const projectId = env.RECAPTCHA_PROJECT_ID;
   const apiKey = env.RECAPTCHA_API_KEY;
   const allowedHostnames = new Set(
@@ -282,7 +266,7 @@ async function safeFetchAssessment({
       result: RecaptchaVerificationFailure;
     }
 > {
-  const endpoint = `${RECAPTCHA_ENTERPRISE_SITE_VERIFY_URL}/${encodeURIComponent(projectId)}/assessments?key=${encodeURIComponent(apiKey)}`;
+  const endpoint = `${RECAPTCHA_ENTERPRISE_SITE_VERIFY_URL}/${encodeURIComponent(projectId)}/assessments`;
 
   let response: Response;
 
@@ -291,6 +275,7 @@ async function safeFetchAssessment({
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        "x-goog-api-key": apiKey,
       },
       body: JSON.stringify({
         event: {
@@ -358,80 +343,5 @@ async function safeFetchAssessment({
         responseBody: responseText.slice(0, 1000),
       },
     };
-  }
-}
-
-function mapRecaptchaTestOverrideToResult(
-  payload: RecaptchaTestOverridePayload,
-  env: ServerEnv,
-): RecaptchaVerificationResult {
-  const hostname = payload.hostname ?? new URL(env.OVK_BASE_URL).hostname.toLowerCase();
-  const action = payload.action ?? env.RECAPTCHA_EXPECTED_ACTION ?? PUBLIC_REGISTRATION_RECAPTCHA_ACTION;
-  const score =
-    typeof payload.score === "number"
-      ? payload.score
-      : payload.mode === "ok"
-        ? Math.max(env.RECAPTCHA_MIN_SCORE ?? PUBLIC_REGISTRATION_RECAPTCHA_MIN_SCORE, 0.8)
-        : 0.1;
-
-  switch (payload.mode) {
-    case "ok":
-      return {
-        ok: true,
-        hostname,
-        action,
-        score,
-        challengeTimestamp: new Date(),
-      };
-    case "low_score":
-      return {
-        ok: false,
-        code: "low_score",
-        reason: "low_score",
-        errorCodes: ["test-override"],
-        hostname,
-        action,
-        score,
-      };
-    case "unexpected_action":
-      return {
-        ok: false,
-        code: "unexpected_action",
-        reason: "unexpected_action",
-        errorCodes: ["test-override"],
-        hostname,
-        action,
-        score,
-      };
-    case "invalid_token":
-      return {
-        ok: false,
-        code: "invalid_token",
-        reason: "invalid_token",
-        errorCodes: ["test-override"],
-        hostname,
-        action,
-        score,
-      };
-    case "hostname_mismatch":
-      return {
-        ok: false,
-        code: "hostname_mismatch",
-        reason: "hostname_mismatch",
-        errorCodes: ["test-override"],
-        hostname,
-        action,
-        score,
-      };
-    case "backend_error":
-      return {
-        ok: false,
-        code: "network_error",
-        reason: "network_error",
-        errorCodes: ["test-override"],
-        hostname: null,
-        action: null,
-        score: null,
-      };
   }
 }

@@ -39,6 +39,14 @@ describe("anonymous email templates", () => {
     expect(message.text).not.toContain("eva@example.com");
   });
 
+  it("encodes hostile location text as HTML text nodes", () => {
+    const hostileLocation = { municipalPartName: `<tag>&\"'`, precinctNumber: "12", pollingPlaceName: "<img src=x>", pollingPlaceAddress: "&copy;\nBrno" };
+    const message = renderOutboxEmail("cmoutbox", { schemaVersion: 3, kind: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY, to: "eva@example.com", location: hostileLocation }, env);
+    expect(message.html).toContain("&lt;tag&gt;&amp;&quot;&#39;");
+    expect(message.html).toContain("&lt;img src=x&gt;");
+    expect(message.html).not.toContain("<img src=x>");
+  });
+
   it.each<EmailOutboxPayload>([
     { schemaVersion: 4, kind: PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY, applicationId: "cmf9amrmw000008l4d4u6xqkq", to: "eva@example.com", location },
     { schemaVersion: 4, kind: PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY, applicationId: "cmf9amrmw000008l4d4u6xqkq", location },

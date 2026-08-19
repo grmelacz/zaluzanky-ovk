@@ -24,8 +24,6 @@ const { testEnv } = vi.hoisted(() => ({
     RECAPTCHA_API_KEY: "integration-api-key",
     RECAPTCHA_EXPECTED_ACTION: "public_registration_submit",
     RECAPTCHA_MIN_SCORE: 0.5,
-    RECAPTCHA_TEST_OVERRIDE_ENABLED: true,
-    RECAPTCHA_TEST_OVERRIDE_SECRET: "integration-recaptcha-secret",
     MAPY_API_KEY: "integration-mapy-key",
     GMAIL_SMTP_HOST: "smtp.gmail.com",
     GMAIL_SMTP_PORT: 587,

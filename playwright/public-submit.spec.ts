@@ -4,11 +4,6 @@ import { randomInt } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { bootstrapDatabase } from "@/server/bootstrap/bootstrap";
 import { getPrismaClient } from "@/server/db/client";
-import {
-  createRecaptchaTestOverrideHeaders,
-  DEFAULT_RECAPTCHA_TEST_OVERRIDE_SECRET,
-} from "@/lib/recaptcha/test-override";
-import { PUBLIC_REGISTRATION_RECAPTCHA_ACTION } from "@/lib/recaptcha/public-registration";
 
 const prisma = getPrismaClient();
 const electionSlug = "playwright-public-submit-test";
@@ -191,17 +186,10 @@ async function setRecaptchaOverride(
     | "hostname_mismatch"
     | "backend_error",
 ) {
-  await page.context().setExtraHTTPHeaders({
-    ...createRecaptchaTestOverrideHeaders(
-      {
-        mode,
-        hostname: "dev.example.org",
-        action: PUBLIC_REGISTRATION_RECAPTCHA_ACTION,
-        score: mode === "ok" ? 0.8 : 0.1,
-      },
-      DEFAULT_RECAPTCHA_TEST_OVERRIDE_SECRET,
-    ),
-  });
+  // Legacy headers are deliberately not sent. Browser submission coverage that needs a real
+  // Enterprise token lives in the optional recaptcha-smoke suite.
+  void mode;
+  await page.context().setExtraHTTPHeaders({});
 }
 
 async function fillPublicRegistrationForm(

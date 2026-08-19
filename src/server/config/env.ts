@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { DEFAULT_RECAPTCHA_TEST_OVERRIDE_SECRET } from "@/lib/recaptcha/test-override";
+import { resolveSecretFileEnvironment } from "@/server/config/secret-files";
 
 const serverEnvSchema = z.object({
   NODE_ENV: z
@@ -21,13 +21,6 @@ const serverEnvSchema = z.object({
     .min(1)
     .default("public_registration_submit"),
   RECAPTCHA_MIN_SCORE: z.coerce.number().min(0).max(1).default(0.5),
-  RECAPTCHA_TEST_OVERRIDE_ENABLED: z.coerce
-    .boolean()
-    .default(process.env.NODE_ENV !== "production"),
-  RECAPTCHA_TEST_OVERRIDE_SECRET: z
-    .string()
-    .min(1)
-    .default(DEFAULT_RECAPTCHA_TEST_OVERRIDE_SECRET),
   MAPY_API_KEY: z.string().min(1),
   GMAIL_SMTP_HOST: z.literal("smtp.gmail.com").optional(),
   GMAIL_SMTP_PORT: z.coerce.number().int().refine((value) => value === 587, {
@@ -58,10 +51,14 @@ export function getServerEnv(
     return cachedEnv;
   }
 
-  const parsed = serverEnvSchema.safeParse({
-    ...process.env,
-    ...overrides,
-  });
+  let environment: NodeJS.ProcessEnv;
+  try {
+    environment = resolveSecretFileEnvironment({ ...process.env, ...overrides }) as NodeJS.ProcessEnv;
+  } catch {
+    throw new Error("Invalid server environment: secret file configuration is invalid.");
+  }
+
+  const parsed = serverEnvSchema.safeParse(environment);
 
   if (!parsed.success) {
     const formatted = parsed.error.issues

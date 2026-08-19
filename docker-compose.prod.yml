@@ -3,4 +3,51 @@
 # Shared ingress is intentionally not an application Compose service. The
 # production-user-owned Traefik stack reaches this service over host loopback.
 services:
-  web: {}
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: null
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+
+  web:
+    env_file:
+      - .env.production
+    environment:
+      DATABASE_URL_FILE: /run/secrets/database_url
+      AUTH_SECRET_FILE: /run/secrets/auth_secret
+      APPLICANT_LOOKUP_HMAC_KEY_FILE: /run/secrets/applicant_lookup_hmac_key
+      RECAPTCHA_API_KEY_FILE: /run/secrets/recaptcha_api_key
+      MAPY_API_KEY_FILE: /run/secrets/mapy_api_key
+    secrets:
+      - database_url
+      - auth_secret
+      - applicant_lookup_hmac_key
+      - recaptcha_api_key
+      - mapy_api_key
+
+  worker:
+    env_file:
+      - .env.worker.production
+    environment:
+      DATABASE_URL_FILE: /run/secrets/database_url
+      GMAIL_SMTP_APP_PASSWORD_FILE: /run/secrets/gmail_smtp_app_password
+    secrets:
+      - database_url
+      - gmail_smtp_app_password
+
+secrets:
+  postgres_password:
+    file: ${OVK_SECRETS_DIR:?OVK_SECRETS_DIR must point outside the source copy}/postgres_password
+  database_url:
+    file: ${OVK_SECRETS_DIR:?OVK_SECRETS_DIR must point outside the source copy}/database_url
+  auth_secret:
+    file: ${OVK_SECRETS_DIR:?OVK_SECRETS_DIR must point outside the source copy}/auth_secret
+  applicant_lookup_hmac_key:
+    file: ${OVK_SECRETS_DIR:?OVK_SECRETS_DIR must point outside the source copy}/applicant_lookup_hmac_key
+  recaptcha_api_key:
+    file: ${OVK_SECRETS_DIR:?OVK_SECRETS_DIR must point outside the source copy}/recaptcha_api_key
+  mapy_api_key:
+    file: ${OVK_SECRETS_DIR:?OVK_SECRETS_DIR must point outside the source copy}/mapy_api_key
+  gmail_smtp_app_password:
+    file: ${OVK_SECRETS_DIR:?OVK_SECRETS_DIR must point outside the source copy}/gmail_smtp_app_password

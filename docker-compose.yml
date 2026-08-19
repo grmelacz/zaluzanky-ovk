@@ -21,8 +21,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    env_file:
-      - .env
     environment:
       HOSTNAME: 0.0.0.0
     ports:
@@ -37,8 +35,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    env_file:
-      - .env
     healthcheck:
       test: ["CMD", "node", "worker.mjs", "--healthcheck"]
       interval: 30s

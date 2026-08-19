@@ -74,7 +74,6 @@ export interface SubmitPublicApplicationOptions {
   prisma?: PrismaClient;
   env?: ServerEnv;
   recaptchaVerifier?: RecaptchaVerifier;
-  requestHeaders?: Headers;
   trustedClientIp?: string | null;
   now?: Date;
 }
@@ -118,7 +117,6 @@ export async function submitPublicApplication(
     options.recaptchaVerifier ??
     createRecaptchaEnterpriseVerifier({
       env,
-      requestHeaders: options.requestHeaders,
     });
   const trustedClientIp = options.trustedClientIp ?? null;
   const recaptchaResult = await recaptchaVerifier({
