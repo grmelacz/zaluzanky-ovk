@@ -597,6 +597,10 @@ textarea {
     grid-template-columns: repeat(10, minmax(0, 1fr));
   }
 
+  .login-form {
+    grid-template-columns: 1fr;
+  }
+
   .field-grid > .field {
     grid-column: span 5;
   }

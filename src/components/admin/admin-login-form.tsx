@@ -10,7 +10,7 @@ export function AdminLoginForm() {
 
   return (
     <form
-      className="field-grid"
+      className="field-grid login-form"
       onSubmit={(event) => {
         event.preventDefault();
         const formData = new FormData(event.currentTarget);

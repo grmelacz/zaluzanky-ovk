@@ -66,6 +66,32 @@ test.describe("admin login", () => {
     await expect(page).toHaveURL(/\/admin$/);
   });
 
+  test("keeps the login fields full width on desktop", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await page.goto("/admin/login");
+
+    const emailField = page.getByLabel("E-mail");
+    const passwordField = page.getByLabel("Heslo");
+    const loginButton = page.getByRole("button", { name: "Přihlásit" });
+    const loginForm = page.locator(".login-form");
+
+    const [formBox, emailBox, passwordBox, buttonBox] = await Promise.all([
+      loginForm.boundingBox(),
+      emailField.boundingBox(),
+      passwordField.boundingBox(),
+      loginButton.boundingBox(),
+    ]);
+
+    expect(formBox).not.toBeNull();
+    expect(emailBox).not.toBeNull();
+    expect(passwordBox).not.toBeNull();
+    expect(buttonBox).not.toBeNull();
+
+    expect(emailBox?.width).toBeGreaterThanOrEqual(formBox?.width ?? 0);
+    expect(passwordBox?.width).toBeGreaterThanOrEqual(formBox?.width ?? 0);
+    expect(buttonBox?.width).toBeGreaterThanOrEqual(formBox?.width ?? 0);
+  });
+
   test("shows the generic invalid-credentials message for bad credentials", async ({
     page,
   }) => {
