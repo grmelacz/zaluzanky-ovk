@@ -36,7 +36,7 @@ This repo uses one local git repository on the laptop. No hosted forge, registry
 - `ovk-dev` maps to `ovk-dev-user@host.example.org`
 - `ovk-prod` maps to `ovk-prod-user@host.example.org`
 - Public dev host is `https://dev.example.org`
-- Public prod host is `https://ovk.z-l.cz`
+- Public prod host is `https://ovk.example.org`
 - Remote dev app runs natively on `127.0.0.1:3001` and is reached publicly only through `https://dev.example.org`
 - Remote dev PostgreSQL runs in Docker on `127.0.0.1:5433`
 - Production web runs in Docker on `127.0.0.1:3010`
