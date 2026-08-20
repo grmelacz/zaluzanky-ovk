@@ -15,6 +15,7 @@ const release = {
   schemaVersion: EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION,
   kind: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
   applicationId: "cmf9amrmw000008l4d4u6xqkq",
+  to: "admin@example.com",
   location,
 };
 
@@ -34,6 +35,10 @@ describe("v3 outbox payloads", () => {
         ...release,
         location: { ...location, precinctNumber: "" },
       }).success,
+    ).toBe(false);
+    expect(
+      emailOutboxPayloadSchema.safeParse({ ...release, to: "not-an-email" })
+        .success,
     ).toBe(false);
     expect(
       emailOutboxPayloadSchema.safeParse({

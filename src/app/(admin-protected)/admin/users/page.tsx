@@ -2,13 +2,7 @@ import Link from "next/link";
 import { AdminCreateForm } from "@/components/admin/admin-create-form";
 import { createAdminUserAction } from "@/server/admin/actions";
 import { listAdminUsers } from "@/server/admin/users";
-
-function formatCreatedAt(createdAt: Date): string {
-  return new Intl.DateTimeFormat("cs-CZ", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(createdAt);
-}
+import { LocalizedTime } from "@/components/localized-time";
 
 export default async function AdminUsersPage() {
   const admins = await listAdminUsers();
@@ -56,7 +50,7 @@ export default async function AdminUsersPage() {
                   <tr key={admin.id}>
                     <td>{admin.email}</td>
                     <td>{admin.isActive ? "Aktivní" : "Neaktivní"}</td>
-                    <td>{formatCreatedAt(admin.createdAt)}</td>
+                    <td><LocalizedTime iso={admin.createdAt.toISOString()} /></td>
                     <td>{admin.createdByAdminEmail ?? "Původní správce"}</td>
                   </tr>
                 ))}

@@ -3,18 +3,11 @@ import type { Route } from "next";
 import { ImportTriggerForm } from "@/components/admin/import-trigger-form";
 import { triggerBrnoImportAction } from "@/server/admin/actions";
 import { listBrnoImportRuns } from "@/server/imports/brno-precinct-import";
+import { LocalizedTime } from "@/components/localized-time";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-function date(value: Date | null) {
-  return value
-    ? new Intl.DateTimeFormat("cs-CZ", {
-        dateStyle: "medium",
-        timeStyle: "short",
-      }).format(value)
-    : "—";
-}
 const statusLabels = {
   PENDING: "Čeká",
   RUNNING: "Probíhá",
@@ -68,8 +61,8 @@ export default async function AdminImportsPage({
                       {statusLabels[run.status]}
                     </span>
                   </td>
-                  <td>{date(run.createdAt)}</td>
-                  <td>{date(run.finishedAt)}</td>
+                  <td><LocalizedTime iso={run.createdAt.toISOString()} /></td>
+                  <td><LocalizedTime iso={run.finishedAt?.toISOString() ?? null} /></td>
                   <td>{run.summary?.fetchedRows ?? "—"}</td>
                   <td>
                     <Link

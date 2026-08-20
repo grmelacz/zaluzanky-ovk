@@ -10,6 +10,7 @@ import {
 } from "@/lib/validation/admin-auth";
 import { findAdminUserByEmail } from "@/server/repositories/admin-users";
 import { getPrismaClient } from "@/server/db/client";
+import { createRecaptchaEnterpriseVerifier } from "@/server/recaptcha/verification";
 
 export interface AdminLoginAttemptSuccess {
   ok: true;
@@ -34,6 +35,7 @@ export interface AuthenticateAdminLoginOptions {
   env?: ServerEnv;
   requestHeaders?:
     Headers | Record<string, string | string[] | undefined | null>;
+  recaptchaVerifier?: ReturnType<typeof createRecaptchaEnterpriseVerifier>;
 }
 
 export async function authenticateAdminLogin(
@@ -53,6 +55,17 @@ export async function authenticateAdminLogin(
   const prisma = options.prisma ?? getPrismaClient();
   const normalizedEmail = normalizeEmail(parsed.data.email);
   const clientIp = getTrustedClientIp(options.requestHeaders ?? new Headers());
+
+  const captcha = await (options.recaptchaVerifier ?? createRecaptchaEnterpriseVerifier({
+    env,
+    expectedAction: "admin_login_submit",
+    requireAction: true,
+    maxChallengeAgeMs: 2 * 60 * 1000,
+  }))({ responseToken: parsed.data.recaptchaToken, remoteIp: clientIp });
+  if (!captcha.ok) {
+    await recordAdminLoginRejected(prisma, env, parsed.data, clientIp, "recaptcha_failed");
+    return { ok: false, reason: "invalid_credentials" };
+  }
 
   const admin = await findAdminUserByEmail(parsed.data.email, prisma);
 
@@ -145,7 +158,7 @@ async function recordAdminLoginRejected(
   env: ServerEnv,
   input: AdminLoginInput,
   clientIp: string | null,
-  reason: "invalid_credentials",
+  reason: "invalid_credentials" | "recaptcha_failed",
   adminId?: string,
 ): Promise<void> {
   if (!prisma) {

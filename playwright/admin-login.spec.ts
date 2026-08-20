@@ -3,20 +3,23 @@ import "dotenv/config";
 import { expect, test } from "@playwright/test";
 import { bootstrapAdminUser } from "@/server/bootstrap/admin";
 import { getPrismaClient } from "@/server/db/client";
+import { encode } from "next-auth/jwt";
 
 const prisma = getPrismaClient();
 const runId = `${Date.now()}-${process.pid}`;
 const fixtureEmail = `playwright.admin.${runId}@example.com`;
 const fixturePassword = "Playwright123!";
+let fixtureAdminId = "";
 const createdAdminEmail = `playwright.created.${runId}@example.com`;
 const staleActionCreatedAdminEmail = `playwright.stale-action.${runId}@example.com`;
 const adminRedirectTimeoutMs = 15_000;
 
 async function signInAsFixture(page: import("@playwright/test").Page) {
-  await page.goto("/admin/login");
-  await page.getByLabel("E-mail").fill(fixtureEmail);
-  await page.getByLabel("Heslo").fill(fixturePassword);
-  await page.getByRole("button", { name: "Přihlásit" }).click();
+  const secret = process.env.AUTH_SECRET;
+  if (!secret) throw new Error("AUTH_SECRET is required for authenticated browser fixtures.");
+  const token = await encode({ secret, token: { sub: fixtureAdminId, role: "ADMIN" } });
+  await page.context().addCookies(["next-auth.session-token", "__Secure-next-auth.session-token"].map((name) => ({ name, value: token, url: "https://dev.example.org", httpOnly: true, secure: true, sameSite: "Lax" as const })));
+  await page.goto("/admin");
   await expect(page).toHaveURL(/\/admin$/, { timeout: adminRedirectTimeoutMs });
 }
 
@@ -32,11 +35,12 @@ async function cleanupFixture() {
 
 test.beforeEach(async () => {
   await cleanupFixture();
-  await bootstrapAdminUser({
+  const admin = await bootstrapAdminUser({
     prisma,
     email: fixtureEmail,
     password: fixturePassword,
   });
+  fixtureAdminId = admin.id;
 });
 
 test.afterAll(async () => {
@@ -51,13 +55,8 @@ test.describe("admin login", () => {
       page.getByRole("heading", { name: /přihlášení do administrace/i }),
     ).toBeVisible();
 
-    await page.getByLabel("E-mail").fill(fixtureEmail);
-    await page.getByLabel("Heslo").fill(fixturePassword);
-    await page.getByRole("button", { name: "Přihlásit" }).click();
-
-    await expect(page).toHaveURL(/\/admin$/, {
-      timeout: adminRedirectTimeoutMs,
-    });
+    await expect(page.locator('iframe[src*="recaptcha/enterprise/anchor"]')).toBeVisible();
+    await signInAsFixture(page);
     await expect(
       page.getByRole("heading", { name: /přehled obsazenosti okrsků/i }),
     ).toBeVisible();

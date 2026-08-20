@@ -16,10 +16,6 @@ const serverEnvSchema = z.object({
   RECAPTCHA_SITE_KEY: z.string().min(1),
   RECAPTCHA_PROJECT_ID: z.string().min(1).optional(),
   RECAPTCHA_API_KEY: z.string().min(1),
-  RECAPTCHA_EXPECTED_ACTION: z
-    .string()
-    .min(1)
-    .default("public_registration_submit"),
   RECAPTCHA_MIN_SCORE: z.coerce.number().min(0).max(1).default(0.5),
   MAPY_API_KEY: z.string().min(1),
   GMAIL_SMTP_HOST: z.literal("smtp.gmail.com").optional(),
@@ -33,7 +29,6 @@ const serverEnvSchema = z.object({
   GMAIL_SMTP_USERNAME: z.literal("sender@example.com").optional(),
   GMAIL_SMTP_APP_PASSWORD: z.string().length(16).optional(),
   GMAIL_EMAIL_FROM: z.literal("sender@example.com").optional(),
-  GMAIL_EMAIL_ADMIN_RECIPIENT: z.email().optional(),
 });
 
 const databaseEnvSchema = z.object({
@@ -51,7 +46,6 @@ const workerEnvSchema = databaseEnvSchema.extend({
   GMAIL_SMTP_USERNAME: z.literal("sender@example.com"),
   GMAIL_SMTP_APP_PASSWORD: z.string().length(16),
   GMAIL_EMAIL_FROM: z.literal("sender@example.com"),
-  GMAIL_EMAIL_ADMIN_RECIPIENT: z.email(),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
@@ -152,7 +146,6 @@ export function getEmailDeliveryEnv(
     | "GMAIL_SMTP_USERNAME"
     | "GMAIL_SMTP_APP_PASSWORD"
     | "GMAIL_EMAIL_FROM"
-    | "GMAIL_EMAIL_ADMIN_RECIPIENT"
   > = getWorkerEnv(),
 ): EmailDeliveryEnv {
   if (
@@ -160,22 +153,10 @@ export function getEmailDeliveryEnv(
     !env.GMAIL_SMTP_PORT ||
     !env.GMAIL_SMTP_USERNAME ||
     !env.GMAIL_SMTP_APP_PASSWORD ||
-    !env.GMAIL_EMAIL_FROM ||
-    !env.GMAIL_EMAIL_ADMIN_RECIPIENT
+    !env.GMAIL_EMAIL_FROM
   ) {
     throw new Error(
-      "Invalid email delivery environment: GMAIL_EMAIL_ADMIN_RECIPIENT is required for the worker.",
-    );
-  }
-
-  if (
-    env.GMAIL_EMAIL_ADMIN_RECIPIENT.toLowerCase() ===
-      env.GMAIL_EMAIL_FROM.toLowerCase() ||
-    env.GMAIL_EMAIL_ADMIN_RECIPIENT.toLowerCase() ===
-      env.GMAIL_SMTP_USERNAME.toLowerCase()
-  ) {
-    throw new Error(
-      "Invalid email delivery environment: GMAIL_EMAIL_ADMIN_RECIPIENT must differ from the Gmail sender.",
+      "Invalid email delivery environment: Gmail SMTP configuration is incomplete.",
     );
   }
 
@@ -186,6 +167,5 @@ export function getEmailDeliveryEnv(
     GMAIL_SMTP_USERNAME: env.GMAIL_SMTP_USERNAME,
     GMAIL_SMTP_APP_PASSWORD: env.GMAIL_SMTP_APP_PASSWORD,
     GMAIL_EMAIL_FROM: env.GMAIL_EMAIL_FROM,
-    GMAIL_EMAIL_ADMIN_RECIPIENT: env.GMAIL_EMAIL_ADMIN_RECIPIENT,
   } as EmailDeliveryEnv;
 }

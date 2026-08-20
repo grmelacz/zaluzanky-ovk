@@ -11,6 +11,7 @@ describe("adminLoginSchema", () => {
     const parsed = adminLoginSchema.parse({
       email: "ADMIN@EXAMPLE.COM",
       password: "12345678",
+      recaptchaToken: "captcha-token",
     });
 
     expect(parsed.email).toBe("admin@example.com");
@@ -21,6 +22,7 @@ describe("adminLoginSchema", () => {
       adminLoginSchema.parse({
         email: "admin@example.com",
         password: "1234567",
+        recaptchaToken: "captcha-token",
       }),
     ).toThrow();
   });
@@ -32,6 +34,10 @@ describe("adminLoginSchema", () => {
   it("exports the generic login failure message", () => {
     expect(ADMIN_LOGIN_INVALID_MESSAGE).toBe("Neplatné přihlašovací údaje.");
   });
+});
+
+it("requires an admin login CAPTCHA token", () => {
+  expect(() => adminLoginSchema.parse({ email: "admin@example.com", password: "12345678" })).toThrow();
 });
 
 describe("adminCreateSchema", () => {

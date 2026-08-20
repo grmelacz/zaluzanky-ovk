@@ -321,17 +321,22 @@ export async function submitPublicApplication(
         },
       });
 
-      await tx.emailOutbox.create({
-        data: {
+      const activeAdmins = await tx.adminUser.findMany({
+        where: { isActive: true },
+        select: { email: true },
+      });
+      await tx.emailOutbox.createMany({
+        data: activeAdmins.map((admin) => ({
           applicationId: application.id,
           templateKey: PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
           payloadJson: {
             schemaVersion: EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION,
             kind: PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
             applicationId: application.id,
+            to: admin.email,
             location: locationSnapshot,
           },
-        },
+        })),
       });
 
       return application.id;

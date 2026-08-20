@@ -88,3 +88,15 @@ export type AdminApplicationStatusFilter = z.infer<
 export type AdminApplicationListInput = z.infer<
   typeof adminApplicationListSchema
 >;
+
+export const adminApplicationSearchSchema = z
+  .object({
+    applicationId: z.preprocess((value) => value === "" ? undefined : value, z.string().cuid().optional()),
+    lookupValue: z.preprocess((value) => value === "" ? undefined : value, z.string().trim().max(320).optional()),
+  })
+  .strict()
+  .refine((value) => Boolean(value.applicationId || value.lookupValue), {
+    message: "Zadej číslo přihlášky nebo e-mail či telefon.",
+  });
+
+export type AdminApplicationSearchInput = z.infer<typeof adminApplicationSearchSchema>;

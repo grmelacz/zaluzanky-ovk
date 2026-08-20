@@ -43,7 +43,7 @@ describe("worker database health check", () => {
 
     await expect(
       checkWorkerDatabaseHealth(prisma, () => {
-        throw new Error("missing GMAIL_EMAIL_ADMIN_RECIPIENT");
+        throw new Error("missing Gmail SMTP configuration");
       }),
     ).resolves.toBe(false);
     expect(prisma.$queryRawUnsafe).not.toHaveBeenCalled();

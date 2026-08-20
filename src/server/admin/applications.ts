@@ -448,14 +448,19 @@ export async function releaseAdminApplication(
         },
       },
     });
-    await tx.emailOutbox.create({
-      data: {
+    const activeAdmins = await tx.adminUser.findMany({
+      where: { isActive: true },
+      select: { email: true },
+    });
+    await tx.emailOutbox.createMany({
+      data: activeAdmins.map((admin) => ({
         applicationId: parsed.data.applicationId,
         templateKey: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
         payloadJson: {
           schemaVersion: EMAIL_OUTBOX_PAYLOAD_SCHEMA_VERSION,
           kind: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
           applicationId: parsed.data.applicationId,
+          to: admin.email,
           location: {
             municipalPartName:
               municipalPartForPrecinct(releasedApplication.precinct)?.name ??
@@ -466,7 +471,7 @@ export async function releaseAdminApplication(
               releasedApplication.precinct.pollingPlace.address,
           },
         },
-      },
+      })),
     });
     return { ok: true as const };
   });

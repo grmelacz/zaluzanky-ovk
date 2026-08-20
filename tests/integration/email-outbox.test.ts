@@ -29,7 +29,6 @@ const env = {
     "eyJjcnYiOiJYMjU1MTkiLCJ4IjoiNGFWZXFGWkFXRi16b2d6YlFBWXk2U3ZqMmp1dXBCbEd6Mlo3WFR2bmxuSSIsImt0eSI6Ik9LUCJ9",
   RECAPTCHA_SITE_KEY: "test-site-key",
   RECAPTCHA_API_KEY: "test-api-key",
-  RECAPTCHA_EXPECTED_ACTION: "public_registration_submit",
   RECAPTCHA_MIN_SCORE: 0.5,
   MAPY_API_KEY: "test-mapy-key",
   GMAIL_SMTP_HOST: "smtp.gmail.com",
@@ -37,7 +36,6 @@ const env = {
   GMAIL_SMTP_USERNAME: "sender@example.com",
   GMAIL_SMTP_APP_PASSWORD: "abcdefghijklmnop",
   GMAIL_EMAIL_FROM: "sender@example.com",
-  GMAIL_EMAIL_ADMIN_RECIPIENT: "admin@example.com",
 } as const satisfies ServerEnv;
 
 vi.mock("@/server/config/env", () => ({

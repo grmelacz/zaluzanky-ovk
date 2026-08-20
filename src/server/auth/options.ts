@@ -43,6 +43,10 @@ export function createAuthOptions(): NextAuthOptions {
             label: "Heslo",
             type: "password",
           },
+          recaptchaToken: {
+            label: "reCAPTCHA token",
+            type: "text",
+          },
         },
         async authorize(rawCredentials, req) {
           const authOptions = req.headers

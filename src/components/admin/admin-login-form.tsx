@@ -3,8 +3,11 @@
 import { useState, useTransition } from "react";
 import { signIn } from "next-auth/react";
 import { ADMIN_LOGIN_INVALID_MESSAGE } from "@/lib/admin/messages";
+import { RecaptchaEnterpriseScript, resetEnterpriseRecaptchaToken, requestEnterpriseRecaptchaToken } from "@/components/recaptcha-enterprise";
 
-export function AdminLoginForm() {
+const ADMIN_LOGIN_RECAPTCHA_ACTION = "admin_login_submit";
+
+export function AdminLoginForm({ recaptchaSiteKey }: { recaptchaSiteKey: string }) {
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -20,20 +23,31 @@ export function AdminLoginForm() {
         setError(null);
 
         startTransition(async () => {
+          let recaptchaToken: string;
+          try {
+            recaptchaToken = await requestEnterpriseRecaptchaToken();
+          } catch {
+            setError(ADMIN_LOGIN_INVALID_MESSAGE);
+            resetEnterpriseRecaptchaToken();
+            return;
+          }
           const result = await signIn("credentials", {
             email,
             password,
+            recaptchaToken,
             callbackUrl: "/admin",
             redirect: false,
           });
 
           if (!result) {
             setError(ADMIN_LOGIN_INVALID_MESSAGE);
+            resetEnterpriseRecaptchaToken();
             return;
           }
 
           if (result.error) {
             setError(ADMIN_LOGIN_INVALID_MESSAGE);
+            resetEnterpriseRecaptchaToken();
             return;
           }
 
@@ -45,6 +59,7 @@ export function AdminLoginForm() {
         E-mail
         <input autoComplete="username" name="email" required type="email" />
       </label>
+      <RecaptchaEnterpriseScript action={ADMIN_LOGIN_RECAPTCHA_ACTION} siteKey={recaptchaSiteKey} />
       <label>
         Heslo
         <input

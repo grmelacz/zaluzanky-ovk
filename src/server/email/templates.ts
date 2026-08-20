@@ -71,7 +71,7 @@ export function renderOutboxEmail(
   payload: EmailOutboxPayload,
   env: Pick<
     EmailDeliveryEnv,
-    "GMAIL_EMAIL_FROM" | "GMAIL_EMAIL_ADMIN_RECIPIENT"
+    "GMAIL_EMAIL_FROM"
   >,
 ): RenderedEmail {
   const base = {
@@ -93,23 +93,23 @@ export function renderOutboxEmail(
         text: [
           "Dobrý den,",
           "",
-          "potvrzujeme přijetí Vaší registrace do okrskové volební komise.",
+          "potvrzujeme přijetí tvé registrace do okrskové volební komise.",
           "",
           "Volby se konají v pátek 9. října 2026, 14:00–22:00 a v sobotu 10. října 2026, 08:00–14:00.",
           "",
           ...confirmationLocationLines(payload.location, payload.applicationId),
           "",
-          "Další informace k účasti Vám zašleme e-mailem před volbami. Děkujeme, že pomáháte chránit demokracii.",
+          "Další informace k účasti ti zašleme e-mailem před volbami. Děkujeme, že pomáháš chránit demokracii.",
           "",
           "Hnutí za Lužánky",
           "info@za-luzanky.cz",
         ].join("\n"),
-        html: `<p>Dobrý den,</p><p>potvrzujeme přijetí Vaší registrace do okrskové volební komise.</p><p>Volby se konají v pátek 9. října 2026, 14:00–22:00 a v sobotu 10. října 2026, 08:00–14:00.</p>${confirmationLocationHtml(payload.location, payload.applicationId)}<p>Další informace k účasti Vám zašleme e-mailem před volbami. Děkujeme, že pomáháte chránit demokracii.</p><p>Hnutí za Lužánky<br><a href="mailto:info@za-luzanky.cz">info@za-luzanky.cz</a></p>`,
+        html: `<p>Dobrý den,</p><p>potvrzujeme přijetí tvé registrace do okrskové volební komise.</p><p>Volby se konají v pátek 9. října 2026, 14:00–22:00 a v sobotu 10. října 2026, 08:00–14:00.</p>${confirmationLocationHtml(payload.location, payload.applicationId)}<p>Další informace k účasti ti zašleme e-mailem před volbami. Děkujeme, že pomáháš chránit demokracii.</p><p>Hnutí za Lužánky<br><a href="mailto:info@za-luzanky.cz">info@za-luzanky.cz</a></p>`,
       };
     case PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY:
       return {
         ...base,
-        to: env.GMAIL_EMAIL_ADMIN_RECIPIENT,
+        to: payload.to,
         subject: "Nová registrace do okrskové volební komise",
         text: [
           "Došlo k nové OVK registraci.",
@@ -124,7 +124,7 @@ export function renderOutboxEmail(
     case ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY:
       return {
         ...base,
-        to: env.GMAIL_EMAIL_ADMIN_RECIPIENT,
+        to: payload.to,
         subject: "Uvolněná registrace do okrskové volební komise",
         text: [
           "Registrace byla uvolněna.",

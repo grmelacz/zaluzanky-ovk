@@ -26,7 +26,6 @@ const base = {
   GMAIL_SMTP_USERNAME: "sender@example.com",
   GMAIL_SMTP_APP_PASSWORD: "abcdefghijklmnop",
   GMAIL_EMAIL_FROM: "sender@example.com",
-  GMAIL_EMAIL_ADMIN_RECIPIENT: "ops@example.com",
 } as const;
 
 describe("Gmail SMTP environment", () => {
@@ -39,7 +38,6 @@ describe("Gmail SMTP environment", () => {
         GMAIL_SMTP_USERNAME: base.GMAIL_SMTP_USERNAME,
         GMAIL_SMTP_APP_PASSWORD: base.GMAIL_SMTP_APP_PASSWORD,
         GMAIL_EMAIL_FROM: base.GMAIL_EMAIL_FROM,
-        GMAIL_EMAIL_ADMIN_RECIPIENT: base.GMAIL_EMAIL_ADMIN_RECIPIENT,
       }),
     ).toMatchObject({ DATABASE_URL: base.DATABASE_URL, GMAIL_SMTP_PORT: 587 });
   });
@@ -57,22 +55,6 @@ describe("Gmail SMTP environment", () => {
     expect(() =>
       getServerEnv({ ...base, GMAIL_SMTP_APP_PASSWORD: "short" }),
     ).toThrow("GMAIL_SMTP_APP_PASSWORD");
-  });
-
-  it("requires a distinct internal recipient for worker delivery", () => {
-    expect(() =>
-      getEmailDeliveryEnv(
-        getServerEnv({ ...base, GMAIL_EMAIL_ADMIN_RECIPIENT: undefined }),
-      ),
-    ).toThrow("GMAIL_EMAIL_ADMIN_RECIPIENT");
-    expect(() =>
-      getEmailDeliveryEnv(
-        getServerEnv({
-          ...base,
-          GMAIL_EMAIL_ADMIN_RECIPIENT: "ZALUZANKY.OVK@GMAIL.COM",
-        }),
-      ),
-    ).toThrow("must differ");
   });
 
   it("requires an explicit opt-in and a controlled recipient for a live smoke", () => {

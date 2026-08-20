@@ -593,7 +593,7 @@ textarea {
 }
 
 @media (min-width: 961px) {
-  .field-grid {
+  .registration-form .field-grid {
     grid-template-columns: repeat(10, minmax(0, 1fr));
   }
 
@@ -601,29 +601,31 @@ textarea {
     grid-template-columns: 1fr;
   }
 
-  .field-grid > .field {
+  .registration-form .field-grid > .field {
     grid-column: span 5;
   }
 
-  .field-grid > .form-address-field,
-  .field-grid > .form-phone-field {
+  .registration-form .field-grid > .form-address-field,
+  .registration-form .field-grid > .form-phone-field {
     grid-column: span 5;
   }
 
-  .field-grid > .municipal-part-field {
+  .registration-form .field-grid > .municipal-part-field {
     grid-column: span 3;
   }
-  .field-grid > .polling-place-field {
+  .registration-form .field-grid > .polling-place-field {
     grid-column: span 5;
   }
-  .field-grid > .precinct-field {
+  .registration-form .field-grid > .precinct-field {
     grid-column: span 2;
   }
-  .field-grid > .field-switch,
-  .field-grid > .field-captcha {
+  .registration-form .field-grid > .field-switch,
+  .registration-form .field-grid > .field-captcha {
     grid-column: 1 / -1;
   }
 }
+
+.form-footnote { color: var(--muted); font-size: .82rem; line-height: 1.45; }
 
 .field-grid label,
 .field {

@@ -8,11 +8,24 @@ const testEnv = {
   RECAPTCHA_SITE_KEY: "site-key",
   RECAPTCHA_PROJECT_ID: "project-id",
   RECAPTCHA_API_KEY: "api-key",
-  RECAPTCHA_EXPECTED_ACTION: "public_registration_submit",
   RECAPTCHA_MIN_SCORE: 0.5,
 } as ServerEnv;
 
 describe("createRecaptchaEnterpriseVerifier", () => {
+  it("requires the dedicated action and fresh creation time for admin login", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-08-20T12:00:00Z"));
+    const verifier = createRecaptchaEnterpriseVerifier({ env: testEnv, expectedAction: "admin_login_submit", requireAction: true, maxChallengeAgeMs: 120_000, fetchImpl: vi.fn(async () => new Response(JSON.stringify({ tokenProperties: { valid: true, hostname: "dev.example.org", action: "admin_login_submit", createTime: "2026-08-20T11:57:00Z" }, riskAnalysis: { score: 0.9 } }))) });
+    const result = await verifier({ responseToken: "token" });
+    expect(result).toMatchObject({ ok: false, code: "invalid_token" });
+    vi.useRealTimers();
+  });
+
+  it("rejects an admin login assessment without its action", async () => {
+    const verifier = createRecaptchaEnterpriseVerifier({ env: testEnv, expectedAction: "admin_login_submit", requireAction: true, fetchImpl: vi.fn(async () => new Response(JSON.stringify({ tokenProperties: { valid: true, hostname: "dev.example.org" }, riskAnalysis: { score: 0.9 } }))) });
+    const result = await verifier({ responseToken: "token" });
+    expect(result).toMatchObject({ ok: false, code: "unexpected_action" });
+  });
   it("accepts a valid enterprise assessment response", async () => {
     let capturedInit: RequestInit | undefined;
     const fetchImpl = vi.fn(

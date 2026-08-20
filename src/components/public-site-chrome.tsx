@@ -28,7 +28,7 @@ export function PublicSiteHeader() {
 export function PublicSiteFooter() {
   return (
     <footer className="public-footer">
-      <span>OVK 2026 · Za Lužánky</span>
+      <span>Za Lužánky, Skřivanova 337/7, 602 00 Brno, IČ 24070408.</span>
       <Link href={"/statistika" as Route}>Statistika</Link>
       <Link href={"/ochrana-osobnich-udaju" as Route}>
         Ochrana osobních údajů

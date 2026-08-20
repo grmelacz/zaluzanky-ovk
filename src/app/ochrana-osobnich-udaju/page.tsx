@@ -26,7 +26,7 @@ export default function PrivacyPage() {
         <p>
           Správcem je{" "}
           <strong>
-            Za Lužánky, Janouškova 581/7, 613 00 Brno, IČ 24070408,
+            Za Lužánky, Skřivanova 337/7, 602 00 Brno, IČ 24070408,
             MV-191984-6/OV-2025
           </strong>
           . Kontakt: <a href="mailto:info@za-luzanky.cz">info@za-luzanky.cz</a>.

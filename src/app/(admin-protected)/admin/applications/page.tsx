@@ -20,7 +20,6 @@ export default async function AdminApplicationsPage({
 }) {
   const params = await searchParams;
   const applications = await listAdminApplications({
-    applicationId: firstValue(params.applicationId),
     status: firstValue(params.status),
     pollingPlaceId: firstValue(params.pollingPlaceId),
     municipalPartCode: firstValue(params.municipalPartCode),
@@ -36,7 +35,7 @@ export default async function AdminApplicationsPage({
           <h1>Přehled přihlášek</h1>
           <p>
             {applications.election
-              ? `${applications.election.name} ${applications.election.year}. Export pracuje jen s přesným e-mailem nebo telefonem.`
+              ? `${applications.election.name} ${applications.election.year}.`
               : "Aktuální volby zatím nejsou připravené."}
           </p>
         </div>
@@ -47,14 +46,6 @@ export default async function AdminApplicationsPage({
 
       <section className="panel dashboard-card section">
         <form className="admin-filter-grid" method="get">
-          <label>
-            Číslo přihlášky
-            <input
-              defaultValue={filters.applicationId ?? ""}
-              name="applicationId"
-              placeholder="Přesné celé číslo"
-            />
-          </label>
           <label>
             Stav
             <select defaultValue={filters.status} name="status">
@@ -108,11 +99,7 @@ export default async function AdminApplicationsPage({
         ) : null}
       </section>
 
-      <ApplicationLookupExport
-        status={filters.status ?? "ALL"}
-        municipalPartCode={filters.municipalPartCode ?? null}
-        pollingPlaceId={filters.pollingPlaceId ?? null}
-      />
+      <ApplicationLookupExport />
 
       <section className="panel dashboard-card section">
         <div className="table-wrap">
@@ -188,9 +175,6 @@ export default async function AdminApplicationsPage({
                   : {}),
                 ...(filters.municipalPartCode
                   ? { municipalPartCode: filters.municipalPartCode }
-                  : {}),
-                ...(filters.applicationId
-                  ? { applicationId: filters.applicationId }
                   : {}),
                 cursor: applications.nextCursor,
               }).toString()}`}

@@ -30,6 +30,14 @@ const adminActions = [
   "admin_user_bootstrapped",
 ] as const;
 
+const validAdminCaptcha = async () => ({
+  ok: true as const,
+  hostname: "dev.example.org",
+  action: "admin_login_submit",
+  score: 0.9,
+  challengeTimestamp: new Date(),
+});
+
 function buildEmail(suffix: string): string {
   return `${adminEmailPrefix}.${suffix}@example.com`;
 }
@@ -107,6 +115,7 @@ describe("admin auth and management", () => {
       {
         email,
         password: "Login123!",
+        recaptchaToken: "test-token",
       },
       {
         prisma,
@@ -114,6 +123,7 @@ describe("admin auth and management", () => {
         requestHeaders: new Headers({
           "x-forwarded-for": "203.0.113.10, 10.0.0.5",
         }),
+        recaptchaVerifier: validAdminCaptcha,
       },
     );
 
@@ -170,6 +180,7 @@ describe("admin auth and management", () => {
       {
         email,
         password: "Inactive123!",
+        recaptchaToken: "test-token",
       },
       {
         prisma,
@@ -177,6 +188,7 @@ describe("admin auth and management", () => {
         requestHeaders: new Headers({
           "x-forwarded-for": "203.0.113.11",
         }),
+        recaptchaVerifier: validAdminCaptcha,
       },
     );
 
@@ -223,11 +235,13 @@ describe("admin auth and management", () => {
       {
         email,
         password: "wrongpass",
+        recaptchaToken: "test-token",
       },
       {
         prisma,
         env: testEnv as ServerEnv,
         requestHeaders: headers,
+        recaptchaVerifier: validAdminCaptcha,
       },
     );
 
@@ -235,11 +249,13 @@ describe("admin auth and management", () => {
       {
         email,
         password: "wrongfinal",
+        recaptchaToken: "test-token",
       },
       {
         prisma,
         env: testEnv as ServerEnv,
         requestHeaders: headers,
+        recaptchaVerifier: validAdminCaptcha,
       },
     );
 

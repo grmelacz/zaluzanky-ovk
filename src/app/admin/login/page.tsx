@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { AdminLoginForm } from "@/components/admin/admin-login-form";
+import { getServerEnv } from "@/server/config/env";
 import { getActiveAdminSession } from "@/server/auth/active-admin";
 
 export default async function AdminLoginPage() {
@@ -23,7 +24,7 @@ export default async function AdminLoginPage() {
           <span className="eyebrow">Administrace OVK</span>
           <h1>Přihlášení do administrace</h1>
           <p>Použij přihlašovací údaje, které ti předal správce OVK.</p>
-          <AdminLoginForm />
+      <AdminLoginForm recaptchaSiteKey={getServerEnv().RECAPTCHA_SITE_KEY} />
         </article>
 
         <aside className="panel login-card">

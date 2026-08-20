@@ -18,6 +18,7 @@ export default async function ProtectedAdminLayout({
       <nav className="admin-main-nav" aria-label="Administrace">
         <Link href="/admin">Přehled</Link>
         <Link href="/admin/applications">Přehled přihlášek</Link>
+        <Link href="/admin/search">Vyhledat</Link>
         <Link href="/admin/users">Admin účty</Link>
         <Link href="/">Veřejná část</Link>
       </nav>

@@ -61,6 +61,9 @@ interface RecaptchaEnterpriseAssessmentResponse {
 interface CreateRecaptchaEnterpriseVerifierArgs {
   env: ServerEnv;
   fetchImpl?: typeof fetch;
+  expectedAction?: string;
+  requireAction?: boolean;
+  maxChallengeAgeMs?: number;
 }
 
 export type RecaptchaVerifier = (
@@ -70,6 +73,9 @@ export type RecaptchaVerifier = (
 export function createRecaptchaEnterpriseVerifier({
   env,
   fetchImpl = fetch,
+  expectedAction,
+  requireAction = false,
+  maxChallengeAgeMs,
 }: CreateRecaptchaEnterpriseVerifierArgs): RecaptchaVerifier {
   const projectId = env.RECAPTCHA_PROJECT_ID;
   const apiKey = env.RECAPTCHA_API_KEY;
@@ -101,8 +107,9 @@ export function createRecaptchaEnterpriseVerifier({
       projectId,
       siteKey: env.RECAPTCHA_SITE_KEY,
       responseToken,
-      expectedAction:
-        env.RECAPTCHA_EXPECTED_ACTION ?? PUBLIC_REGISTRATION_RECAPTCHA_ACTION,
+      expectedAction: expectedAction ?? PUBLIC_REGISTRATION_RECAPTCHA_ACTION,
+      requireAction,
+      ...(maxChallengeAgeMs === undefined ? {} : { maxChallengeAgeMs }),
       allowedHostnames,
       minScore:
         env.RECAPTCHA_MIN_SCORE ?? PUBLIC_REGISTRATION_RECAPTCHA_MIN_SCORE,
@@ -117,6 +124,8 @@ async function verifyRecaptchaEnterpriseToken({
   siteKey,
   responseToken,
   expectedAction,
+  requireAction,
+  maxChallengeAgeMs,
   allowedHostnames,
   minScore,
   remoteIp,
@@ -127,6 +136,8 @@ async function verifyRecaptchaEnterpriseToken({
   siteKey: string;
   responseToken: string;
   expectedAction: string;
+  requireAction: boolean;
+  maxChallengeAgeMs?: number;
   allowedHostnames: Set<string>;
   minScore: number;
   remoteIp?: string | null | undefined;
@@ -195,7 +206,7 @@ async function verifyRecaptchaEnterpriseToken({
   // Explicitly rendered Enterprise checkbox widgets can verify successfully without echoing an
   // action in tokenProperties. Keep rejecting real mismatches, but don't fail a valid checkbox
   // assessment solely because Google omitted the action.
-  if (action && action !== expectedAction) {
+  if ((requireAction && !action) || (action && action !== expectedAction)) {
     return {
       ok: false,
       code: "unexpected_action",
@@ -235,6 +246,16 @@ async function verifyRecaptchaEnterpriseToken({
     typeof tokenProperties.createTime === "string"
       ? new Date(tokenProperties.createTime)
       : null;
+
+  if (
+    maxChallengeAgeMs !== undefined &&
+    (!challengeTimestamp ||
+      Number.isNaN(challengeTimestamp.getTime()) ||
+      Date.now() - challengeTimestamp.getTime() > maxChallengeAgeMs ||
+      challengeTimestamp.getTime() > Date.now() + 30_000)
+  ) {
+    return { ok: false, code: "invalid_token", reason: "invalid_token", errorCodes, hostname, action, score };
+  }
 
   return {
     ok: true,

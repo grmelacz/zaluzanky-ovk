@@ -3,8 +3,14 @@ import "dotenv/config";
 import { randomInt } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { bootstrapDatabase } from "@/server/bootstrap/bootstrap";
+import { bootstrapAdminUser } from "@/server/bootstrap/admin";
 import { getPrismaClient } from "@/server/db/client";
 import { PUBLIC_REGISTRATION_RECAPTCHA_ACTION } from "@/lib/recaptcha/public-registration";
+import {
+  PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
+  PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
+  emailOutboxPayloadSchema,
+} from "@/server/email/outbox-payload";
 
 const hasSmokeCredentials = Boolean(
   process.env.RECAPTCHA_PROJECT_ID &&
@@ -18,6 +24,8 @@ const uniqueRunId = `${Date.now()}-${process.pid}-${randomInt(1000, 9999)}`;
 const electionSlug = `playwright-recaptcha-smoke-${uniqueRunId}`;
 const smokeEmail = `eva.${uniqueRunId}@example.com`;
 const smokePhoneNationalNumber = `777 888 ${String(randomInt(100, 1000)).padStart(3, "0")}`;
+const smokeAdminEmail = `recaptcha.smoke.${uniqueRunId}@example.com`;
+const smokeAdminPassword = "RecaptchaSmoke123!";
 let previousDefaultElectionIds: string[] = [];
 
 async function cleanupTestElection() {
@@ -111,6 +119,11 @@ test.describe("reCAPTCHA Enterprise smoke", () => {
       },
       includeLocalFixtures: true,
     });
+    await bootstrapAdminUser({
+      prisma,
+      email: smokeAdminEmail,
+      password: smokeAdminPassword,
+    });
   });
 
   test.afterAll(async () => {
@@ -119,6 +132,7 @@ test.describe("reCAPTCHA Enterprise smoke", () => {
       where: { id: { in: previousDefaultElectionIds } },
       data: { isDefault: true },
     });
+    await prisma.adminUser.deleteMany({ where: { email: smokeAdminEmail } });
     await prisma.$disconnect();
   });
 
@@ -151,6 +165,14 @@ test.describe("reCAPTCHA Enterprise smoke", () => {
 
     await fillPublicRegistrationForm(page, smokeEmail);
     await solveEnterpriseCheckbox(page);
+    const activeAdminEmails = (
+      await prisma.adminUser.findMany({
+        where: { isActive: true },
+        select: { email: true },
+      })
+    )
+      .map((admin) => admin.email)
+      .sort();
 
     const applicationRequestPromise = page.waitForRequest((request) => {
       return (
@@ -189,6 +211,27 @@ test.describe("reCAPTCHA Enterprise smoke", () => {
       throw new Error("reCAPTCHA smoke application is missing.");
     }
 
+    const outboxRows = await prisma.emailOutbox.findMany({
+      where: { applicationId: application.id },
+      select: { templateKey: true, payloadJson: true },
+    });
+    expect(outboxRows.map((row) => row.templateKey).sort()).toEqual([
+      PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
+      ...activeAdminEmails.map(
+        () => PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
+      ),
+    ].sort());
+    expect(
+      outboxRows
+        .filter(
+          (row) =>
+            row.templateKey === PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
+        )
+        .map((row) => emailOutboxPayloadSchema.parse(row.payloadJson))
+        .map((payload) => payload.to)
+        .sort(),
+    ).toEqual(activeAdminEmails);
+
     const auditLog = await prisma.auditLog.findFirst({
       where: {
         action: "public_registration_created",
@@ -209,5 +252,24 @@ test.describe("reCAPTCHA Enterprise smoke", () => {
       auditLog?.payloadJson as { recaptchaScore?: number } | undefined
     )?.recaptchaScore;
     expect(recaptchaScore).toBe(1);
+  });
+
+  test("logs an admin in through real Google Enterprise verification", async ({
+    page,
+  }) => {
+    await page.goto("/admin/login");
+    await expect(
+      page.getByRole("heading", { name: /přihlášení do administrace/i }),
+    ).toBeVisible();
+    await page.getByLabel("E-mail").fill(smokeAdminEmail);
+    await page.getByLabel("Heslo").fill(smokeAdminPassword);
+    await solveEnterpriseCheckbox(page);
+
+    await page.getByRole("button", { name: "Přihlásit" }).click();
+
+    await expect(page).toHaveURL(/\/admin$/, { timeout: 30_000 });
+    await expect(
+      page.getByRole("heading", { name: /přehled obsazenosti okrsků/i }),
+    ).toBeVisible();
   });
 });

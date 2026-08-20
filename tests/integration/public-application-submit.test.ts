@@ -42,7 +42,6 @@ const testEnv = {
   RECAPTCHA_SITE_KEY: "integration-site-key",
   RECAPTCHA_PROJECT_ID: "integration-project",
   RECAPTCHA_API_KEY: "integration-api-key",
-  RECAPTCHA_EXPECTED_ACTION: PUBLIC_REGISTRATION_RECAPTCHA_ACTION,
   RECAPTCHA_MIN_SCORE: 0.5,
   MAPY_API_KEY: "integration-mapy-key",
   GMAIL_SMTP_HOST: "smtp.gmail.com",
@@ -93,6 +92,9 @@ const overrideHeaders = (mode: "ok" | "low_score" | "hostname_mismatch") => {
 async function cleanup() {
   await prisma.emailOutbox.deleteMany({});
   await prisma.auditLog.deleteMany({});
+  await prisma.adminUser.deleteMany({
+    where: { email: { startsWith: "public-submit-admin-" } },
+  });
   await prisma.election.deleteMany({
     where: {
       slug: electionSlug,
@@ -165,6 +167,28 @@ afterEach(() => {
 describe("POST /api/public/applications", () => {
   it("accepts a valid submission and writes the application, audit log, and outbox rows", async () => {
     const { pollingPlace, precinct } = await getFixtureSelection();
+    await prisma.adminUser.createMany({
+      data: [
+        {
+          email: "public-submit-admin-active-one@example.com",
+          passwordHash: "not-used",
+          role: "ADMIN",
+          isActive: true,
+        },
+        {
+          email: "public-submit-admin-active-two@example.com",
+          passwordHash: "not-used",
+          role: "ADMIN",
+          isActive: true,
+        },
+        {
+          email: "public-submit-admin-inactive@example.com",
+          passwordHash: "not-used",
+          role: "ADMIN",
+          isActive: false,
+        },
+      ],
+    });
 
     const response = await POST(
       new Request("https://dev.example.org/api/public/applications", {
@@ -252,8 +276,9 @@ describe("POST /api/public/applications", () => {
       },
     });
 
-    expect(outboxRows).toHaveLength(2);
+    expect(outboxRows).toHaveLength(3);
     expect(outboxRows.map((row) => row.templateKey).sort()).toEqual([
+      "public-registration-admin-notification",
       "public-registration-admin-notification",
       "public-registration-confirmation",
     ]);
@@ -282,6 +307,17 @@ describe("POST /api/public/applications", () => {
     }
 
     expect(confirmationPayload.kind).toBe("public-registration-confirmation");
+    const adminNotificationRecipients = outboxPayloads
+      .filter(
+        (payload) =>
+          payload.kind === "public-registration-admin-notification",
+      )
+      .map((payload) => payload.to)
+      .sort();
+    expect(adminNotificationRecipients).toEqual([
+      "public-submit-admin-active-one@example.com",
+      "public-submit-admin-active-two@example.com",
+    ]);
 
     const auditLog = await prisma.auditLog.findFirst({
       where: {

@@ -9,7 +9,6 @@ import type { EmailOutboxPayload } from "@/server/email/outbox-payload";
 
 const env = {
   GMAIL_EMAIL_FROM: "sender@example.com",
-  GMAIL_EMAIL_ADMIN_RECIPIENT: "admin@example.com",
 } as const;
 const location = {
   municipalPartName: "Brno-Žabovřesky",
@@ -37,11 +36,13 @@ describe("anonymous email templates", () => {
     {
       schemaVersion: 3 as const,
       kind: PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
+      to: "admin@example.com",
       location,
     },
     {
       schemaVersion: 3 as const,
       kind: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
+      to: "admin@example.com",
       location,
     },
   ])("renders $kind with only its location snapshot", (payload) => {
@@ -56,10 +57,10 @@ describe("anonymous email templates", () => {
     expect(message.html).toContain("Žabovřesky");
     if (payload.kind === PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY) {
       expect(message.text).toContain(
-        "Děkujeme, že pomáháte chránit demokracii.",
+        "Děkujeme, že pomáháš chránit demokracii.",
       );
       expect(message.html).toContain(
-        "Děkujeme, že pomáháte chránit demokracii.",
+        "Děkujeme, že pomáháš chránit demokracii.",
       );
     }
     for (const value of pii) {
@@ -84,6 +85,21 @@ describe("anonymous email templates", () => {
     expect(message.text).not.toContain("eva@example.com");
   });
 
+  it("uses the recipient captured in an administrator notification payload", () => {
+    const message = renderOutboxEmail(
+      "cmoutbox",
+      {
+        schemaVersion: 4,
+        kind: PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
+        applicationId: "cmf9amrmw000008l4d4u6xqkq",
+        to: "active-admin@example.com",
+        location,
+      },
+      env,
+    );
+    expect(message.to).toBe("active-admin@example.com");
+  });
+
   it("renders the current applicant confirmation copy", () => {
     const message = renderOutboxEmail(
       "cmoutbox",
@@ -103,7 +119,7 @@ describe("anonymous email templates", () => {
     );
     expect(message.text).toBe(`Dobrý den,
 
-potvrzujeme přijetí Vaší registrace do okrskové volební komise.
+potvrzujeme přijetí tvé registrace do okrskové volební komise.
 
 Volby se konají v pátek 9. října 2026, 14:00–22:00 a v sobotu 10. října 2026, 08:00–14:00.
 
@@ -112,7 +128,7 @@ Volební místo: Úřad městské části, Chrlické náměstí 1/4, Brno (Chrli
 Volební okrsek: 5003
 Číslo přihlášky: cmszycs0j000on0glkyl96cqb
 
-Další informace k účasti Vám zašleme e-mailem před volbami. Děkujeme, že pomáháte chránit demokracii.
+Další informace k účasti ti zašleme e-mailem před volbami. Děkujeme, že pomáháš chránit demokracii.
 
 Hnutí za Lužánky
 info@za-luzanky.cz`);
@@ -157,12 +173,14 @@ info@za-luzanky.cz`);
       schemaVersion: 4,
       kind: PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
       applicationId: "cmf9amrmw000008l4d4u6xqkq",
+      to: "admin@example.com",
       location,
     },
     {
       schemaVersion: 4,
       kind: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
       applicationId: "cmf9amrmw000008l4d4u6xqkq",
+      to: "admin@example.com",
       location,
     },
   ])(

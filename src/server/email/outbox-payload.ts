@@ -27,12 +27,14 @@ export interface PublicRegistrationAdminNotificationEmailPayload {
   schemaVersion: 3 | 4;
   kind: typeof PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY;
   applicationId?: string | undefined;
+  to: string;
   location: EmailLocationSnapshot;
 }
 export interface AdminApplicationReleasedEmailPayload {
   schemaVersion: 3 | 4;
   kind: typeof ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY;
   applicationId?: string | undefined;
+  to: string;
   location: EmailLocationSnapshot;
 }
 export type EmailOutboxPayload =
@@ -95,6 +97,7 @@ export const emailOutboxPayloadSchema = z.discriminatedUnion("kind", [
   z
     .object({
       kind: z.literal(PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY),
+      to: z.email(),
     })
     .extend(payloadBase.shape)
     .strict()
@@ -108,6 +111,7 @@ export const emailOutboxPayloadSchema = z.discriminatedUnion("kind", [
   z
     .object({
       kind: z.literal(ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY),
+      to: z.email(),
     })
     .extend(payloadBase.shape)
     .strict()

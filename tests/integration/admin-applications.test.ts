@@ -8,6 +8,7 @@ import {
   listAdminApplications,
   releaseAdminApplication,
 } from "@/server/admin/applications";
+import { searchAdminApplications } from "@/server/admin/application-search";
 import { getPrismaClient } from "@/server/db/client";
 import type { ServerEnv } from "@/server/config/env";
 import {
@@ -31,7 +32,6 @@ const env = {
     "eyJjcnYiOiJYMjU1MTkiLCJ4IjoiNGFWZXFGWkFXRi16b2d6YlFBWXk2U3ZqMmp1dXBCbEd6Mlo3WFR2bmxuSSIsImt0eSI6Ik9LUCJ9",
   RECAPTCHA_SITE_KEY: "test-site-key",
   RECAPTCHA_API_KEY: "test-api-key",
-  RECAPTCHA_EXPECTED_ACTION: "public_registration_submit",
   RECAPTCHA_MIN_SCORE: 0.5,
   MAPY_API_KEY: "test-mapy-key",
   GMAIL_SMTP_HOST: "smtp.gmail.com",
@@ -39,7 +39,6 @@ const env = {
   GMAIL_SMTP_USERNAME: "sender@example.com",
   GMAIL_SMTP_APP_PASSWORD: "abcdefghijklmnop",
   GMAIL_EMAIL_FROM: "sender@example.com",
-  GMAIL_EMAIL_ADMIN_RECIPIENT: "admin@example.com",
 } as const satisfies ServerEnv;
 
 vi.mock("@/server/config/env", () => ({
@@ -177,6 +176,64 @@ afterAll(async () => {
 });
 
 describe("admin applications workflow", () => {
+  it("searches only the current election without decrypting applicant payloads", async () => {
+    const currentApplication = await createApplication({
+      email: "search@example.com",
+      phone: "+420777444444",
+      status: "RELEASED",
+    });
+    const otherPollingPlace = await prisma.pollingPlace.create({
+      data: {
+        electionId: otherElectionId,
+        name: "Other",
+        address: "Other 1",
+        cityQuarterId: (
+          await prisma.cityQuarter.create({
+            data: {
+              electionId: otherElectionId,
+              name: "Other",
+              normalizedKey: "other",
+            },
+          })
+        ).id,
+      },
+    });
+    const otherPrecinct = await prisma.precinct.create({
+      data: {
+        electionId: otherElectionId,
+        pollingPlaceId: otherPollingPlace.id,
+        precinctNumber: "99",
+        sourceDataset: "test",
+        sourceFeatureId: "other-search",
+      },
+    });
+    await createApplication({
+      email: "search@example.com",
+      phone: "+420777555555",
+      electionId: otherElectionId,
+      precinctId: otherPrecinct.id,
+    });
+
+    const lookup = await searchAdminApplications(
+      { lookupValue: " SEARCH@EXAMPLE.COM " },
+      { prisma, env },
+    );
+    expect(lookup).toMatchObject({ ok: true, message: null });
+    expect(lookup.ok && lookup.items.map((item) => item.id)).toEqual([
+      currentApplication.id,
+    ]);
+    expect(JSON.stringify(lookup)).not.toContain("test-jwe-fixture");
+
+    const idTakesPrecedence = await searchAdminApplications(
+      {
+        applicationId: currentApplication.id,
+        lookupValue: "not-the-applicant@example.com",
+      },
+      { prisma, env },
+    );
+    expect(idTakesPrecedence.ok && idTakesPrecedence.items).toHaveLength(1);
+  });
+
   it("lists metadata only, finds historical exact matches, isolates elections, and pages by opaque cursor", async () => {
     const activeApplication = await createApplication({
       email: "shared@example.com",
@@ -333,6 +390,7 @@ describe("admin applications workflow", () => {
       schemaVersion: 4,
       kind: ADMIN_APPLICATION_RELEASED_TEMPLATE_KEY,
       applicationId: application.id,
+      to: "phase6-app-admin@example.com",
       location: {
         municipalPartName: "Brno-Vinohrady",
         precinctNumber: "1",
