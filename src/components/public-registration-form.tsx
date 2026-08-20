@@ -18,6 +18,10 @@ import {
   validatePublicApplicationForm,
 } from "@/lib/validation/public-application";
 import { PUBLIC_REGISTRATION_RECAPTCHA_MESSAGE } from "@/lib/recaptcha/public-registration";
+import {
+  getPublicRegistrationAcknowledgement,
+  PUBLIC_REGISTRATION_ACKNOWLEDGEMENT_FOOTNOTE,
+} from "@/lib/public-registration/acknowledgement";
 import type {
   PublicMunicipalPartOption,
   PublicPollingPlaceOption,
@@ -765,7 +769,9 @@ export function PublicRegistrationForm({
                   }
                 />
                 <label htmlFor="gdpr-consent">
-                  Prohlašuji, že {selectedMunicipalPart ? `v MČ ${selectedMunicipalPart.name}` : "ve vybrané městské části"} nekandiduji* a beru na vědomí{" "}
+                  {getPublicRegistrationAcknowledgement(
+                    selectedMunicipalPart?.name,
+                  )}{" "}
                   <Link className="privacy-link" href="/ochrana-osobnich-udaju">
                     zásady zpracování osobních údajů
                   </Link>
@@ -800,7 +806,9 @@ export function PublicRegistrationForm({
                 {submitNotice}
               </p>
             ) : null}
-            <p className="form-footnote">*Podle § 37 písm. b) zákona č. 88/2024 Sb., o správě voleb, můžeš být členem okrskové volební komise v kterékoli městské části - jen ne v té, kde sám/sama kandiduješ (za jakoukoli stranu nebo hnutí). Pokud kandiduješ jen do zastupitelstva města, účasti v komisi v městských částech to nebrání.</p>
+            <p className="form-footnote">
+              {PUBLIC_REGISTRATION_ACKNOWLEDGEMENT_FOOTNOTE}
+            </p>
           </form>
         )}
       </article>

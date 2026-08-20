@@ -6,7 +6,6 @@ import {
   type AdminApplicationListInput,
   type AdminApplicationStatusFilter,
 } from "@/lib/validation/admin-applications";
-import { createRuntimeLookupHash } from "@/server/crypto/lookup-hash";
 import { getMunicipalPartForPrecinctNumber } from "@/lib/brno-municipal-parts";
 import { getPrismaClient } from "@/server/db/client";
 import { getServerEnv, type ServerEnv } from "@/server/config/env";
@@ -92,11 +91,6 @@ export type ReleaseAdminApplicationResult =
       message: string;
     };
 
-interface LookupFilter {
-  emailHash?: string;
-  phoneHash?: string;
-}
-
 export async function listAdminApplications(
   input: unknown,
   options: { prisma?: AdminApplicationPrisma; env?: ServerEnv } = {},
@@ -106,7 +100,6 @@ export async function listAdminApplications(
     ? { ...parsed.data, status: parsed.data.status ?? "ALL" }
     : { status: "ALL" as const, pageSize: ADMIN_APPLICATION_PAGE_SIZE };
   const prisma = options.prisma ?? getPrismaClient();
-  const env = options.env ?? getServerEnv();
   const election = await getCurrentPublicElection(prisma);
 
   if (!election) {
@@ -158,12 +151,7 @@ export async function listAdminApplications(
           !pollingPlace.municipalPartCodes.includes(
             filters.municipalPartCode,
           ))));
-  const lookup =
-    filters.lookupKind && filters.lookupValue
-      ? resolveLookupFilter(filters.lookupKind, filters.lookupValue, env)
-      : { filter: null, error: null };
-
-  if (lookup.error || (!parsed.success && input) || filterInvalid) {
+  if ((!parsed.success && input) || filterInvalid) {
     return {
       election: { id: election.id, name: election.name, year: election.year },
       municipalParts,
@@ -171,7 +159,7 @@ export async function listAdminApplications(
       items: [],
       nextCursor: null,
       filters: { ...filters, pollingPlaceId },
-      lookupError: lookup.error ?? "Neplatný filtr aplikací.",
+      lookupError: "Neplatný filtr aplikací.",
     };
   }
 
@@ -208,8 +196,6 @@ export async function listAdminApplications(
 
   const where: Prisma.ApplicationWhereInput = {
     electionId: election.id,
-    ...(filters.applicationId ? { id: filters.applicationId } : {}),
-    lookupHashVersion: env.APPLICANT_LOOKUP_HASH_VERSION,
     ...(filters.status === "ALL" ? {} : { status: filters.status }),
     ...(filters.municipalPartCode || pollingPlaceId
       ? {
@@ -218,13 +204,6 @@ export async function listAdminApplications(
               ...(pollingPlaceId ? { id: pollingPlaceId } : {}),
             },
           },
-        }
-      : {}),
-    ...(lookup.filter
-      ? {
-          OR: lookup.filter.emailHash
-            ? [{ emailHash: lookup.filter.emailHash }]
-            : [{ phoneHash: lookup.filter.phoneHash! }],
         }
       : {}),
   };
@@ -600,34 +579,6 @@ function compareMunicipalParts(
       sensitivity: "variant",
     }).compare(left.name, right.name) || left.code.localeCompare(right.code)
   );
-}
-
-function resolveLookupFilter(
-  kind: "email" | "phone",
-  value: string,
-  env: ServerEnv,
-): { filter: LookupFilter | null; error: string | null } {
-  return {
-    filter:
-      kind === "email"
-        ? {
-            emailHash: createRuntimeLookupHash(
-              kind,
-              value,
-              env.APPLICANT_LOOKUP_HMAC_KEY,
-              env.APPLICANT_LOOKUP_HASH_VERSION,
-            ),
-          }
-        : {
-            phoneHash: createRuntimeLookupHash(
-              kind,
-              value,
-              env.APPLICANT_LOOKUP_HMAC_KEY,
-              env.APPLICANT_LOOKUP_HASH_VERSION,
-            ),
-          },
-    error: null,
-  };
 }
 
 function encodeCursor(id: string): string {

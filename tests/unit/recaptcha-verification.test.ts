@@ -12,17 +12,93 @@ const testEnv = {
 } as ServerEnv;
 
 describe("createRecaptchaEnterpriseVerifier", () => {
+  it("rejects a replayed Enterprise token when the provider marks the second assessment invalid", async () => {
+    const fetchImpl = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            tokenProperties: {
+              valid: true,
+              hostname: "dev.example.org",
+              action: "admin_login_submit",
+              createTime: new Date().toISOString(),
+            },
+            riskAnalysis: { score: 0.9 },
+          }),
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            tokenProperties: {
+              valid: false,
+              invalidReason: "DUPE",
+            },
+          }),
+        ),
+      );
+    const verifier = createRecaptchaEnterpriseVerifier({
+      env: testEnv,
+      expectedAction: "admin_login_submit",
+      requireAction: true,
+      maxChallengeAgeMs: 120_000,
+      fetchImpl,
+    });
+
+    expect(await verifier({ responseToken: "one-time-token" })).toMatchObject({
+      ok: true,
+    });
+    expect(await verifier({ responseToken: "one-time-token" })).toMatchObject({
+      ok: false,
+      code: "invalid_token",
+      errorCodes: ["DUPE"],
+    });
+  });
+
   it("requires the dedicated action and fresh creation time for admin login", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-08-20T12:00:00Z"));
-    const verifier = createRecaptchaEnterpriseVerifier({ env: testEnv, expectedAction: "admin_login_submit", requireAction: true, maxChallengeAgeMs: 120_000, fetchImpl: vi.fn(async () => new Response(JSON.stringify({ tokenProperties: { valid: true, hostname: "dev.example.org", action: "admin_login_submit", createTime: "2026-08-20T11:57:00Z" }, riskAnalysis: { score: 0.9 } }))) });
+    const verifier = createRecaptchaEnterpriseVerifier({
+      env: testEnv,
+      expectedAction: "admin_login_submit",
+      requireAction: true,
+      maxChallengeAgeMs: 120_000,
+      fetchImpl: vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              tokenProperties: {
+                valid: true,
+                hostname: "dev.example.org",
+                action: "admin_login_submit",
+                createTime: "2026-08-20T11:57:00Z",
+              },
+              riskAnalysis: { score: 0.9 },
+            }),
+          ),
+      ),
+    });
     const result = await verifier({ responseToken: "token" });
     expect(result).toMatchObject({ ok: false, code: "invalid_token" });
     vi.useRealTimers();
   });
 
   it("rejects an admin login assessment without its action", async () => {
-    const verifier = createRecaptchaEnterpriseVerifier({ env: testEnv, expectedAction: "admin_login_submit", requireAction: true, fetchImpl: vi.fn(async () => new Response(JSON.stringify({ tokenProperties: { valid: true, hostname: "dev.example.org" }, riskAnalysis: { score: 0.9 } }))) });
+    const verifier = createRecaptchaEnterpriseVerifier({
+      env: testEnv,
+      expectedAction: "admin_login_submit",
+      requireAction: true,
+      fetchImpl: vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              tokenProperties: { valid: true, hostname: "dev.example.org" },
+              riskAnalysis: { score: 0.9 },
+            }),
+          ),
+      ),
+    });
     const result = await verifier({ responseToken: "token" });
     expect(result).toMatchObject({ ok: false, code: "unexpected_action" });
   });

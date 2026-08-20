@@ -10,15 +10,7 @@ export const adminApplicationExportSchema = z
     ...adminApplicationFilterShape,
     status: adminApplicationFilterShape.status.default("ACTIVE"),
   })
-  .strict()
-  .superRefine((value, context) => {
-    if (Boolean(value.lookupKind) !== Boolean(value.lookupValue)) {
-      context.addIssue({
-        code: "custom",
-        message: "Lookup kind and value must be provided together.",
-      });
-    }
-  });
+  .strict();
 
 export type AdminApplicationExportInput = z.infer<
   typeof adminApplicationExportSchema

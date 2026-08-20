@@ -37,7 +37,12 @@ describe("adminLoginSchema", () => {
 });
 
 it("requires an admin login CAPTCHA token", () => {
-  expect(() => adminLoginSchema.parse({ email: "admin@example.com", password: "12345678" })).toThrow();
+  expect(() =>
+    adminLoginSchema.parse({
+      email: "admin@example.com",
+      password: "12345678",
+    }),
+  ).toThrow();
 });
 
 describe("adminCreateSchema", () => {

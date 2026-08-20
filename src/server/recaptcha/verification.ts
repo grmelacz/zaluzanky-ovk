@@ -254,7 +254,15 @@ async function verifyRecaptchaEnterpriseToken({
       Date.now() - challengeTimestamp.getTime() > maxChallengeAgeMs ||
       challengeTimestamp.getTime() > Date.now() + 30_000)
   ) {
-    return { ok: false, code: "invalid_token", reason: "invalid_token", errorCodes, hostname, action, score };
+    return {
+      ok: false,
+      code: "invalid_token",
+      reason: "invalid_token",
+      errorCodes,
+      hostname,
+      action,
+      score,
+    };
   }
 
   return {

@@ -597,7 +597,10 @@ textarea {
     grid-template-columns: repeat(10, minmax(0, 1fr));
   }
 
-  .login-form {
+  .login-form,
+  .admin-create-form,
+  .release-application-form,
+  .search-form {
     grid-template-columns: 1fr;
   }
 
@@ -625,7 +628,11 @@ textarea {
   }
 }
 
-.form-footnote { color: var(--muted); font-size: .82rem; line-height: 1.45; }
+.form-footnote {
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
 
 .field-grid label,
 .field {

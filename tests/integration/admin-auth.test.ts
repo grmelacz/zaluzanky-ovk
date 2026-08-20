@@ -218,6 +218,56 @@ describe("admin auth and management", () => {
     });
   });
 
+  it("rejects CAPTCHA before accepting credentials and records only the allowlisted audit fields", async () => {
+    const email = buildEmail("captcha-rejected");
+    await bootstrapAdminUser({
+      prisma,
+      env: testEnv as ServerEnv,
+      email,
+      password: "Captcha123!",
+    });
+
+    const result = await authenticateAdminLogin(
+      {
+        email,
+        password: "Captcha123!",
+        recaptchaToken: "replayed-or-invalid-token",
+      },
+      {
+        prisma,
+        env: testEnv as ServerEnv,
+        recaptchaVerifier: async () => ({
+          ok: false,
+          code: "invalid_token",
+          reason: "invalid_token",
+          errorCodes: ["DUPE"],
+          hostname: null,
+          action: null,
+          score: null,
+        }),
+      },
+    );
+
+    expect(result).toEqual({ ok: false, reason: "invalid_credentials" });
+    const auditLog = await prisma.auditLog.findFirst({
+      where: { action: "admin_login_rejected" },
+      orderBy: { createdAt: "desc" },
+      select: { payloadJson: true },
+    });
+    expect(auditLog?.payloadJson).toEqual({
+      emailHash: createLookupHash(
+        normalizeEmail(email),
+        testEnv.APPLICANT_LOOKUP_HMAC_KEY,
+      ),
+      clientIpHash: null,
+      reason: "recaptcha_failed",
+    });
+    expect(JSON.stringify(auditLog?.payloadJson)).not.toContain(
+      "replayed-or-invalid-token",
+    );
+    expect(JSON.stringify(auditLog?.payloadJson)).not.toContain("DUPE");
+  });
+
   it("keeps repeated invalid admin login attempts on the same generic contract", async () => {
     const email = buildEmail("ratelimit-login");
     await bootstrapAdminUser({

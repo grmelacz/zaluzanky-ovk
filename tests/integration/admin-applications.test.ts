@@ -224,6 +224,14 @@ describe("admin applications workflow", () => {
     ]);
     expect(JSON.stringify(lookup)).not.toContain("test-jwe-fixture");
 
+    const phoneLookup = await searchAdminApplications(
+      { lookupValue: "+420 777 444 444" },
+      { prisma, env },
+    );
+    expect(phoneLookup.ok && phoneLookup.items.map((item) => item.id)).toEqual([
+      currentApplication.id,
+    ]);
+
     const idTakesPrecedence = await searchAdminApplications(
       {
         applicationId: currentApplication.id,
@@ -232,10 +240,29 @@ describe("admin applications workflow", () => {
       { prisma, env },
     );
     expect(idTakesPrecedence.ok && idTakesPrecedence.items).toHaveLength(1);
+
+    for (let index = 0; index < 51; index += 1) {
+      await createApplication({
+        email: "many-results@example.com",
+        phone: `+420776${String(index).padStart(6, "0")}`,
+        precinctId: index % 2 === 0 ? precinctId : otherPrecinctId,
+        status: "RELEASED",
+      });
+    }
+    const limitedLookup = await searchAdminApplications(
+      { lookupValue: "MANY-RESULTS@example.com" },
+      { prisma, env },
+    );
+    expect(limitedLookup.ok && limitedLookup.items).toHaveLength(50);
+    expect(
+      limitedLookup.ok && limitedLookup.items[0]?.createdAt.getTime(),
+    ).toBeGreaterThanOrEqual(
+      limitedLookup.ok ? limitedLookup.items.at(-1)!.createdAt.getTime() : 0,
+    );
   });
 
-  it("lists metadata only, finds historical exact matches, isolates elections, and pages by opaque cursor", async () => {
-    const activeApplication = await createApplication({
+  it("lists metadata only and pages by opaque cursor", async () => {
+    await createApplication({
       email: "shared@example.com",
       phone: "+420777111111",
       status: "RELEASED",
@@ -277,31 +304,10 @@ describe("admin applications workflow", () => {
       electionId: otherElectionId,
     });
 
-    const lookup = await listAdminApplications(
-      { lookupKind: "email", lookupValue: "shared@example.com" },
-      { prisma, env },
-    );
-    expect(lookup.items).toHaveLength(2);
-    expect(lookup.items.map((item) => item.status).sort()).toEqual([
-      "ACTIVE",
-      "RELEASED",
-    ]);
-    expect(JSON.stringify(lookup.items)).not.toContain("shared@example.com");
-    const exactId = await listAdminApplications(
-      {
-        applicationId: activeApplication.id,
-        status: "RELEASED",
-        pollingPlaceId,
-      },
-      { prisma, env },
-    );
-    expect(exactId.items.map((item) => item.id)).toEqual([
-      activeApplication.id,
-    ]);
     expect(
       (
         await listAdminApplications(
-          { applicationId: "invalid" },
+          { lookupValue: "shared@example.com" },
           { prisma, env },
         )
       ).lookupError,

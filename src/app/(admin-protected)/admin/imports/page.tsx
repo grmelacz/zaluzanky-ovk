@@ -61,8 +61,14 @@ export default async function AdminImportsPage({
                       {statusLabels[run.status]}
                     </span>
                   </td>
-                  <td><LocalizedTime iso={run.createdAt.toISOString()} /></td>
-                  <td><LocalizedTime iso={run.finishedAt?.toISOString() ?? null} /></td>
+                  <td>
+                    <LocalizedTime iso={run.createdAt.toISOString()} />
+                  </td>
+                  <td>
+                    <LocalizedTime
+                      iso={run.finishedAt?.toISOString() ?? null}
+                    />
+                  </td>
                   <td>{run.summary?.fetchedRows ?? "—"}</td>
                   <td>
                     <Link

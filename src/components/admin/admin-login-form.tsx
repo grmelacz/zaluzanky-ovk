@@ -3,11 +3,19 @@
 import { useState, useTransition } from "react";
 import { signIn } from "next-auth/react";
 import { ADMIN_LOGIN_INVALID_MESSAGE } from "@/lib/admin/messages";
-import { RecaptchaEnterpriseScript, resetEnterpriseRecaptchaToken, requestEnterpriseRecaptchaToken } from "@/components/recaptcha-enterprise";
+import {
+  RecaptchaEnterpriseScript,
+  resetEnterpriseRecaptchaToken,
+  requestEnterpriseRecaptchaToken,
+} from "@/components/recaptcha-enterprise";
 
 const ADMIN_LOGIN_RECAPTCHA_ACTION = "admin_login_submit";
 
-export function AdminLoginForm({ recaptchaSiteKey }: { recaptchaSiteKey: string }) {
+export function AdminLoginForm({
+  recaptchaSiteKey,
+}: {
+  recaptchaSiteKey: string;
+}) {
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -59,7 +67,6 @@ export function AdminLoginForm({ recaptchaSiteKey }: { recaptchaSiteKey: string 
         E-mail
         <input autoComplete="username" name="email" required type="email" />
       </label>
-      <RecaptchaEnterpriseScript action={ADMIN_LOGIN_RECAPTCHA_ACTION} siteKey={recaptchaSiteKey} />
       <label>
         Heslo
         <input
@@ -69,6 +76,10 @@ export function AdminLoginForm({ recaptchaSiteKey }: { recaptchaSiteKey: string 
           type="password"
         />
       </label>
+      <RecaptchaEnterpriseScript
+        action={ADMIN_LOGIN_RECAPTCHA_ACTION}
+        siteKey={recaptchaSiteKey}
+      />
       <button className="cta" disabled={isPending} type="submit">
         {isPending ? "Přihlašuji..." : "Přihlásit"}
       </button>

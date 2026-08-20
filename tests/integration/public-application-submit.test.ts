@@ -309,8 +309,7 @@ describe("POST /api/public/applications", () => {
     expect(confirmationPayload.kind).toBe("public-registration-confirmation");
     const adminNotificationRecipients = outboxPayloads
       .filter(
-        (payload) =>
-          payload.kind === "public-registration-admin-notification",
+        (payload) => payload.kind === "public-registration-admin-notification",
       )
       .map((payload) => payload.to)
       .sort();

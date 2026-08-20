@@ -24,7 +24,11 @@ export function AdminCreateForm({ action }: AdminCreateFormProps) {
   }, [state.status]);
 
   return (
-    <form ref={formRef} className="field-grid" action={formAction}>
+    <form
+      ref={formRef}
+      className="field-grid admin-create-form"
+      action={formAction}
+    >
       <label>
         E-mail
         <input autoComplete="email" name="email" required type="email" />

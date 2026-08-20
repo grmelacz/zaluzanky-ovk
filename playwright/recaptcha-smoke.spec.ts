@@ -24,6 +24,7 @@ const uniqueRunId = `${Date.now()}-${process.pid}-${randomInt(1000, 9999)}`;
 const electionSlug = `playwright-recaptcha-smoke-${uniqueRunId}`;
 const smokeEmail = `eva.${uniqueRunId}@example.com`;
 const smokePhoneNationalNumber = `777 888 ${String(randomInt(100, 1000)).padStart(3, "0")}`;
+const missingPrecinctPhoneNationalNumber = `776 777 ${String(randomInt(100, 1000)).padStart(3, "0")}`;
 const smokeAdminEmail = `recaptcha.smoke.${uniqueRunId}@example.com`;
 const smokeAdminPassword = "RecaptchaSmoke123!";
 let previousDefaultElectionIds: string[] = [];
@@ -58,7 +59,11 @@ async function cleanupTestElection() {
   ]);
 }
 
-async function fillPublicRegistrationForm(page: Page, email: string) {
+async function fillPublicRegistrationForm(
+  page: Page,
+  email: string,
+  phoneNationalNumber = smokePhoneNationalNumber,
+) {
   await page.getByLabel("Městská část").selectOption({ index: 1 });
   await page
     .locator('select[name="pollingPlaceId"]')
@@ -71,7 +76,7 @@ async function fillPublicRegistrationForm(page: Page, email: string) {
   await page
     .getByLabel("Trvalé bydliště (dle dokladů)")
     .fill("Brno, Janáčkovo náměstí 1");
-  await page.getByLabel("Telefonní číslo").fill(smokePhoneNationalNumber);
+  await page.getByLabel("Telefonní číslo").fill(phoneNationalNumber);
   await page.locator('input[name="gdprConsent"]').evaluate((element) => {
     (element as HTMLInputElement).click();
   });
@@ -215,17 +220,20 @@ test.describe("reCAPTCHA Enterprise smoke", () => {
       where: { applicationId: application.id },
       select: { templateKey: true, payloadJson: true },
     });
-    expect(outboxRows.map((row) => row.templateKey).sort()).toEqual([
-      PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
-      ...activeAdminEmails.map(
-        () => PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
-      ),
-    ].sort());
+    expect(outboxRows.map((row) => row.templateKey).sort()).toEqual(
+      [
+        PUBLIC_REGISTRATION_CONFIRMATION_TEMPLATE_KEY,
+        ...activeAdminEmails.map(
+          () => PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
+        ),
+      ].sort(),
+    );
     expect(
       outboxRows
         .filter(
           (row) =>
-            row.templateKey === PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
+            row.templateKey ===
+            PUBLIC_REGISTRATION_ADMIN_NOTIFICATION_TEMPLATE_KEY,
         )
         .map((row) => emailOutboxPayloadSchema.parse(row.payloadJson))
         .map((payload) => payload.to)
@@ -252,6 +260,52 @@ test.describe("reCAPTCHA Enterprise smoke", () => {
       auditLog?.payloadJson as { recaptchaScore?: number } | undefined
     )?.recaptchaScore;
     expect(recaptchaScore).toBe(1);
+  });
+
+  test("accepts a solved public token but never reserves a nonexistent precinct", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await fillPublicRegistrationForm(
+      page,
+      `missing.precinct.${uniqueRunId}@example.com`,
+      missingPrecinctPhoneNationalNumber,
+    );
+    await solveEnterpriseCheckbox(page);
+
+    const response = await page.evaluate(async () => {
+      const value = (name: string) => {
+        const element = document.querySelector(`[name="${name}"]`) as
+          HTMLInputElement | HTMLSelectElement | null;
+        return element?.value ?? "";
+      };
+      const result = await fetch("/api/public/applications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          firstName: value("firstName"),
+          lastName: value("lastName"),
+          dateOfBirth: value("dateOfBirth"),
+          residenceAddress: value("residenceAddress"),
+          phoneCountryCode: value("phoneCountryCode"),
+          phoneNationalNumber: value("phoneNationalNumber"),
+          email: value("email"),
+          pollingPlaceId: value("pollingPlaceId"),
+          precinctId: "cmf1234567890123456789012",
+          gdprConsent: true,
+          recaptchaToken: window.__ovkEnterpriseToken,
+        }),
+      });
+      return { status: result.status, body: await result.json() };
+    });
+
+    expect(response.status).toBe(409);
+    expect(response.body).toMatchObject({ code: "registration_conflict" });
+    expect(
+      await prisma.application.count({
+        where: { election: { slug: electionSlug } },
+      }),
+    ).toBe(1);
   });
 
   test("logs an admin in through real Google Enterprise verification", async ({

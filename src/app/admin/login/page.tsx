@@ -24,7 +24,9 @@ export default async function AdminLoginPage() {
           <span className="eyebrow">Administrace OVK</span>
           <h1>Přihlášení do administrace</h1>
           <p>Použij přihlašovací údaje, které ti předal správce OVK.</p>
-      <AdminLoginForm recaptchaSiteKey={getServerEnv().RECAPTCHA_SITE_KEY} />
+          <AdminLoginForm
+            recaptchaSiteKey={getServerEnv().RECAPTCHA_SITE_KEY}
+          />
         </article>
 
         <aside className="panel login-card">

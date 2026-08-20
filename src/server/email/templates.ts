@@ -69,10 +69,7 @@ function confirmationLocationHtml(
 export function renderOutboxEmail(
   outboxId: string,
   payload: EmailOutboxPayload,
-  env: Pick<
-    EmailDeliveryEnv,
-    "GMAIL_EMAIL_FROM"
-  >,
+  env: Pick<EmailDeliveryEnv, "GMAIL_EMAIL_FROM">,
 ): RenderedEmail {
   const base = {
     from: {

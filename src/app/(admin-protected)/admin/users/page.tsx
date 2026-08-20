@@ -50,7 +50,9 @@ export default async function AdminUsersPage() {
                   <tr key={admin.id}>
                     <td>{admin.email}</td>
                     <td>{admin.isActive ? "Aktivní" : "Neaktivní"}</td>
-                    <td><LocalizedTime iso={admin.createdAt.toISOString()} /></td>
+                    <td>
+                      <LocalizedTime iso={admin.createdAt.toISOString()} />
+                    </td>
                     <td>{admin.createdByAdminEmail ?? "Původní správce"}</td>
                   </tr>
                 ))}

@@ -5,6 +5,7 @@ import { bootstrapAdminUser } from "@/server/bootstrap/admin";
 import { getPrismaClient } from "@/server/db/client";
 import { getServerEnv } from "@/server/config/env";
 import { createLookupV2Hash } from "@/server/crypto/lookup-hash";
+import { encode } from "next-auth/jwt";
 
 const prisma = getPrismaClient();
 const env = getServerEnv();
@@ -14,6 +15,33 @@ const adminEmail = `playwright.phase6.${runId}@example.com`;
 const adminPassword = "Playwright123!";
 const applicantEmail = `phase6.applicant.${runId}@example.com`;
 let previousDefaultElectionIds: string[] = [];
+let applicationId = "";
+let adminId = "";
+
+async function signInAsFixture(page: import("@playwright/test").Page) {
+  const secret = process.env.AUTH_SECRET;
+  if (!secret) {
+    throw new Error(
+      "AUTH_SECRET is required for authenticated browser fixtures.",
+    );
+  }
+  const token = await encode({
+    secret,
+    token: { sub: adminId, role: "ADMIN" },
+  });
+  await page.context().addCookies(
+    ["next-auth.session-token", "__Secure-next-auth.session-token"].map(
+      (name) => ({
+        name,
+        value: token,
+        url: "https://dev.example.org",
+        httpOnly: true,
+        secure: true,
+        sameSite: "Lax" as const,
+      }),
+    ),
+  );
+}
 
 async function cleanup() {
   await prisma.election.deleteMany({ where: { slug: electionSlug } });
@@ -75,7 +103,7 @@ test.beforeAll(async () => {
       },
     }),
   ]);
-  await prisma.application.create({
+  const application = await prisma.application.create({
     data: {
       electionId: election.id,
       precinctId: occupiedPrecinct.id,
@@ -95,11 +123,13 @@ test.beforeAll(async () => {
       lookupHashVersion: 2,
     },
   });
-  await bootstrapAdminUser({
+  applicationId = application.id;
+  const admin = await bootstrapAdminUser({
     prisma,
     email: adminEmail,
     password: adminPassword,
   });
+  adminId = admin.id;
   expect(freePrecinct.id).toBeTruthy();
 });
 
@@ -123,11 +153,21 @@ test("refuses an anonymous export request without returning applicant data", asy
 });
 
 test("lists, opens, and releases an application", async ({ page }) => {
-  await page.goto("/admin/login");
-  await page.getByLabel("E-mail").fill(adminEmail);
-  await page.getByLabel("Heslo").fill(adminPassword);
-  await page.getByRole("button", { name: "Přihlásit" }).click();
+  await signInAsFixture(page);
+  await page.goto("/admin");
   await expect(page).toHaveURL(/\/admin$/, { timeout: 15_000 });
+
+  await page.getByRole("link", { name: "Vyhledat" }).click();
+  await expect(page).toHaveURL(/\/admin\/search$/);
+  await page.getByLabel("Číslo přihlášky").fill(applicationId);
+  await page.getByRole("button", { name: "Vyhledat" }).click();
+  await expect(page).toHaveURL(/\/admin\/search$/);
+  await expect(page.getByRole("link", { name: "Otevřít" })).toBeVisible();
+  await expect(page.locator("time").first()).toHaveText(
+    /\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}/,
+  );
+  await page.getByRole("link", { name: "Otevřít" }).click();
+  await expect(page.getByRole("heading", { name: "Okrsek 1" })).toBeVisible();
 
   await page.goto("/admin/applications");
   await expect(
@@ -164,10 +204,8 @@ test("downloads an authenticated encrypted bundle without putting lookup PII in 
     where: { election: { slug: electionSlug }, status: "ACTIVE" },
     data: { status: "RELEASED", releasedAt: new Date() },
   });
-  await page.goto("/admin/login");
-  await page.getByLabel("E-mail").fill(adminEmail);
-  await page.getByLabel("Heslo").fill(adminPassword);
-  await page.getByRole("button", { name: "Přihlásit" }).click();
+  await signInAsFixture(page);
+  await page.goto("/admin");
   await expect(page).toHaveURL(/\/admin$/);
 
   await page.goto("/admin/applications?status=RELEASED");
@@ -201,10 +239,8 @@ test("downloads an authenticated encrypted bundle without putting lookup PII in 
 test("keeps export controls usable at the supported viewport widths", async ({
   page,
 }) => {
-  await page.goto("/admin/login");
-  await page.getByLabel("E-mail").fill(adminEmail);
-  await page.getByLabel("Heslo").fill(adminPassword);
-  await page.getByRole("button", { name: "Přihlásit" }).click();
+  await signInAsFixture(page);
+  await page.goto("/admin");
   await expect(page).toHaveURL(/\/admin$/);
 
   for (const width of [320, 768, 1440]) {
@@ -221,6 +257,41 @@ test("keeps export controls usable at the supported viewport widths", async ({
         .locator("body")
         .evaluate((body) => body.scrollWidth <= body.clientWidth),
     ).toBe(true);
+  }
+});
+
+test("keeps non-registration admin controls full width on desktop", async ({
+  page,
+}) => {
+  await prisma.application.update({
+    where: { id: applicationId },
+    data: {
+      status: "ACTIVE",
+      releasedAt: null,
+      releasedByAdminId: null,
+      releaseReason: null,
+    },
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signInAsFixture(page);
+  await page.goto("/admin");
+  await expect(page).toHaveURL(/\/admin$/);
+
+  for (const [path, formSelector] of [
+    ["/admin/search", ".search-form"],
+    ["/admin/users", ".admin-create-form"],
+    [`/admin/applications/${applicationId}`, ".release-application-form"],
+  ] as const) {
+    await page.goto(path);
+    const form = page.locator(formSelector);
+    const input = form.locator('input:not([type="hidden"]), textarea').first();
+    const [formBox, inputBox] = await Promise.all([
+      form.boundingBox(),
+      input.boundingBox(),
+    ]);
+    expect(formBox).not.toBeNull();
+    expect(inputBox).not.toBeNull();
+    expect(inputBox?.width).toBeGreaterThanOrEqual(formBox?.width ?? 0);
   }
 });
 

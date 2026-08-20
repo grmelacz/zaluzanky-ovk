@@ -25,7 +25,7 @@ export function ReleaseApplicationForm({
   const [state, formAction, isPending] = useActionState(action, initialState);
 
   return (
-    <form className="field-grid" action={formAction}>
+    <form className="field-grid release-application-form" action={formAction}>
       <input name="applicationId" type="hidden" value={applicationId} />
       <label>
         Důvod uvolnění

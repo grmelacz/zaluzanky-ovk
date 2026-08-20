@@ -22,8 +22,14 @@ export function LocalizedTime({
 
 export function formatLocalizedAdminTime(iso: string): string {
   const parts = new Intl.DateTimeFormat("cs-CZ", {
-    day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false,
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
   }).formatToParts(new Date(iso));
-  const value = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? "";
+  const value = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value ?? "";
   return `${value("day")}.${value("month")}.${value("year")} ${value("hour")}:${value("minute")}`;
 }

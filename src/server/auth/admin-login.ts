@@ -56,14 +56,23 @@ export async function authenticateAdminLogin(
   const normalizedEmail = normalizeEmail(parsed.data.email);
   const clientIp = getTrustedClientIp(options.requestHeaders ?? new Headers());
 
-  const captcha = await (options.recaptchaVerifier ?? createRecaptchaEnterpriseVerifier({
-    env,
-    expectedAction: "admin_login_submit",
-    requireAction: true,
-    maxChallengeAgeMs: 2 * 60 * 1000,
-  }))({ responseToken: parsed.data.recaptchaToken, remoteIp: clientIp });
+  const captcha = await (
+    options.recaptchaVerifier ??
+    createRecaptchaEnterpriseVerifier({
+      env,
+      expectedAction: "admin_login_submit",
+      requireAction: true,
+      maxChallengeAgeMs: 2 * 60 * 1000,
+    })
+  )({ responseToken: parsed.data.recaptchaToken, remoteIp: clientIp });
   if (!captcha.ok) {
-    await recordAdminLoginRejected(prisma, env, parsed.data, clientIp, "recaptcha_failed");
+    await recordAdminLoginRejected(
+      prisma,
+      env,
+      parsed.data,
+      clientIp,
+      "recaptcha_failed",
+    );
     return { ok: false, reason: "invalid_credentials" };
   }
 

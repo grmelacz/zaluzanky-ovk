@@ -16,9 +16,26 @@ const adminRedirectTimeoutMs = 15_000;
 
 async function signInAsFixture(page: import("@playwright/test").Page) {
   const secret = process.env.AUTH_SECRET;
-  if (!secret) throw new Error("AUTH_SECRET is required for authenticated browser fixtures.");
-  const token = await encode({ secret, token: { sub: fixtureAdminId, role: "ADMIN" } });
-  await page.context().addCookies(["next-auth.session-token", "__Secure-next-auth.session-token"].map((name) => ({ name, value: token, url: "https://dev.example.org", httpOnly: true, secure: true, sameSite: "Lax" as const })));
+  if (!secret)
+    throw new Error(
+      "AUTH_SECRET is required for authenticated browser fixtures.",
+    );
+  const token = await encode({
+    secret,
+    token: { sub: fixtureAdminId, role: "ADMIN" },
+  });
+  await page.context().addCookies(
+    ["next-auth.session-token", "__Secure-next-auth.session-token"].map(
+      (name) => ({
+        name,
+        value: token,
+        url: "https://dev.example.org",
+        httpOnly: true,
+        secure: true,
+        sameSite: "Lax" as const,
+      }),
+    ),
+  );
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/admin$/, { timeout: adminRedirectTimeoutMs });
 }
@@ -55,7 +72,9 @@ test.describe("admin login", () => {
       page.getByRole("heading", { name: /přihlášení do administrace/i }),
     ).toBeVisible();
 
-    await expect(page.locator('iframe[src*="recaptcha/enterprise/anchor"]')).toBeVisible();
+    await expect(
+      page.locator('iframe[src*="recaptcha/enterprise/anchor"]'),
+    ).toBeVisible();
     await signInAsFixture(page);
     await expect(
       page.getByRole("heading", { name: /přehled obsazenosti okrsků/i }),
@@ -71,24 +90,31 @@ test.describe("admin login", () => {
 
     const emailField = page.getByLabel("E-mail");
     const passwordField = page.getByLabel("Heslo");
+    const recaptchaBlock = page.locator(".login-form .recaptcha-block");
     const loginButton = page.getByRole("button", { name: "Přihlásit" });
     const loginForm = page.locator(".login-form");
 
-    const [formBox, emailBox, passwordBox, buttonBox] = await Promise.all([
-      loginForm.boundingBox(),
-      emailField.boundingBox(),
-      passwordField.boundingBox(),
-      loginButton.boundingBox(),
-    ]);
+    const [formBox, emailBox, passwordBox, recaptchaBox, buttonBox] =
+      await Promise.all([
+        loginForm.boundingBox(),
+        emailField.boundingBox(),
+        passwordField.boundingBox(),
+        recaptchaBlock.boundingBox(),
+        loginButton.boundingBox(),
+      ]);
 
     expect(formBox).not.toBeNull();
     expect(emailBox).not.toBeNull();
     expect(passwordBox).not.toBeNull();
+    expect(recaptchaBox).not.toBeNull();
     expect(buttonBox).not.toBeNull();
 
     expect(emailBox?.width).toBeGreaterThanOrEqual(formBox?.width ?? 0);
     expect(passwordBox?.width).toBeGreaterThanOrEqual(formBox?.width ?? 0);
     expect(buttonBox?.width).toBeGreaterThanOrEqual(formBox?.width ?? 0);
+    expect(passwordBox?.y).toBeGreaterThan(emailBox?.y ?? 0);
+    expect(recaptchaBox?.y).toBeGreaterThan(passwordBox?.y ?? 0);
+    expect(buttonBox?.y).toBeGreaterThan(recaptchaBox?.y ?? 0);
   });
 
   test("shows the generic invalid-credentials message for bad credentials", async ({
