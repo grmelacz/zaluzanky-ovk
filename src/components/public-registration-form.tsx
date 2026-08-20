@@ -462,7 +462,6 @@ export function PublicRegistrationForm({
                   data-invalid={
                     showFieldError("dateOfBirth") ? "true" : "false"
                   }
-                  inputMode="numeric"
                   name="dateOfBirth"
                   placeholder="9. 10. 2008"
                   required

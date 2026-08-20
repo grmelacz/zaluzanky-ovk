@@ -67,6 +67,7 @@ test("public landing page renders the focused election panel and registration fo
   await expect(pollingPlaceSelect).toBeDisabled();
   await expect(precinctSelect).toBeDisabled();
   await expect(birthDateInput).toHaveAttribute("type", "text");
+  await expect(birthDateInput).not.toHaveAttribute("inputmode");
   await expect(phoneCountrySelect).toBeVisible();
   await expect(phoneNationalInput).toBeVisible();
   await expect(addressInput).toBeVisible();
