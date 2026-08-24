@@ -113,7 +113,11 @@ export function PublicRegistrationWindow({
         <span className="eyebrow">
           Přihlašování končí {formatRegistrationDeadline(deadlineIso)}
         </span>
-        <p className="registration-countdown" aria-live="polite">
+        <p
+          className="registration-countdown"
+          aria-live="polite"
+          style={{ fontSize: "1rem" }}
+        >
           Do konce přihlašování zbývá:{" "}
           {formatRegistrationCountdown(deadlineMs - nowMs)}.
         </p>
