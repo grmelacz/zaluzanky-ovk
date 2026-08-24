@@ -1117,6 +1117,9 @@ textarea {
   font-weight: 700;
   line-height: 1;
 }
+.registration-deadline .eyebrow {
+  font-size: 1rem;
+}
 
 .info-hero {
   max-width: 52rem;

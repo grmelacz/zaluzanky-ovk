@@ -172,6 +172,10 @@ test("shows the countdown and keeps occupied precincts visible but disabled", as
   await expect(
     page.getByText("Přihlašování končí 7.9.2030 23:59"),
   ).toBeVisible();
+  await expect(page.locator(".registration-deadline .eyebrow")).toHaveCSS(
+    "font-size",
+    "16px",
+  );
   await page.waitForTimeout(1_100);
   await page.evaluate(() => {
     const targetCountdownMs = (1_440 + 2 * 60 + 12) * 60_000 + 30_000;
