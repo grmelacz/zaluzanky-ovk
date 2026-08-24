@@ -176,6 +176,10 @@ test("shows the countdown and keeps occupied precincts visible but disabled", as
     "font-size",
     "16px",
   );
+  await expect(page.locator(".registration-deadline .eyebrow")).toHaveAttribute(
+    "style",
+    /font-size:\s*1rem/,
+  );
   await page.waitForTimeout(1_100);
   await page.evaluate(() => {
     const targetCountdownMs = (1_440 + 2 * 60 + 12) * 60_000 + 30_000;
