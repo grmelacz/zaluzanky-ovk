@@ -1,6 +1,22 @@
 import { z } from "zod";
 import { resolveSecretFileEnvironment } from "@/server/config/secret-files";
 
+const ISO_8601_WITH_OFFSET = /(?:Z|[+-]\d{2}:\d{2})$/u;
+
+export function parseRegistrationDeadline(value: string): Date {
+  const trimmed = value.trim();
+  if (!ISO_8601_WITH_OFFSET.test(trimmed)) {
+    throw new Error(
+      "REGISTRATION_DEADLINE must be an ISO 8601 instant with an explicit UTC offset.",
+    );
+  }
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) {
+    throw new Error("REGISTRATION_DEADLINE must be a valid ISO 8601 instant.");
+  }
+  return parsed;
+}
+
 const serverEnvSchema = z.object({
   NODE_ENV: z
     .enum(["development", "test", "production"])
@@ -9,6 +25,17 @@ const serverEnvSchema = z.object({
   AUTH_SECRET: z.string().min(32),
   AUTH_TRUST_HOST: z.string().optional(),
   OVK_BASE_URL: z.url(),
+  REGISTRATION_DEADLINE: z.string().transform((value, context) => {
+    try {
+      return parseRegistrationDeadline(value);
+    } catch (error) {
+      context.addIssue({
+        code: "custom",
+        message: error instanceof Error ? error.message : "Invalid deadline.",
+      });
+      return z.NEVER;
+    }
+  }),
   APPLICANT_LOOKUP_HMAC_KEY: z.string().min(32),
   APPLICANT_LOOKUP_HASH_VERSION: z.coerce.number().int().positive().default(2),
   APPLICANT_ENCRYPTION_KEY_ID: z.string().min(1),

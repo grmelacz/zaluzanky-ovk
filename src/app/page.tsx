@@ -1,4 +1,4 @@
-import { PublicRegistrationForm } from "@/components/public-registration-form";
+import { PublicRegistrationWindow } from "@/components/public-registration-window";
 import {
   PublicSiteFooter,
   PublicSiteHeader,
@@ -6,12 +6,17 @@ import {
 import { ELECTION_2026_FACTS } from "@/lib/election-2026";
 import { getServerEnv } from "@/server/config/env";
 import { getPublicRegistrationReadModel } from "@/server/public-registration/availability";
+import {
+  isPublicRegistrationOpen,
+  PUBLIC_REGISTRATION_CLOSED_HOME_MESSAGE,
+} from "@/server/registration/deadline";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export default async function HomePage() {
   const env = getServerEnv();
+  const serverNow = new Date();
   const readModel = await getPublicRegistrationReadModel();
   return (
     <main className="registration-shell">
@@ -40,13 +45,20 @@ export default async function HomePage() {
       </section>
 
       <div id="registrace" />
-      {readModel.election ? (
-        <PublicRegistrationForm
+      {readModel.election &&
+      isPublicRegistrationOpen(env.REGISTRATION_DEADLINE, serverNow) ? (
+        <PublicRegistrationWindow
           municipalParts={readModel.municipalParts}
           electionName={readModel.election.name}
           electionYear={readModel.election.year}
           recaptchaSiteKey={env.RECAPTCHA_SITE_KEY}
+          deadlineIso={env.REGISTRATION_DEADLINE.toISOString()}
+          serverNowIso={serverNow.toISOString()}
         />
+      ) : readModel.election ? (
+        <section className="panel empty-state">
+          <p>{PUBLIC_REGISTRATION_CLOSED_HOME_MESSAGE}</p>
+        </section>
       ) : (
         <section className="panel empty-state">
           <span className="eyebrow">Registrace není dostupná</span>

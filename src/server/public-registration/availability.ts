@@ -23,6 +23,7 @@ export interface PublicPrecinctOption {
   id: string;
   precinctNumber: string;
   label: string;
+  available: boolean;
 }
 export interface PublicPollingPlaceOption {
   id: string;
@@ -90,11 +91,18 @@ export function comparePrecinctNumbers(
 export function mapAvailablePrecinct(row: {
   id: string;
   precinctNumber: string;
+  activeApplicationCount?: number;
+  _count?: { applications: number };
 }): PublicPrecinctOption {
+  const available =
+    (row.activeApplicationCount ?? row._count?.applications ?? 0) === 0;
   return {
     id: row.id,
     precinctNumber: row.precinctNumber,
-    label: row.precinctNumber,
+    label: available
+      ? row.precinctNumber
+      : `${row.precinctNumber} (nelze vybrat, již obsazen)`,
+    available,
   };
 }
 
@@ -102,7 +110,12 @@ export function mapAvailablePollingPlace(row: {
   id: string;
   name: string;
   address: string;
-  precincts: Array<{ id: string; precinctNumber: string }>;
+  precincts: Array<{
+    id: string;
+    precinctNumber: string;
+    activeApplicationCount?: number;
+    _count?: { applications: number };
+  }>;
 }): PublicPollingPlaceOption {
   const precincts = row.precincts
     .map(mapAvailablePrecinct)
@@ -111,7 +124,8 @@ export function mapAvailablePollingPlace(row: {
     id: row.id,
     name: row.name,
     address: row.address,
-    availablePrecinctCount: precincts.length,
+    availablePrecinctCount: precincts.filter((precinct) => precinct.available)
+      .length,
     precincts,
     label: `${row.name} — ${row.address}`,
   };
@@ -125,7 +139,12 @@ export function mapAvailableCityQuarters(
       id: string;
       name: string;
       address: string;
-      precincts: Array<{ id: string; precinctNumber: string }>;
+      precincts: Array<{
+        id: string;
+        precinctNumber: string;
+        activeApplicationCount?: number;
+        _count?: { applications: number };
+      }>;
     }>;
   }>,
 ): PublicCityQuarterOption[] {
@@ -135,14 +154,12 @@ export function mapAvailableCityQuarters(
       name: quarter.name,
       pollingPlaces: quarter.pollingPlaces
         .map(mapAvailablePollingPlace)
-        .filter((place) => place.precincts.length > 0)
         .sort(
           (left, right) =>
             compareText(left.label, right.label) ||
             compareText(left.id, right.id),
         ),
     }))
-    .filter((quarter) => quarter.pollingPlaces.length > 0)
     .sort(
       (left, right) =>
         compareText(left.name, right.name) || compareText(left.id, right.id),
@@ -160,6 +177,7 @@ type MunicipalPartRow = {
       id: string;
       precinctNumber: string;
       sourcePayload: Prisma.JsonValue | null;
+      _count?: { applications: number };
     }>;
   }>;
 };
@@ -180,7 +198,12 @@ export function mapAvailableMunicipalParts(
     for (const place of quarter.pollingPlaces) {
       const byPart = new Map<
         string,
-        Array<{ id: string; precinctNumber: string }>
+        Array<{
+          id: string;
+          precinctNumber: string;
+          activeApplicationCount?: number;
+          _count?: { applications: number };
+        }>
       >();
       for (const precinct of place.precincts) {
         const part = getMunicipalPartForPrecinctNumber(
@@ -192,6 +215,7 @@ export function mapAvailableMunicipalParts(
         precincts.push({
           id: precinct.id,
           precinctNumber: precinct.precinctNumber,
+          _count: precinct._count ?? { applications: 0 },
         });
         byPart.set(part.code, precincts);
       }
@@ -261,8 +285,14 @@ export async function getPublicRegistrationReadModel(
           name: true,
           address: true,
           precincts: {
-            where: { applications: { none: { status: "ACTIVE" } } },
-            select: { id: true, precinctNumber: true, sourcePayload: true },
+            select: {
+              id: true,
+              precinctNumber: true,
+              sourcePayload: true,
+              _count: {
+                select: { applications: { where: { status: "ACTIVE" } } },
+              },
+            },
           },
         },
       },
@@ -272,7 +302,7 @@ export async function getPublicRegistrationReadModel(
   const pollingPlaces = municipalParts.flatMap((part) => part.pollingPlaces);
   const selectedPollingPlace = pollingPlaces[0] ?? null;
   const precincts = selectedPollingPlace?.precincts ?? [];
-  const selectedPrecinct = precincts[0] ?? null;
+  const selectedPrecinct = precincts.find((precinct) => precinct.available) ?? null;
   return {
     election,
     municipalParts,
@@ -294,21 +324,24 @@ export async function listAvailablePollingPlaces(
   const rows = await client.pollingPlace.findMany({
     where: {
       electionId: resolvedElectionId,
-      precincts: { some: { applications: { none: { status: "ACTIVE" } } } },
     },
     select: {
       id: true,
       name: true,
       address: true,
       precincts: {
-        where: { applications: { none: { status: "ACTIVE" } } },
-        select: { id: true, precinctNumber: true },
+        select: {
+          id: true,
+          precinctNumber: true,
+          _count: {
+            select: { applications: { where: { status: "ACTIVE" } } },
+          },
+        },
       },
     },
   });
   return rows
     .map(mapAvailablePollingPlace)
-    .filter((place) => place.precincts.length > 0)
     .sort(
       (left, right) =>
         compareText(left.label, right.label) || compareText(left.id, right.id),
@@ -321,5 +354,9 @@ export async function listAvailablePrecincts(
   pollingPlaceId?: string,
 ) {
   const places = await listAvailablePollingPlaces(client, electionId);
-  return places.find((place) => place.id === pollingPlaceId)?.precincts ?? [];
+  return (
+    places.find((place) => place.id === pollingPlaceId)?.precincts.filter(
+      (precinct) => precinct.available,
+    ) ?? []
+  );
 }

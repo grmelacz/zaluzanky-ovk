@@ -100,7 +100,9 @@ export function PublicRegistrationForm({
   recaptchaSiteKey,
   municipalParts,
 }: PublicRegistrationFormProps) {
-  const hasAvailablePollingPlaces = municipalParts.length > 0;
+  const hasAvailablePollingPlaces = municipalParts.some((part) =>
+    part.pollingPlaces.some((place) => place.availablePrecinctCount > 0),
+  );
   const [form, setForm] = useState<PublicApplicationFormInput>(
     createInitialFormState,
   );
@@ -145,6 +147,12 @@ export function PublicRegistrationForm({
       null,
     [form.precinctId, precinctOptions],
   );
+
+  useEffect(() => {
+    if (selectedPrecinct && !selectedPrecinct.available) {
+      setForm((current) => ({ ...current, precinctId: "" }));
+    }
+  }, [selectedPrecinct]);
   const validationErrors: PublicApplicationFieldErrors = useMemo(
     () => validatePublicApplicationForm(form),
     [form],
@@ -735,7 +743,11 @@ export function PublicRegistrationForm({
                       : "Nejprve vyber volební místo"}
                   </option>
                   {precinctOptions.map((precinct) => (
-                    <option key={precinct.id} value={precinct.id}>
+                    <option
+                      disabled={!precinct.available}
+                      key={precinct.id}
+                      value={precinct.id}
+                    >
                       {formatPrecinctText(precinct)}
                     </option>
                   ))}

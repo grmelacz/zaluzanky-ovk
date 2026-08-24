@@ -91,7 +91,7 @@ describe("municipal-part metadata", () => {
 });
 
 describe("city-quarter availability view model", () => {
-  it("drops empty levels and orders quarters and decimal precincts deterministically", () => {
+  it("keeps empty availability branches and orders quarters and decimal precincts deterministically", () => {
     const rows = mapAvailableCityQuarters([
       {
         id: "b",
@@ -110,14 +110,14 @@ describe("city-quarter availability view model", () => {
       },
       { id: "a", name: "Bystrc", pollingPlaces: [] },
     ]);
-    expect(rows.map((row) => row.name)).toEqual(["Žabovřesky"]);
+    expect(rows.map((row) => row.name)).toEqual(["Bystrc", "Žabovřesky"]);
     expect(
       rows[0]?.pollingPlaces[0]?.precincts.map((row) => row.precinctNumber),
     ).toEqual(["2", "10"]);
     expect(
       comparePrecinctNumbers(
-        { id: "a", precinctNumber: "x", label: "x" },
-        { id: "b", precinctNumber: "10", label: "10" },
+        { id: "a", precinctNumber: "x", label: "x", available: true },
+        { id: "b", precinctNumber: "10", label: "10", available: true },
       ),
     ).toBeGreaterThan(0);
   });

@@ -25,6 +25,7 @@ const env = {
     process.env.DATABASE_URL ?? "postgresql://ovk:ovk@127.0.0.1:5433/ovk_2026",
   AUTH_SECRET: "0123456789abcdef0123456789abcdef",
   OVK_BASE_URL: "https://dev.example.org",
+  REGISTRATION_DEADLINE: new Date("2030-01-01T00:00:00.000Z"),
   APPLICANT_LOOKUP_HMAC_KEY: "phase6-admin-lookup-secret-with-enough-length",
   APPLICANT_LOOKUP_HASH_VERSION: 2,
   APPLICANT_ENCRYPTION_KEY_ID: "phase6-admin-k1",

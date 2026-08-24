@@ -74,7 +74,7 @@ afterAll(async () => {
 });
 
 describe("public registration availability", () => {
-  it("filters pollingPlaces and precincts by active applications only", async () => {
+  it("keeps occupied branches visible while exposing only active occupancy", async () => {
     const election = await prisma.election.create({
       data: {
         slug: electionSlug,
@@ -160,9 +160,9 @@ describe("public registration availability", () => {
     });
 
     const pollingPlaces = await listAvailablePollingPlaces(prisma, election.id);
-    expect(pollingPlaces).toHaveLength(1);
-    expect(pollingPlaces[0]?.id).toBe(availablePollingPlace.id);
-    expect(pollingPlaces[0]?.availablePrecinctCount).toBe(1);
+    expect(pollingPlaces).toHaveLength(2);
+    expect(pollingPlaces.find((place) => place.id === availablePollingPlace.id)?.availablePrecinctCount).toBe(1);
+    expect(pollingPlaces.find((place) => place.id === occupiedPollingPlace.id)?.precincts).toMatchObject([{ precinctNumber: "2001", available: false, label: "2001 (nelze vybrat, již obsazen)" }]);
 
     const precincts = await listAvailablePrecincts(
       prisma,
@@ -180,7 +180,7 @@ describe("public registration availability", () => {
     expect(readModel.selectedPrecinct?.precinctNumber).toBe("1002");
   });
 
-  it("returns an empty read model when every precinct is occupied", async () => {
+  it("keeps the read model browsable when every precinct is occupied", async () => {
     const election = await prisma.election.create({
       data: {
         slug: electionSlug,
@@ -228,7 +228,8 @@ describe("public registration availability", () => {
     });
 
     const pollingPlaces = await listAvailablePollingPlaces(prisma, election.id);
-    expect(pollingPlaces).toEqual([]);
+    expect(pollingPlaces).toHaveLength(1);
+    expect(pollingPlaces[0]?.availablePrecinctCount).toBe(0);
 
     const precincts = await listAvailablePrecincts(
       prisma,
@@ -239,8 +240,8 @@ describe("public registration availability", () => {
 
     const readModel = await getPublicRegistrationReadModel(prisma);
     expect(readModel.election?.id).toBe(election.id);
-    expect(readModel.pollingPlaces).toEqual([]);
-    expect(readModel.selectedPollingPlaceId).toBeNull();
+    expect(readModel.pollingPlaces).toHaveLength(1);
+    expect(readModel.selectedPollingPlaceId).toBe(pollingPlace.id);
     expect(readModel.selectedPrecinctId).toBeNull();
     expect(readModel.selectedPrecinct).toBeNull();
   });

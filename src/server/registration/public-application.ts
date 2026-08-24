@@ -32,6 +32,10 @@ import {
 } from "@/server/recaptcha/verification";
 import { revalidatePublicRegistrationViews } from "@/server/public-registration/revalidation";
 import { PUBLIC_REGISTRATION_RECAPTCHA_MESSAGE } from "@/lib/recaptcha/public-registration";
+import {
+  isPublicRegistrationOpen,
+  PUBLIC_REGISTRATION_CLOSED_MESSAGE,
+} from "@/server/registration/deadline";
 
 export const PUBLIC_REGISTRATION_ACCEPTED_STATUS = "accepted" as const;
 export const PUBLIC_REGISTRATION_SHARED_CONFLICT_MESSAGE =
@@ -49,6 +53,7 @@ export interface PublicApplicationSuccessResponse {
 export type PublicApplicationFailureCode =
   | "validation_error"
   | "recaptcha_failed"
+  | "registration_closed"
   | "registration_conflict"
   | "internal_error";
 
@@ -63,6 +68,7 @@ export interface PublicApplicationSubmissionOutcome {
     | "accepted"
     | "validation_error"
     | "recaptcha_failed"
+    | "registration_closed"
     | "conflict"
     | "internal_error";
   status: number;
@@ -84,6 +90,25 @@ export async function submitPublicApplication(
   const now = options.now ?? new Date();
   const prisma = options.prisma ?? getPrismaClient();
   const attemptId = randomUUID();
+  const env = options.env ?? getServerEnv();
+
+  if (!isPublicRegistrationOpen(env.REGISTRATION_DEADLINE, now)) {
+    await recordRejectedSubmissionAudit(prisma, {
+      attemptId,
+      reason: "registration_closed",
+      details: {},
+      now,
+    });
+    return {
+      kind: "registration_closed",
+      status: 410,
+      response: {
+        code: "registration_closed",
+        message: PUBLIC_REGISTRATION_CLOSED_MESSAGE,
+      },
+    };
+  }
+
   const parsed = publicApplicationSchema.safeParse(input);
 
   if (!parsed.success) {
@@ -111,7 +136,6 @@ export async function submitPublicApplication(
     };
   }
 
-  const env = options.env ?? getServerEnv();
   const recaptchaVerifier =
     options.recaptchaVerifier ??
     createRecaptchaEnterpriseVerifier({

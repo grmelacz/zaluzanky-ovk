@@ -12,7 +12,14 @@ describe("public registration view-model mapping", () => {
       id: "precinct-1",
       precinctNumber: "3005",
       label: "3005",
+      available: true,
     });
+  });
+
+  it("marks an active reservation as unavailable without hiding it", () => {
+    expect(
+      mapAvailablePrecinct({ id: "precinct-1", precinctNumber: "23035", activeApplicationCount: 1 }),
+    ).toMatchObject({ available: false, label: "23035 (nelze vybrat, již obsazen)" });
   });
 
   it("maps a polling place from name/address with its available precincts", () => {

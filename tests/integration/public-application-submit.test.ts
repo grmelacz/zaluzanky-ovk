@@ -33,6 +33,7 @@ const testEnv = {
   AUTH_SECRET: "0123456789abcdef0123456789abcdef",
   AUTH_TRUST_HOST: "true",
   OVK_BASE_URL: "https://dev.example.org",
+  REGISTRATION_DEADLINE: new Date("2030-01-01T00:00:00.000Z"),
   APPLICANT_LOOKUP_HMAC_KEY:
     "integration-test-lookup-secret-with-enough-length",
   APPLICANT_LOOKUP_HASH_VERSION: 2,
@@ -165,6 +166,19 @@ afterEach(() => {
 });
 
 describe("POST /api/public/applications", () => {
+  it("rejects a post-deadline request before CAPTCHA or persistence work", async () => {
+    const verifier = vi.fn();
+    const before = await prisma.application.count();
+    const outcome = await (await import("@/server/registration/public-application")).submitPublicApplication(
+      { firstName: "plaintext must not be audited" },
+      { env: { ...testEnv, REGISTRATION_DEADLINE: new Date("2026-09-07T21:59:59.999Z") }, now: new Date("2026-09-07T22:00:00.000Z"), recaptchaVerifier: verifier },
+    );
+    expect(outcome).toMatchObject({ kind: "registration_closed", status: 410, response: { code: "registration_closed", message: "Omlouváme se, již uplynulo okno pro přihlašování." } });
+    expect(verifier).not.toHaveBeenCalled();
+    expect(await prisma.application.count()).toBe(before);
+    const audit = await prisma.auditLog.findFirst({ where: { action: "public_registration_rejected" }, orderBy: { createdAt: "desc" } });
+    expect(JSON.stringify(audit?.payloadJson)).not.toContain("plaintext must not be audited");
+  });
   it("accepts a valid submission and writes the application, audit log, and outbox rows", async () => {
     const { pollingPlace, precinct } = await getFixtureSelection();
     await prisma.adminUser.createMany({
