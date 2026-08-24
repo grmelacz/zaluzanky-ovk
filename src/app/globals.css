@@ -1113,7 +1113,7 @@ textarea {
 .registration-countdown {
   margin: 0.85rem 0 0;
   color: var(--accent);
-  font-size: clamp(2rem, 5vw, 3.25rem);
+  font-size: 1rem;
   font-weight: 700;
   line-height: 1;
 }

@@ -172,13 +172,9 @@ test("shows the countdown and keeps occupied precincts visible but disabled", as
   await expect(
     page.getByText("Přihlašování končí 7.9.2030 23:59"),
   ).toBeVisible();
-  await expect(page.locator(".registration-deadline .eyebrow")).toHaveCSS(
+  await expect(page.locator(".registration-countdown")).toHaveCSS(
     "font-size",
     "16px",
-  );
-  await expect(page.locator(".registration-deadline .eyebrow")).toHaveAttribute(
-    "style",
-    /font-size:\s*1rem/,
   );
   await page.waitForTimeout(1_100);
   await page.evaluate(() => {

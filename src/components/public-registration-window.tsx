@@ -110,7 +110,7 @@ export function PublicRegistrationWindow({
   return (
     <>
       <section className="panel election-time-panel registration-deadline">
-        <span className="eyebrow" style={{ fontSize: "1rem" }}>
+        <span className="eyebrow">
           Přihlašování končí {formatRegistrationDeadline(deadlineIso)}
         </span>
         <p className="registration-countdown" aria-live="polite">
