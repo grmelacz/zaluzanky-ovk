@@ -15,6 +15,7 @@ RUN pnpm install --frozen-lockfile
 
 FROM base AS builder
 WORKDIR /app
+ARG REGISTRATION_DEADLINE
 ENV NODE_ENV=production \
     DATABASE_URL=postgresql://build:build@localhost:5432/build \
     AUTH_SECRET=build-only-auth-secret-with-at-least-32-characters \
@@ -24,7 +25,8 @@ ENV NODE_ENV=production \
     APPLICANT_ENCRYPTION_PUBLIC_JWK_B64URL=eyJjcnYiOiJYMjU1MTkiLCJ4IjoiNGFWZXFGWkFXRi16b2d6YlFBWXk2U3ZqMmp1dXBCbEd6Mlo3WFR2bmxuSSIsImt0eSI6Ik9LUCJ9 \
     RECAPTCHA_SITE_KEY=build-only-site-key \
     RECAPTCHA_API_KEY=build-only-api-key \
-    MAPY_API_KEY=build-only-mapy-key
+    MAPY_API_KEY=build-only-mapy-key \
+    REGISTRATION_DEADLINE=${REGISTRATION_DEADLINE}
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN corepack prepare pnpm@11.11.0 --activate

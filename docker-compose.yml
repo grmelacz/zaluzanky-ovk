@@ -17,6 +17,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        REGISTRATION_DEADLINE: ${REGISTRATION_DEADLINE:?REGISTRATION_DEADLINE is required for the application build}
     depends_on:
       postgres:
         condition: service_healthy
@@ -30,6 +32,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        REGISTRATION_DEADLINE: ${REGISTRATION_DEADLINE:?REGISTRATION_DEADLINE is required for the application build}
     command: ["node", "worker.mjs"]
     depends_on:
       postgres:
