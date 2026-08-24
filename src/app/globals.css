@@ -1110,6 +1110,13 @@ textarea {
 .election-time-panel p {
   max-width: 68rem;
 }
+.registration-countdown {
+  margin: 0.85rem 0 0;
+  color: var(--accent);
+  font-size: clamp(2rem, 5vw, 3.25rem);
+  font-weight: 700;
+  line-height: 1;
+}
 
 .info-hero {
   max-width: 52rem;

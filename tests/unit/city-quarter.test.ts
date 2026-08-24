@@ -112,7 +112,7 @@ describe("city-quarter availability view model", () => {
     ]);
     expect(rows.map((row) => row.name)).toEqual(["Bystrc", "Žabovřesky"]);
     expect(
-      rows[0]?.pollingPlaces[0]?.precincts.map((row) => row.precinctNumber),
+      rows[1]?.pollingPlaces[0]?.precincts.map((row) => row.precinctNumber),
     ).toEqual(["2", "10"]);
     expect(
       comparePrecinctNumbers(

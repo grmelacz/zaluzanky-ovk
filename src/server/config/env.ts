@@ -1,15 +1,55 @@
 import { z } from "zod";
 import { resolveSecretFileEnvironment } from "@/server/config/secret-files";
 
-const ISO_8601_WITH_OFFSET = /(?:Z|[+-]\d{2}:\d{2})$/u;
+const ISO_8601_INSTANT_WITH_OFFSET =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?(Z|[+-]\d{2}:\d{2})$/u;
 
 export function parseRegistrationDeadline(value: string): Date {
   const trimmed = value.trim();
-  if (!ISO_8601_WITH_OFFSET.test(trimmed)) {
+  const match = ISO_8601_INSTANT_WITH_OFFSET.exec(trimmed);
+  if (!match) {
     throw new Error(
       "REGISTRATION_DEADLINE must be an ISO 8601 instant with an explicit UTC offset.",
     );
   }
+
+  const [
+    ,
+    yearText,
+    monthText,
+    dayText,
+    hourText,
+    minuteText,
+    secondText,
+    fractionText,
+    offset = "",
+  ] = match;
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const hour = Number(hourText);
+  const minute = Number(minuteText);
+  const second = Number(secondText);
+  const milliseconds = Number((fractionText ?? "").padEnd(3, "0") || "0");
+  const offsetHours = offset === "Z" ? 0 : Number(offset.slice(1, 3));
+  const offsetMinutes = offset === "Z" ? 0 : Number(offset.slice(4, 6));
+
+  const localUtc = new Date(
+    Date.UTC(year, month - 1, day, hour, minute, second, milliseconds),
+  );
+  const hasValidDateParts =
+    localUtc.getUTCFullYear() === year &&
+    localUtc.getUTCMonth() === month - 1 &&
+    localUtc.getUTCDate() === day &&
+    hour <= 23 &&
+    minute <= 59 &&
+    second <= 59 &&
+    offsetHours <= 23 &&
+    offsetMinutes <= 59;
+  if (!hasValidDateParts) {
+    throw new Error("REGISTRATION_DEADLINE must be a valid ISO 8601 instant.");
+  }
+
   const parsed = new Date(trimmed);
   if (Number.isNaN(parsed.getTime())) {
     throw new Error("REGISTRATION_DEADLINE must be a valid ISO 8601 instant.");

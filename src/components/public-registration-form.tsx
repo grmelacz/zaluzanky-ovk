@@ -100,7 +100,7 @@ export function PublicRegistrationForm({
   recaptchaSiteKey,
   municipalParts,
 }: PublicRegistrationFormProps) {
-  const hasAvailablePollingPlaces = municipalParts.some((part) =>
+  const hasAvailablePrecincts = municipalParts.some((part) =>
     part.pollingPlaces.some((place) => place.availablePrecinctCount > 0),
   );
   const [form, setForm] = useState<PublicApplicationFormInput>(
@@ -141,6 +141,12 @@ export function PublicRegistrationForm({
     [pollingPlaces, form.pollingPlaceId],
   );
   const precinctOptions = selectedPollingPlace?.precincts ?? [];
+  const hasAvailablePrecinct = precinctOptions.some(
+    (precinct) => precinct.available,
+  );
+  const hasSubmittablePrecinct = selectedPollingPlace
+    ? hasAvailablePrecinct
+    : hasAvailablePrecincts;
   const selectedPrecinct = useMemo(
     () =>
       precinctOptions.find((precinct) => precinct.id === form.precinctId) ??
@@ -408,10 +414,6 @@ export function PublicRegistrationForm({
                 Číslo přihlášky: <code>{acceptedSubmission.applicationId}</code>
               </p>
             ) : null}
-          </div>
-        ) : !hasAvailablePollingPlaces ? (
-          <div className="registration-form status-note" role="status">
-            <p>V tuto chvíli jsou všechny okrsky zaplněny. Děkujeme!</p>
           </div>
         ) : (
           <form
@@ -804,7 +806,11 @@ export function PublicRegistrationForm({
             </div>
 
             <div className="form-actions">
-              <button className="cta" disabled={isSubmitting} type="submit">
+              <button
+                className="cta"
+                disabled={isSubmitting || !hasSubmittablePrecinct}
+                type="submit"
+              >
                 {isSubmitting ? "Odesílám..." : "Odeslat registraci"}
               </button>
               <p className="hint">

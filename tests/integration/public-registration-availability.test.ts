@@ -18,6 +18,9 @@ async function cleanup() {
       slug: electionSlug,
     },
   });
+  await prisma.adminUser.deleteMany({
+    where: { email: "public-availability-release-admin@example.com" },
+  });
 }
 
 async function seedPrecinct(args: {
@@ -46,17 +49,26 @@ async function seedActiveApplication(args: {
   precinctId: string;
   emailHash: string;
   phoneHash: string;
+  status?: "ACTIVE" | "RELEASED";
+  releasedByAdminId?: string;
 }) {
   return prisma.application.create({
     data: {
       electionId: args.electionId,
       precinctId: args.precinctId,
-      status: "ACTIVE",
+      status: args.status ?? "ACTIVE",
       encryptedPayload: "test-jwe",
       encryptionVersion: 2,
       encryptionKeyId: "test-k1",
       emailHash: args.emailHash,
       phoneHash: args.phoneHash,
+      ...(args.status === "RELEASED"
+        ? {
+            releasedAt: new Date("2026-08-24T00:00:00.000Z"),
+            releaseReason: "Integration test release",
+            releasedByAdminId: args.releasedByAdminId,
+          }
+        : {}),
     },
     select: {
       id: true,
@@ -158,11 +170,46 @@ describe("public registration availability", () => {
       emailHash: "email-2001",
       phoneHash: "phone-2001",
     });
+    await seedActiveApplication({
+      electionId: election.id,
+      precinctId: precinct1002.id,
+      emailHash: "email-released",
+      phoneHash: "phone-released",
+      status: "RELEASED",
+      releasedByAdminId: (
+        await prisma.adminUser.create({
+          data: {
+            email: "public-availability-release-admin@example.com",
+            passwordHash: "not-used",
+            role: "ADMIN",
+            isActive: true,
+          },
+          select: { id: true },
+        })
+      ).id,
+    });
 
     const pollingPlaces = await listAvailablePollingPlaces(prisma, election.id);
     expect(pollingPlaces).toHaveLength(2);
-    expect(pollingPlaces.find((place) => place.id === availablePollingPlace.id)?.availablePrecinctCount).toBe(1);
-    expect(pollingPlaces.find((place) => place.id === occupiedPollingPlace.id)?.precincts).toMatchObject([{ precinctNumber: "2001", available: false, label: "2001 (nelze vybrat, již obsazen)" }]);
+    expect(
+      pollingPlaces.find((place) => place.id === availablePollingPlace.id)
+        ?.availablePrecinctCount,
+    ).toBe(1);
+    expect(
+      pollingPlaces
+        .find((place) => place.id === availablePollingPlace.id)
+        ?.precincts.find((precinct) => precinct.id === precinct1002.id),
+    ).toMatchObject({ available: true, label: "1002" });
+    expect(
+      pollingPlaces.find((place) => place.id === occupiedPollingPlace.id)
+        ?.precincts,
+    ).toMatchObject([
+      {
+        precinctNumber: "2001",
+        available: false,
+        label: "2001 (nelze vybrat, již obsazen)",
+      },
+    ]);
 
     const precincts = await listAvailablePrecincts(
       prisma,

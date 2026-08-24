@@ -302,7 +302,8 @@ export async function getPublicRegistrationReadModel(
   const pollingPlaces = municipalParts.flatMap((part) => part.pollingPlaces);
   const selectedPollingPlace = pollingPlaces[0] ?? null;
   const precincts = selectedPollingPlace?.precincts ?? [];
-  const selectedPrecinct = precincts.find((precinct) => precinct.available) ?? null;
+  const selectedPrecinct =
+    precincts.find((precinct) => precinct.available) ?? null;
   return {
     election,
     municipalParts,
@@ -355,8 +356,8 @@ export async function listAvailablePrecincts(
 ) {
   const places = await listAvailablePollingPlaces(client, electionId);
   return (
-    places.find((place) => place.id === pollingPlaceId)?.precincts.filter(
-      (precinct) => precinct.available,
-    ) ?? []
+    places
+      .find((place) => place.id === pollingPlaceId)
+      ?.precincts.filter((precinct) => precinct.available) ?? []
   );
 }

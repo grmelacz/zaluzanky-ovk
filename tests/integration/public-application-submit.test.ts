@@ -168,16 +168,73 @@ afterEach(() => {
 describe("POST /api/public/applications", () => {
   it("rejects a post-deadline request before CAPTCHA or persistence work", async () => {
     const verifier = vi.fn();
-    const before = await prisma.application.count();
-    const outcome = await (await import("@/server/registration/public-application")).submitPublicApplication(
-      { firstName: "plaintext must not be audited" },
-      { env: { ...testEnv, REGISTRATION_DEADLINE: new Date("2026-09-07T21:59:59.999Z") }, now: new Date("2026-09-07T22:00:00.000Z"), recaptchaVerifier: verifier },
+    const [applicationsBefore, outboxBefore, auditsBefore] = await Promise.all([
+      prisma.application.count(),
+      prisma.emailOutbox.count(),
+      prisma.auditLog.count(),
+    ]);
+    const { submitPublicApplication } =
+      await import("@/server/registration/public-application");
+    const outcome = await submitPublicApplication(
+      {
+        ...buildBody(),
+        firstName: "plaintext must not be audited",
+        email: "plaintext@example.com",
+      },
+      {
+        env: {
+          ...testEnv,
+          REGISTRATION_DEADLINE: new Date("2026-09-07T21:59:59.999Z"),
+        },
+        now: new Date("2026-09-07T22:00:00.000Z"),
+        recaptchaVerifier: verifier,
+      },
     );
-    expect(outcome).toMatchObject({ kind: "registration_closed", status: 410, response: { code: "registration_closed", message: "Omlouváme se, již uplynulo okno pro přihlašování." } });
+    expect(outcome).toMatchObject({
+      kind: "registration_closed",
+      status: 410,
+      response: {
+        code: "registration_closed",
+        message: "Omlouváme se, již uplynulo okno pro přihlašování.",
+      },
+    });
     expect(verifier).not.toHaveBeenCalled();
-    expect(await prisma.application.count()).toBe(before);
-    const audit = await prisma.auditLog.findFirst({ where: { action: "public_registration_rejected" }, orderBy: { createdAt: "desc" } });
-    expect(JSON.stringify(audit?.payloadJson)).not.toContain("plaintext must not be audited");
+    await expect(prisma.application.count()).resolves.toBe(applicationsBefore);
+    await expect(prisma.emailOutbox.count()).resolves.toBe(outboxBefore);
+    await expect(prisma.auditLog.count()).resolves.toBe(auditsBefore + 1);
+    const audit = await prisma.auditLog.findFirst({
+      where: { action: "public_registration_rejected" },
+      orderBy: { createdAt: "desc" },
+    });
+    expect(audit?.payloadJson).toMatchObject({ reason: "registration_closed" });
+    expect(JSON.stringify(audit?.payloadJson)).not.toContain("plaintext");
+  });
+
+  it("accepts the final allowed deadline millisecond when all other checks pass", async () => {
+    const { pollingPlace, precinct } = await getFixtureSelection();
+    const { submitPublicApplication } =
+      await import("@/server/registration/public-application");
+    const deadline = new Date("2026-09-07T21:59:59.999Z");
+    const outcome = await submitPublicApplication(
+      buildBody({
+        pollingPlaceId: pollingPlace.id,
+        precinctId: precinct.id,
+      }),
+      {
+        env: { ...testEnv, REGISTRATION_DEADLINE: deadline },
+        now: deadline,
+        recaptchaVerifier: async () => ({
+          ok: true,
+          hostname: "dev.example.org",
+          action: PUBLIC_REGISTRATION_RECAPTCHA_ACTION,
+          score: 0.8,
+          challengeTimestamp: new Date(),
+        }),
+      },
+    );
+
+    expect(outcome).toMatchObject({ kind: "accepted", status: 201 });
+    await expect(prisma.application.count()).resolves.toBe(1);
   });
   it("accepts a valid submission and writes the application, audit log, and outbox rows", async () => {
     const { pollingPlace, precinct } = await getFixtureSelection();
