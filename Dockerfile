@@ -34,7 +34,7 @@ RUN pnpm prisma:generate
 RUN pnpm build
 RUN pnpm build:worker
 
-FROM node:24-bookworm-slim AS runner
+FROM base AS runner
 ENV NODE_ENV=production
 WORKDIR /app
 
