@@ -20,6 +20,7 @@ const csp = [
 const nextConfig: NextConfig = {
   output: "standalone",
   typedRoutes: true,
+  agentRules: false,
   allowedDevOrigins: process.env.OVK_DEV_ORIGIN
     ? [process.env.OVK_DEV_ORIGIN]
     : [],
