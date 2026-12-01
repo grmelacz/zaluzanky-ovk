@@ -1,4 +1,4 @@
-# Historical 2026 applicant-data purge
+# 2026 applicant-data purge
 
 The application's original retention policy called for applicant data to be removed after the possible second Senate round ended on 17 October 2026. This runbook describes that historical operation; a new operator must establish their own lawful schedule and backup policy. Deleting rows from the live database does not remove copies in backups or previously downloaded exports.
 

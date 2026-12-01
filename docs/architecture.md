@@ -6,7 +6,7 @@ OVK 2026 is one Next.js application, a PostgreSQL database, and a separate email
 
 The public page reads the current election and available precincts from the database. Availability is derived from `ACTIVE` applications, rather than a mutable precinct flag. Public routes validate external input and the reCAPTCHA Enterprise assessment server-side. The registration service normalizes email and phone, derives stable HMAC lookup values, encrypts the applicant payload with the configured public X25519 JWK, and creates the application, reservation, audit metadata, and encrypted outbox jobs transactionally. Partial failure does not leave a reservation without its related records. PostgreSQL partial unique indexes prevent a second active reservation for the same precinct, email, or phone even under concurrent requests.
 
-`RELEASED` applications remain for audit and no longer occupy the precinct or block a later application by the same applicant. Availability is refreshed after create and release. The configured deadline is checked on the server; the current 2026 deadline is past.
+`RELEASED` applications remain for audit and no longer occupy the precinct or block a later application by the same applicant. Availability is refreshed after create and release. The configured deadline is checked on the server; the supplied environment examples use an illustrative 2050 deadline so a fresh install can show the open form.
 
 ## Protected administration
 
@@ -22,4 +22,4 @@ The outbox worker claims due jobs with PostgreSQL concurrency control, sends thr
 
 ## Boundaries and limitations
 
-Secrets and applicant plaintext must not appear in logs. TLS, rate limits, backups, certificate renewal, and host hardening belong to the operator's deployment. The hardcoded 2026 election facts, Brno ArcGIS mapping, Czech privacy text, email copy, and Gmail provider assumption are part of this historical application, not a general election framework. See [deployment](deploy.md) and [operational processes](processes.md).
+Secrets and applicant plaintext must not appear in logs. TLS, rate limits, backups, certificate renewal, and host hardening belong to the operator's deployment. The 2026 election facts, age-eligibility date, election seed, Brno ArcGIS mapping, Czech privacy text, email copy, and Gmail provider assumption reflect the original campaign; adapting the app for a later election requires reviewing and updating them in addition to the registration deadline. See [deployment](deploy.md) and [operational processes](processes.md).

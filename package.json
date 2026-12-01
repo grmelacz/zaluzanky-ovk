@@ -24,7 +24,7 @@
     "test:integration": "bash ./scripts/run-integration-tests.sh",
     "test:worker-container": "bash ./scripts/test-worker-container.sh",
     "test:e2e": "playwright test playwright/smoke.spec.ts playwright/public-submit.spec.ts playwright/admin-login.spec.ts playwright/admin-applications.spec.ts playwright/admin-imports.spec.ts",
-    "test:e2e:archive": "playwright test playwright/archive-smoke.spec.ts",
+    "test:e2e:smoke": "playwright test playwright/fresh-install-smoke.spec.ts",
     "test:e2e:recaptcha-smoke": "playwright test playwright/recaptcha-smoke.spec.ts",
     "prisma:generate": "prisma generate",
     "prisma:migrate:dev": "prisma migrate dev",

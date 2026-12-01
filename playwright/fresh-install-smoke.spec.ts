@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("historical install serves health, closed registration, and guarded admin login", async ({
+test("fresh install serves health, open registration, and guarded admin login", async ({
   page,
   request,
 }) => {
@@ -12,11 +12,10 @@ test("historical install serves health, closed registration, and guarded admin l
   await expect(
     page.getByRole("heading", { name: "Datum a čas komunálních voleb" }),
   ).toBeVisible();
+  await expect(page.locator(".registration-deadline")).toBeVisible();
+  await expect(page.locator(".registration-form-card form")).toBeVisible();
   await expect(
     page.getByText("Registrace do okrskových volebních komisí byla uzavřena."),
-  ).toBeVisible();
-  await expect(
-    page.locator('form[action="/api/public/applications"]'),
   ).toHaveCount(0);
 
   await page.goto("/admin");

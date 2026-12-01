@@ -1,6 +1,6 @@
 # Application and operator processes
 
-These steps describe the shipped 2026 workflow. The original registration deadline has passed. All commands that touch a database or send mail must run in an environment owned by the operator, with appropriate access controls and backups.
+These steps describe the workflow used in 2026. The sample environments use a 2050 deadline to show the form on a fresh install; set the real deadline and review election-specific content before collecting applications. All commands that touch a database or send mail must run in an environment owned by the operator, with appropriate access controls and backups.
 
 ## Applicant registration
 
