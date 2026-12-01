@@ -1,0 +1,38 @@
+entryPoints:
+  web:
+    address: ":80"
+  websecure:
+    address: ":443"
+  ping:
+    address: "127.0.0.1:8082"
+
+ping:
+  entryPoint: ping
+
+api:
+  dashboard: false
+
+providers:
+  file:
+    directory: /etc/traefik/dynamic
+    watch: true
+
+certificatesResolvers:
+  letsencrypt:
+    acme:
+      email: operator@example.org # replace before deployment
+      storage: /var/lib/traefik/acme.json
+      httpChallenge:
+        entryPoint: web
+
+accessLog:
+  format: json
+  fields:
+    names:
+      RequestPath: drop
+      ClientUsername: drop
+    headers:
+      defaultMode: drop
+
+log:
+  level: INFO

@@ -1,130 +1,78 @@
-# OVK 2026
+# OVK 2026 — Za Lužánky
 
-Self-hosted registration and admin app for okrskove volebni komise (OVK) 2026, built with Next.js App Router, TypeScript, PostgreSQL, Prisma, Auth.js Credentials, Docker Compose, and Traefik.
+Source release of the self-hosted registration and administration system used for Za Lužánky's 2026 Brno polling-station commission (okrsková volební komise, OVK) campaign.
 
-## Current v1 contract
+> **Historical application.** The registration deadline in this release was 7 September 2026 and has passed. Election dates, compensation figures, the privacy notice, Brno district mapping, and email copy are specific to the 2026 Czech municipal and Senate elections. A fresh installation starts with registration closed. Review and change those facts and the legal notice before using a modified version for another campaign. This repository is not a hosted service or an actively supported election platform.
 
-- Public registration is built around an explicitly rendered reCAPTCHA Enterprise checkbox widget plus a backend `projects/*/assessments` REST verification call, and now has a transactional submit path
-- Dev and prod use separate Enterprise site keys; dev uses the Google Console testing key and prod uses the production key
-- Gmail SMTP uses `smtp.gmail.com:587` with required STARTTLS. The approved production operating assumption is at most 50 recipients/day; see the explicit capacity risk and monitoring gate in the outbox runbook.
-- Mail sends from `sender@example.com`
-- One active reservation per email, phone, and precinct at a time is the intended contract
-- Released applications remain in history and do not block future registration
-- Admins can create and list other admins in v1, but cannot deactivate/reactivate them yet
-- App Router structure under `src/app` with separate public and protected admin areas
-- Prisma 7 schema for elections, districts, precincts, applications, admins, imports, audit logs, and email outbox
-- Auth.js Credentials setup with Argon2id password hashing and bootstrap script for the first admin
-- HMAC lookup hashing and application-side applicant payload encryption helpers
-- Production Docker Compose setup with on-server builds
-- Vitest unit/integration baseline tests plus Playwright coverage for public smoke, public submit, and the Phase 5 admin-login flow already wired into the deterministic E2E suite list
+## What it does
 
-## Source of truth
+Applicants choose a Brno municipal part, polling place, and available precinct; enter their contact and identity details; and submit a registration after server-side validation and reCAPTCHA Enterprise verification. A successful registration atomically reserves the precinct and queues confirmation and operator emails.
 
-This repo uses one local git repository on the laptop. No hosted forge, registry, or CI service is part of the active workflow.
+Authenticated administrators can view applications, perform exact lookup, export applicant bundles for offline decryption, release a reservation while retaining its history, manage admin users, import current precinct data from the configured Brno ArcGIS layer, and perform guarded key-rotation operations. A separate worker sends queued mail. The app provides a public statistics view and Czech information pages.
 
-- The laptop owns git history and initiates sync/deploy
-- Remote directories on `host.example.org` are disposable work copies, not cloned repositories
-- Only the project-scoped SSH users `ovk-dev-user` and `ovk-prod-user` are supported for remote access
-- Only the repo-root private keys `./ovk-dev-user_ed25519` and `./ovk-prod-user_ed25519` should be used for that access
-- Source is copied to the server with `scp`
-- Remote commands are run with `ssh`
-- Developer laptops do not need local Node, pnpm, or Playwright for normal work
+| Area           | Core rule                                                                                                                                                                |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Reservation    | At most one active application per precinct, email, and phone, enforced by PostgreSQL indexes. Released applications remain in history.                                  |
+| Applicant data | PII is encrypted in the application before persistence. Normalized email and phone HMACs support exact lookup and duplicate prevention without plaintext lookup columns. |
+| Mail           | Registration writes an encrypted outbox job; the request does not call SMTP. The worker claims, retries, and records delivery outcomes.                                  |
+| Administration | Auth.js Credentials with database-backed admins, Argon2id passwords, guarded routes/actions, and audit records.                                                          |
+| Import         | Manual, idempotent Brno ArcGIS import with a conflict report instead of destructive changes to occupied precincts.                                                       |
+| Decryption     | The online app has only a public applicant encryption key. The private key stays offline for authorized exports and rotations.                                           |
 
-## Remote-first runtime model
+See [architecture and data flow](docs/architecture.md) and [operational processes](docs/processes.md) for the details and limits of these controls.
 
-- `host.example.org` is the canonical runtime machine
-- `ovk-dev` maps to `ovk-dev-user@host.example.org`
-- `ovk-prod` maps to `ovk-prod-user@host.example.org`
-- Public dev host is `https://dev.example.org`
-- Public prod host is `https://ovk.example.org`
-- Remote dev app runs natively on `127.0.0.1:3001` and is reached publicly only through `https://dev.example.org`
-- Remote dev PostgreSQL runs in Docker on `127.0.0.1:5433`
-- Production web runs in Docker on `127.0.0.1:3010`
-- Shared Traefik lives outside this repo and is owned by the prod user
+## Stack and layout
 
-## Hardening placeholders for later steps
+Next.js App Router, React, TypeScript, Node.js 24, pnpm 11, PostgreSQL 17, Prisma 7, Auth.js Credentials, Docker Compose, Traefik, Vitest, and Playwright. The production image is built for ARM64 Linux; the web and worker are separate processes.
 
-The scaffold keeps the v1 security and ops contract explicit, but these pieces are still wired in later steps:
+- `src/app`: public pages, admin pages, and HTTP boundaries
+- `src/server`: registration, auth, crypto, imports, repositories, and email logic
+- `src/worker`: outbox worker and healthcheck
+- `prisma`: schema and committed migrations
+- `tests` / `playwright`: unit, integration, and browser checks
+- `tools/applicant-decryptor`: offline decryption artifact source
 
-- CSP and security headers will be added server-side once the real public form and admin workflows need them.
-- Rate limiting is enforced at the shared Traefik layer for sensitive routes; browser suites use the HTTPS development host and therefore exercise that contract.
-- Availability reads will get explicit cache/revalidation behavior so precinct state does not stay stale after registration, release, or import changes.
-- Public registration uses an explicitly rendered reCAPTCHA Enterprise checkbox widget and backend REST assessment verification; there is no alternative invisible or score-only variant in v1.
-- Gmail app passwords are kept in `.local/gmail-email-delivery.md` on the workspace and are not committed.
+## Quick start for development
 
-Use [docs/remote-development.md](/home/developer/Documents/codex-projects/zaluzanky-ovk/docs/remote-development.md) for the full host bootstrap and daily workflow, and [docs/deploy.md](/home/developer/Documents/codex-projects/zaluzanky-ovk/docs/deploy.md) for the production contract.
+Use Node.js `>=24.18 <25`, pnpm 11, PostgreSQL 17, and a disposable database. Docker Compose can start a **development-only** database with fixed local credentials:
 
-## Daily development flow
-
-1. Keep the project SSH keys in the repo root. The repo sync/deploy scripts use them directly; [docs/ssh-config.example](/home/developer/Documents/codex-projects/zaluzanky-ovk/docs/ssh-config.example) is only for optional manual `ssh ovk-dev` and `ssh ovk-prod` access.
-2. Have root bootstrap `host.example.org` once using the checklist in [docs/remote-development.md](/home/developer/Documents/codex-projects/zaluzanky-ovk/docs/remote-development.md).
-3. Edit code locally in this git repo.
-4. Audit the remote baseline with `./scripts/remote-audit.sh ovk-dev`.
-5. Sync the working tree to the dev host with `./scripts/sync-dev.sh`.
-6. `ssh ovk-dev`
-7. `cd /srv/ovk-dev/zaluzanky-ovk`
-8. Run remote repo commands through `./scripts/pnpm ...` so Corepack-backed hosts work without a global `pnpm` shim.
-9. Start the complete remote development stack with `./scripts/pnpm dev:stack`. It starts PostgreSQL, applies committed migrations, and maintains attachable `ovk-web` and `ovk-worker` tmux sessions.
-10. Open `https://dev.example.org`.
-
-## Common remote commands
-
-```bash
-./scripts/pnpm lint
-./scripts/pnpm typecheck
-./scripts/pnpm test
-./scripts/run-playwright-container.sh deterministic
-./scripts/run-playwright-container.sh recaptcha-smoke
-./scripts/pnpm worker
-./scripts/pnpm dev:stack
-./scripts/pnpm dev:stack status
-./scripts/pnpm dev:stack attach web
-./scripts/pnpm dev:stack attach worker
-./scripts/pnpm secrets:generate
-./scripts/pnpm bootstrap:db --fixtures
-./scripts/pnpm bootstrap:admin --email admin@za-luzanky.cz --password 'replace-me-now'
+```sh
+docker compose -f docker-compose.dev.yml up -d postgres
+corepack enable
+pnpm install --frozen-lockfile
+cp .env.example .env
+pnpm prisma:generate
+pnpm prisma:migrate:deploy
+pnpm bootstrap:db --fixtures
+pnpm dev
 ```
 
-The supported Playwright path on `host.example.org` is the container wrapper in `./scripts/run-playwright-container.sh`, run against an already-running remote dev server through `https://dev.example.org`.
-The deterministic E2E suite list now includes `playwright/admin-login.spec.ts` as the Phase 5 admin-login flow. It bootstraps a deterministic remote admin fixture and covers login success, login failure, admin creation, and stale-session rejection after an admin is deactivated.
-The real Enterprise smoke is opt-in: enable `RECAPTCHA_SMOKE_E2E_ENABLED=true` only when the remote dev host uses a Google testing checkbox key that always returns `No CAPTCHA`. If that flag is absent or false, `./scripts/run-playwright-container.sh recaptcha-smoke` exits cleanly as a documented skip.
-For the supported containerized smoke path and the recovery notes after a bad run, use the Playwright runbook in [docs/remote-development.md](/home/developer/Documents/codex-projects/zaluzanky-ovk/docs/remote-development.md).
+The app listens on `127.0.0.1:3001`. `.env.example` contains placeholders: generate your own Auth and HMAC secrets, applicant public/private key pair, reCAPTCHA Enterprise credentials, and Mapy.cz API key before expecting registration to work. `pnpm applicant-keygen -- --output /path/outside/repo/applicant-private.jwe` writes the encrypted private key outside the checkout and prints only the public JWK configuration. `pnpm secrets:generate -- --output /path/outside/repo/initial-secrets.env` creates Auth and HMAC secrets outside the checkout. Keep the private applicant key offline. `--fixtures` is for a disposable development database only.
 
-## Production deploy
+The 2026 registration deadline is already past. For a test registration, set a future `REGISTRATION_DEADLINE` in the disposable environment and use a reCAPTCHA test key authorized for its origin. Do not change the historical election facts in a real deployment without reviewing the entire public copy and privacy basis.
 
-Deploy production from the laptop with:
+For production installation, file-backed secrets, migrations, reverse-proxy routing, and verification, follow [deployment](docs/deploy.md). The sample production environment files are [.env.production.example](.env.production.example) and [.env.worker.production.example](.env.worker.production.example).
 
-```bash
-./scripts/deploy-prod.sh
+## Configuration and security
+
+The web process needs PostgreSQL access, an Auth.js secret, the HMAC lookup key, the applicant **public** JWK and key ID, a canonical base URL, a deadline, reCAPTCHA Enterprise site/project/API keys, and a Mapy.cz key. The worker needs PostgreSQL access and a Gmail SMTP account/app password. The private applicant JWK and passphrase never belong in web or worker configuration. The production Compose files use separate secret files for the sensitive values; see [runtime secrets](docs/security-secrets.md).
+
+This release has a specific threat model and operational assumptions. Proxy rate limits and TLS are configured outside the app; no public endpoint should be exposed without the documented reverse proxy. An operator must supply backups, monitoring, email capacity checks, and a privacy notice valid for the operator and use case. The 2026 data-retention procedure is described in [applicant-data purge](docs/applicant-data-purge.md). Read [SECURITY.md](SECURITY.md) before reporting a vulnerability.
+
+## Tests
+
+```sh
+pnpm lint
+pnpm typecheck
+pnpm test:unit
+pnpm test:integration
+pnpm build
+pnpm test:e2e
+pnpm test:e2e:archive
 ```
 
-That copies the current working tree to `ovk-prod`, builds the Docker images on the server, runs the guarded CityQuarter expand/backfill/contract migration sequence, and restarts `web` and `worker`.
+Integration tests require `psql`, `createdb`, and a dedicated `TEST_DATABASE_URL` whose database name ends in `_test`; the runner resets that database. The full Playwright suite needs an isolated app with a temporarily future registration deadline and `PLAYWRIGHT_BASE_URL` if it is not on `http://127.0.0.1:3001`. The archive smoke checks the shipped closed state and admin boundary without changing data. The real reCAPTCHA smoke is opt-in and requires valid test credentials. Never run fixture or browser tests against production data.
 
-## Deliberate assumptions
+## License and participation
 
-- Applicant PII encryption is application-side only. The pasted assignment mentioned `pgcrypto` public-key encryption, but the repo policy is stricter and explicitly forbids sending plaintext applicant payloads into SQL encryption helpers. The scaffold follows the repo policy and keeps `pgcrypto` only as a database capability marker in the initial migration.
-- Duplicate prevention is active-only: a released application stays in history, but the same email or phone cannot hold two active reservations at once.
-- Public registration uses the Enterprise checkbox widget in the browser and the Enterprise `projects/*/assessments` REST call on the backend, not the legacy score-based flow.
-- Admin scope in v1 is create-and-list only. Deactivate/reactivate flows are intentionally out of scope.
-- Auth sessions use JWT strategy for the credentials flow. Admin identities are persisted in PostgreSQL; session persistence tables are intentionally omitted until there is a concrete reason to add them.
-- Import execution, worker claiming, export generation, and proxy-side abuse controls are implemented as part of the v1 contract.
-
-## Repository layout
-
-- `src/app` Next.js routes, layouts, and route handlers
-- `src/components` reusable React components
-- `src/server` auth, db, crypto, imports, mail, and domain services
-- `src/lib` validation, normalization, and shared utilities
-- `src/worker` worker entrypoints
-- `prisma` schema and migrations
-- `tests` unit and integration tests
-- `playwright` browser tests
-- `scripts` laptop-run sync and deploy helpers
-- `docs` remote development, deploy, and architecture notes
-
-## Next build-out steps
-
-- implement admin release flow
-- add proxy-side abuse controls and rate limiting for sensitive actions
-- wire ArcGIS import execution, conflict reporting, and admin UI
-- add CSV/XLSX exports and authorized decrypted detail view
+Code: **AGPL-3.0-only**, copyright © 2026 Jan Grmela. See [LICENSE](LICENSE). The Za Lužánky logo and associated marks are **excluded** from the code license; see [NOTICE.md](NOTICE.md). Third-party data and service terms remain their own. [Contributing](CONTRIBUTING.md) explains the historical maintenance status and test expectations.

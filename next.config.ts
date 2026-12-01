@@ -20,7 +20,9 @@ const csp = [
 const nextConfig: NextConfig = {
   output: "standalone",
   typedRoutes: true,
-  allowedDevOrigins: ["dev.example.org"],
+  allowedDevOrigins: process.env.OVK_DEV_ORIGIN
+    ? [process.env.OVK_DEV_ORIGIN]
+    : [],
   async headers() {
     return [
       {

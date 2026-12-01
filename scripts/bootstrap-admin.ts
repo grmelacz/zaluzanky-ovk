@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { readFileSync } from "node:fs";
 
 import { bootstrapDatabase } from "../src/server/bootstrap/bootstrap";
 import { bootstrapAdmin } from "../src/server/bootstrap/admin";
@@ -21,10 +22,12 @@ function hasFlag(flag: string): boolean {
 
 async function main() {
   const email = readFlag("--email") ?? "";
-  const password = readFlag("--password") ?? "";
+  const password = hasFlag("--password-stdin")
+    ? readFileSync(0, "utf8").replace(/\r?\n$/u, "")
+    : (readFlag("--password") ?? "");
 
   if (!email || !password) {
-    throw new Error("Use --email and --password.");
+    throw new Error("Use --email and --password-stdin (or --password).");
   }
 
   if (password.length < ADMIN_PASSWORD_MIN_LENGTH) {

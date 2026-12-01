@@ -1,0 +1,75 @@
+# Replace ovk.example.org with the exact OVK_BASE_URL host.
+http:
+  middlewares:
+    https-redirect:
+      redirectScheme: { scheme: https, permanent: true }
+    admin-login-limit:
+      rateLimit: { average: 20, burst: 10, period: 5m }
+    admin-mutation-limit:
+      rateLimit: { average: 10, burst: 5, period: 5m }
+    export-limit:
+      rateLimit: { average: 5, burst: 5, period: 10m }
+    lookup-limit:
+      rateLimit: { average: 10, burst: 10, period: 10m }
+    registration-limit:
+      rateLimit: { average: 10, burst: 10, period: 10m }
+    import-limit:
+      rateLimit: { average: 3, burst: 3, period: 10m }
+  routers:
+    ovk-http:
+      rule: Host(`ovk.example.org`)
+      entryPoints: [web]
+      middlewares: [https-redirect]
+      service: noop@internal
+    ovk:
+      rule: Host(`ovk.example.org`)
+      entryPoints: [websecure]
+      service: ovk
+      tls: { certResolver: letsencrypt }
+      priority: 1
+    admin-login:
+      rule: Host(`ovk.example.org`) && Path(`/api/auth/callback/credentials`) && Method(`POST`)
+      entryPoints: [websecure]
+      middlewares: [admin-login-limit]
+      service: ovk
+      tls: { certResolver: letsencrypt }
+      priority: 100
+    admin-export:
+      rule: Host(`ovk.example.org`) && Path(`/api/admin/applications/export`) && Method(`POST`)
+      entryPoints: [websecure]
+      middlewares: [export-limit]
+      service: ovk
+      tls: { certResolver: letsencrypt }
+      priority: 100
+    admin-lookup:
+      rule: Host(`ovk.example.org`) && Path(`/api/admin/applications/lookup`) && Method(`POST`)
+      entryPoints: [websecure]
+      middlewares: [lookup-limit]
+      service: ovk
+      tls: { certResolver: letsencrypt }
+      priority: 100
+    public-registration:
+      rule: Host(`ovk.example.org`) && Path(`/api/public/applications`) && Method(`POST`)
+      entryPoints: [websecure]
+      middlewares: [registration-limit]
+      service: ovk
+      tls: { certResolver: letsencrypt }
+      priority: 100
+    admin-import:
+      rule: Host(`ovk.example.org`) && PathPrefix(`/admin/imports`) && Method(`POST`)
+      entryPoints: [websecure]
+      middlewares: [import-limit]
+      service: ovk
+      tls: { certResolver: letsencrypt }
+      priority: 100
+    admin-mutations:
+      rule: Host(`ovk.example.org`) && (PathPrefix(`/admin`) || PathPrefix(`/api/admin`)) && Method(`POST`)
+      entryPoints: [websecure]
+      middlewares: [admin-mutation-limit]
+      service: ovk
+      tls: { certResolver: letsencrypt }
+      priority: 50
+  services:
+    ovk:
+      loadBalancer:
+        servers: [{ url: http://127.0.0.1:3010 }]

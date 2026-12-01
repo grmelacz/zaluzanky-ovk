@@ -1,0 +1,11 @@
+# Separate Linux-host Traefik stack. Copy to a protected directory and review it.
+services:
+  traefik:
+    image: traefik@sha256:1274bacf6552cf123ee4fab97d5ce64d54f2e57c91d8c8c0e87904c4a6ea2144
+    network_mode: host
+    command: ["--configFile=/etc/traefik/traefik.yml"]
+    volumes:
+      - ./traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./dynamic.yml:/etc/traefik/dynamic/dynamic.yml:ro
+      - ./acme.json:/var/lib/traefik/acme.json
+    restart: unless-stopped

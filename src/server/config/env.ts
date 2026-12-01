@@ -93,9 +93,9 @@ const serverEnvSchema = z.object({
       message: "GMAIL_SMTP_PORT must be 587.",
     })
     .optional(),
-  GMAIL_SMTP_USERNAME: z.literal("sender@example.com").optional(),
+  GMAIL_SMTP_USERNAME: z.email().optional(),
   GMAIL_SMTP_APP_PASSWORD: z.string().length(16).optional(),
-  GMAIL_EMAIL_FROM: z.literal("sender@example.com").optional(),
+  GMAIL_EMAIL_FROM: z.email().optional(),
 });
 
 const databaseEnvSchema = z.object({
@@ -110,9 +110,9 @@ const workerEnvSchema = databaseEnvSchema.extend({
     .refine((value) => value === 587, {
       message: "GMAIL_SMTP_PORT must be 587.",
     }),
-  GMAIL_SMTP_USERNAME: z.literal("sender@example.com"),
+  GMAIL_SMTP_USERNAME: z.email(),
   GMAIL_SMTP_APP_PASSWORD: z.string().length(16),
-  GMAIL_EMAIL_FROM: z.literal("sender@example.com"),
+  GMAIL_EMAIL_FROM: z.email(),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

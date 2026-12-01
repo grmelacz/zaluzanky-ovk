@@ -14,8 +14,8 @@ receive an applicant private JWK or passphrase, and they cannot decrypt applican
    Open the self-contained decryptor artifact on the trusted offline administrator machine. Supply the
    request, old private-key file and passphrase, then supply the new strict X25519 public JWK. Keep the
    generated result file; it contains replacement JWE values only, never plaintext or private material.
-4. Immediately before dry-run/apply, stop both remote services: `./scripts/pnpm dev:stack stop` in
-   development, or the equivalent production-owned web/worker stop procedure. Do not stop PostgreSQL.
+4. Immediately before dry-run/apply, stop the web and worker services in the target deployment.
+   Do not stop PostgreSQL.
 5. Upload the result with its exact applicant-result media type and run dry-run. Any added, released,
    reassigned, changed, expired, or duplicate record rejects the complete result. Create a fresh
    operation instead of editing a request or result file.

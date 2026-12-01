@@ -8,7 +8,7 @@ if ! command -v pnpm >/dev/null 2>&1; then
   fi
 
   echo "Neither pnpm nor corepack is available in PATH." >&2
-  echo "Use the remote host baseline from docs/remote-development.md." >&2
+  echo "Install the pinned pnpm version or enable Corepack; see README.md." >&2
   exit 1
 fi
 

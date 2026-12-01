@@ -2,6 +2,7 @@
   "name": "ovk-2026",
   "version": "0.1.0",
   "private": true,
+  "license": "AGPL-3.0-only",
   "type": "module",
   "packageManager": "pnpm@11.11.0",
   "engines": {
@@ -10,7 +11,6 @@
   },
   "scripts": {
     "dev": "next dev --hostname 127.0.0.1 --port 3001",
-    "dev:stack": "bash ./scripts/dev-stack",
     "build": "next build",
     "build:worker": "esbuild src/worker/index.ts --bundle --platform=node --format=esm --target=node24 --packages=external --outfile=dist/worker.mjs",
     "start": "next start --hostname 0.0.0.0 --port 3000",
@@ -24,6 +24,7 @@
     "test:integration": "bash ./scripts/run-integration-tests.sh",
     "test:worker-container": "bash ./scripts/test-worker-container.sh",
     "test:e2e": "playwright test playwright/smoke.spec.ts playwright/public-submit.spec.ts playwright/admin-login.spec.ts playwright/admin-applications.spec.ts playwright/admin-imports.spec.ts",
+    "test:e2e:archive": "playwright test playwright/archive-smoke.spec.ts",
     "test:e2e:recaptcha-smoke": "playwright test playwright/recaptcha-smoke.spec.ts",
     "prisma:generate": "prisma generate",
     "prisma:migrate:dev": "prisma migrate dev",
@@ -32,8 +33,6 @@
     "bootstrap:db": "tsx scripts/bootstrap-db.ts",
     "bootstrap:admin": "tsx scripts/bootstrap-admin.ts",
     "applicant-keygen": "tsx scripts/applicant-keygen.ts",
-    "phase9-7-verify": "tsx --env-file=.env scripts/phase9-7-verify.ts",
-    "phase9-7-contract": "prisma migrate deploy",
     "applicant-decryptor:build": "vite build tools/applicant-decryptor --outDir dist && tsx scripts/build-applicant-decryptor.ts",
     "secrets:generate": "tsx scripts/generate-secrets.ts",
     "worker": "tsx --env-file=.env src/worker/index.ts",

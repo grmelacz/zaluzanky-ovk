@@ -43,7 +43,7 @@ describe("Gmail SMTP environment", () => {
     ).toMatchObject({ DATABASE_URL: base.DATABASE_URL, GMAIL_SMTP_PORT: 587 });
   });
 
-  it("requires the locked STARTTLS host, sender, username, and 16-character app password", () => {
+  it("requires the locked STARTTLS host, valid mail identities, and 16-character app password", () => {
     expect(getEmailDeliveryEnv(getServerEnv(base))).toMatchObject({
       GMAIL_SMTP_PORT: 587,
     });
@@ -51,7 +51,7 @@ describe("Gmail SMTP environment", () => {
       "GMAIL_SMTP_PORT",
     );
     expect(() =>
-      getServerEnv({ ...base, GMAIL_EMAIL_FROM: "sender@example.com" }),
+      getServerEnv({ ...base, GMAIL_EMAIL_FROM: "invalid-address" }),
     ).toThrow("GMAIL_EMAIL_FROM");
     expect(() =>
       getServerEnv({ ...base, GMAIL_SMTP_APP_PASSWORD: "short" }),

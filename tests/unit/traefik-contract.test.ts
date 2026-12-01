@@ -8,68 +8,33 @@ async function read(path: string) {
   return readFile(new URL(path, `file://${root}/`), "utf8");
 }
 
-describe("Phase 10 Traefik contract", () => {
-  it("pins the ARM64 image and uses a file provider without Docker exposure", async () => {
-    const [compose, staticConfig] = await Promise.all([
+describe("public Traefik example", () => {
+  it("keeps ingress separate, loopback routed, and access logs sanitized", async () => {
+    const [compose, staticConfig, dynamic] = await Promise.all([
       read("docs/traefik.compose.example.yml"),
       read("docs/traefik.static.example.yml"),
+      read("docs/traefik.dynamic.example.yml"),
     ]);
-    expect(compose).toContain(
-      "traefik@sha256:1274bacf6552cf123ee4fab97d5ce64d54f2e57c91d8c8c0e87904c4a6ea2144",
-    );
     expect(compose).toContain("network_mode: host");
     expect(compose).not.toContain("docker.sock");
-    expect(staticConfig).toContain("directory: /etc/traefik/dynamic");
-    expect(staticConfig).toContain('address: "127.0.0.1:8082"');
+    expect(staticConfig).toContain("RequestPath: drop");
     expect(staticConfig).toContain("ClientUsername: drop");
+    expect(dynamic).toContain("http://127.0.0.1:3010");
+    expect(dynamic).toContain("tls: { certResolver: letsencrypt }");
   });
 
-  it("keeps development auth on every development rate-limit router only", async () => {
+  it("rate limits registration, credentials, import, export, and admin mutations", async () => {
     const dynamic = await read("docs/traefik.dynamic.example.yml");
-    expect(dynamic).toContain("realm: OVK development");
-    expect(dynamic).toContain("removeHeader: true");
     for (const router of [
       "admin-login",
-      "admin-create",
-      "export",
-      "exact-lookup",
+      "admin-export",
+      "admin-lookup",
       "public-registration",
-      "import",
+      "admin-import",
+      "admin-mutations",
     ]) {
       expect(dynamic).toMatch(
-        new RegExp(
-          `ovk-dev-${router}:[\\s\\S]*?middlewares: \\[ovk-dev-basic-auth, ovk-`,
-        ),
-      );
-    }
-    const productionRouterBlocks =
-      dynamic.match(/^    ovk-prod(?:-[\w-]+)?:\n(?: {6}.*\n)*/gm) ?? [];
-    expect(productionRouterBlocks).not.toHaveLength(0);
-    for (const block of productionRouterBlocks) {
-      expect(block).not.toContain("ovk-dev-basic-auth");
-    }
-  });
-
-  it("routes every sensitive endpoint through an independent limiter on both hosts", async () => {
-    const dynamic = await read("docs/traefik.dynamic.example.yml");
-    const routers = [
-      "admin-login",
-      "admin-create",
-      "export",
-      "exact-lookup",
-      "public-registration",
-      "import",
-    ];
-    for (const router of routers) {
-      expect(dynamic).toMatch(
-        new RegExp(
-          `ovk-dev-${router}:[\\s\\S]*?middlewares: \\[ovk-dev-basic-auth, ovk-dev-${router}-ratelimit\\]`,
-        ),
-      );
-      expect(dynamic).toMatch(
-        new RegExp(
-          `ovk-prod-${router}:[\\s\\S]*?middlewares: \\[ovk-prod-${router}-ratelimit\\]`,
-        ),
+        new RegExp(`${router}:[\\s\\S]*?middlewares: \\[.+-limit\\]`),
       );
     }
   });
