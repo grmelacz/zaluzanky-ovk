@@ -47,7 +47,7 @@
     "exceljs": "4.4.0",
     "jose": "6.2.8",
     "libphonenumber-js": "^1.13.9",
-    "next": "^16.2.12",
+    "next": "^16.4.5",
     "next-auth": "^4.24.15",
     "nodemailer": "^10.1.4",
     "pg": "^8.22.0",
